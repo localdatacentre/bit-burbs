@@ -2711,6 +2711,7 @@ body{position:fixed!important;inset:auto!important;left:var(--app-left,0px)!impo
 #hud .cname > b.wm,#hud .cname > small.beta-label{display:block!important;text-align:left!important;margin-left:0!important;padding-left:0!important;text-indent:0!important}
 #hud .cname > small.beta-label{font:400 10px/1 "Silkscreen",monospace!important;letter-spacing:-.06em!important;margin-top:2px!important;color:#ffda85!important}
 /* Explicitly respect the FPS display setting despite HUD display overrides. */
+#hud #fpsCounter{box-sizing:border-box;min-width:0;display:grid;place-items:center;padding:0;white-space:nowrap}
 #fpsCounter[hidden]{display:none!important}
 </style><style>
 #sheet[data-view="tasks"],#sheet[data-view="tasks"] #sheetBody{background:#202e47;color:#e1efff}
@@ -13349,6 +13350,17 @@ function setFPSVisibility(visible){
   try{localStorage.setItem(FPS_DISPLAY_SETTING,showFPS?"on":"off");}catch{}
 }
 document.getElementById("fpsCounter").hidden=!showFPS;
+// Match the existing clock's border box without changing the clock's layout.
+const fpsSizeTarget=document.getElementById('fpsCounter');
+const clockSizeSource=document.getElementById('clock');
+function matchFPSCounterSize(){
+  const bounds=clockSizeSource.getBoundingClientRect();
+  if(!bounds.width||!bounds.height)return;
+  fpsSizeTarget.style.width=bounds.width+'px';
+  fpsSizeTarget.style.height=bounds.height+'px';
+}
+new ResizeObserver(matchFPSCounterSize).observe(clockSizeSource);
+matchFPSCounterSize();
 const profileBalances=[
   ['cash','Coins'],['stars','Dosh'],['deeds','Deeds'],['crateVouchers','Crate vouchers'],
   ['restockVouchers','Restock vouchers'],['tickets','Wheel tickets']
