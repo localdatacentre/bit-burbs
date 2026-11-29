@@ -577,7 +577,11 @@ def check_small_tasks(browser, base):
     if page.evaluate("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1'))?.bagPopupPending"):
         page.locator('#modal.show #bagLater').click()
     panel=page.locator('#smallTask')
-    panel.wait_for(state='visible')
+    try:
+        panel.wait_for(state='visible')
+    except Exception:
+        print(page.locator('body').inner_text()[-12000:],flush=True)
+        raise
     for _ in range(12):
         page.locator('#zin').tap()
     page.wait_for_timeout(250)
