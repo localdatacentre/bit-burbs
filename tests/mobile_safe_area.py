@@ -386,6 +386,7 @@ def check_single_taps(page, session, base):
 
     page.locator('#advisor').tap()
     assert page.locator('#card .city-overview dt').all_text_contents() == [
+        'Power supply / demand', 'Water supply / demand',
         'Residents', 'Working', 'Unemployed', 'Open jobs', 'Free home spaces'
     ]
     check_home_menu(page, False)
