@@ -355,7 +355,7 @@ body #sheet .login-strip details { color: var(--navy-muted); }
     calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,
     6px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 6px),0 calc(100% - 6px));
 }
-body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #nav > button.pixel-btn, #mapctl button.pixel-btn, #modal button.pixel-btn, #hud button.pixel-btn, #card button.pixel-btn, #advisor.pixel-btn, .exchange button, .exchange a.city-close, .city-auth button) {
+body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #nav > button.pixel-btn, #mapctl button.pixel-btn, #modal button.pixel-btn, #hud button.pixel-btn, #card button.pixel-btn, .exchange button, .exchange a.city-close, .city-auth button) {
   position: relative !important;
   isolation: isolate;
   clip-path: none !important;
@@ -364,8 +364,8 @@ body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #nav
   background: transparent !important;
   box-shadow: none !important;
 }
-body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #nav > button.pixel-btn, #mapctl button.pixel-btn, #modal button.pixel-btn, #hud button.pixel-btn, #card button.pixel-btn, #advisor.pixel-btn, .exchange button, .exchange a.city-close, .city-auth button)::before,
-body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #nav > button.pixel-btn, #mapctl button.pixel-btn, #modal button.pixel-btn, #hud button.pixel-btn, #card button.pixel-btn, #advisor.pixel-btn, .exchange button, .exchange a.city-close, .city-auth button)::after {
+body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #nav > button.pixel-btn, #mapctl button.pixel-btn, #modal button.pixel-btn, #hud button.pixel-btn, #card button.pixel-btn, .exchange button, .exchange a.city-close, .city-auth button)::before,
+body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #nav > button.pixel-btn, #mapctl button.pixel-btn, #modal button.pixel-btn, #hud button.pixel-btn, #card button.pixel-btn, .exchange button, .exchange a.city-close, .city-auth button)::after {
   content: "" !important;
   display: block !important;
   position: absolute !important;
@@ -375,13 +375,13 @@ body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #nav
   border-radius: 0 !important;
   transform: none !important;
 }
-body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #nav > button.pixel-btn, #mapctl button.pixel-btn, #modal button.pixel-btn, #hud button.pixel-btn, #card button.pixel-btn, #advisor.pixel-btn, .exchange button, .exchange a.city-close, .city-auth button)::before {
+body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #nav > button.pixel-btn, #mapctl button.pixel-btn, #modal button.pixel-btn, #hud button.pixel-btn, #card button.pixel-btn, .exchange button, .exchange a.city-close, .city-auth button)::before {
   inset: 0 !important;
   z-index: -2 !important;
   background: var(--bb-edge,var(--navy-edge)) !important;
   box-shadow: none !important;
 }
-body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #nav > button.pixel-btn, #mapctl button.pixel-btn, #modal button.pixel-btn, #hud button.pixel-btn, #card button.pixel-btn, #advisor.pixel-btn, .exchange button, .exchange a.city-close, .city-auth button)::after {
+body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #nav > button.pixel-btn, #mapctl button.pixel-btn, #modal button.pixel-btn, #hud button.pixel-btn, #card button.pixel-btn, .exchange button, .exchange a.city-close, .city-auth button)::after {
   inset: 2px !important;
   z-index: -1 !important;
   background: var(--button-fill,var(--bb-face,var(--navy-raised))) !important;
@@ -449,6 +449,10 @@ body #advisor.pixel-btn {
 }
 body #advisor canvas { width:28px !important; height:28px !important; }
 body #advisor .adv { display:none !important; }
+/* The info sprite includes its own frame; keep its tap target unpainted. */
+body #advisor.pixel-btn::before, body #advisor.pixel-btn::after {
+ display:none !important; content:none !important;
+}
 /* The shop ID has older special-case paint rules; use the dock's exact layers. */
 body #nav > #zmkt.pixel-btn::before {
  display:block !important; content:"" !important; inset:0 !important;

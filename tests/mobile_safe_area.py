@@ -23,7 +23,15 @@ def check_home_menu(page, visible):
     if visible:
         colours = dock.locator("> button[data-open]").evaluate_all("(els) => els.map(el => getComputedStyle(el, '::after').backgroundColor)")
         assert len(set(colours)) == 6, colours
+        advisor = page.locator('#advisor')
+        assert advisor.evaluate("el => getComputedStyle(el).backgroundColor") == 'rgba(0, 0, 0, 0)'
+        for layer in ('::before', '::after'):
+            assert advisor.evaluate("(el, layer) => getComputedStyle(el, layer).display", layer) == 'none'
         for button in dock.locator("> button[data-open]").all():
+            # Only the clipped paint layers should colour each button. An old
+            # shop background otherwise fills its transparent pixel corners.
+            assert button.evaluate("el => getComputedStyle(el).backgroundColor") == 'rgba(0, 0, 0, 0)'
+            assert button.evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
             assert button.evaluate("(el) => getComputedStyle(el, '::after').clipPath.startsWith('polygon(')")
             assert button.evaluate("(el) => ['none', 'inset(0px)'].includes(getComputedStyle(el).clipPath)")
             badge = button.locator(".dot:visible")
