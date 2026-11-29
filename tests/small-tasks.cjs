@@ -29,11 +29,18 @@ for(let n=0;n<tasks.jobs.length;n++){
 assert.equal(tasks.start({level:1000,cash:0},positions).reward,1000);
 const html=fs.readFileSync('index.html','utf8');
 const source=html.slice(html.indexOf('function huntFree('),html.indexOf('function updateHunt('));
-const context=vm.createContext({Number,Math,N:12,W:400,H:800,V:{z:1},TW:64,hulls:[],
+const context=vm.createContext({Number,Math,clamp:(n,a,b)=>Math.max(a,Math.min(b,n)),N:12,W:400,H:800,V:{z:1},TW:64,hulls:[],mapCenterY:400,screenToWorld:()=>({x:6,y:6}),
  inB:(i,j)=>i>=1&&j>=1&&i<10&&j<10,tileAt:(i,j)=>i===2?{id:'hall'}:null,
  nativeAt:(i,j)=>j===3,P:(i,j)=>({x:i*30,y:j*70}),groundBounds:()=>({left:0,right:11,top:0,bottom:11})});
 vm.runInContext(source,context);
 for(let n=0;n<50;n++){const p=vm.runInContext('huntPosition()',context);assert.ok(p);assert.notEqual(p.i,2);assert.notEqual(p.j,3);assert.ok(p.i<10&&p.j<10);}
 context.hulls=[{x0:0,x1:400,y0:0,y1:800}];
+assert.ok(vm.runInContext('huntPosition()',context),'Covered viewport still offers nearby free land');
+context.V.z=4;context.W=320;context.H=568;
+const occupied=[];
+for(let n=0;n<5;n++){context.excluded=occupied;const p=vm.runInContext('huntPosition(excluded)',context);assert.ok(p);occupied.push(p);}
+assert.equal(new Set(occupied.map(p=>p.i+','+p.j)).size,5);
+context.inB=()=>false;
 assert.equal(vm.runInContext('huntPosition()',context),null);
+assert.ok(html.includes('active&&!huntPaused&&tl&&!tileAt(tl.i,tl.j)'), 'Missed taps on empty land keep the hunt open');
 console.log('PASS: optional hunts, repeat claims, persistence, single and collection jobs, reward cap, safe spawn and blocked map');

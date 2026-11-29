@@ -574,6 +574,16 @@ def check_small_tasks(browser, base):
     page.route("https://**/*", lambda route: route.abort())
     page.goto(base + '/?demo=full-city', wait_until='domcontentloaded')
     page.locator('body.city-ready').wait_for()
+    if page.evaluate("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1'))?.bagPopupPending"):
+        page.locator('#modal.show #bagLater').click()
+    panel=page.locator('#smallTask')
+    panel.wait_for(state='visible')
+    for _ in range(12):
+        page.locator('#zin').tap()
+    page.wait_for_timeout(250)
+    panel.locator('.hunt-main').tap()
+    page.wait_for_function("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask?.active?.targets.length===5")
+    print('Small tasks: full built city starts 5-item job at maximum zoom',flush=True)
     page.add_init_script("""(() => {
       const key='bit-burbs-full-test-city-v1',city=JSON.parse(localStorage.getItem(key));
       if(!city||city.huntFixture)return;
