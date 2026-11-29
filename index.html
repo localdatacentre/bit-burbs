@@ -12547,6 +12547,15 @@ function huntPosition(exclude=[],near=null,item=null){
  const p=pool[Math.floor(Math.random()*pool.length)];return {i:p.i,j:p.j};
 }
 function updateHunt(){
+ const search=S.smallTask?.active;
+ if(search&&search.targets.length===1&&SmallTasks.items[search.item]?.group!=='item'&&!search.alternatives){
+  search.alternatives=[];
+  for(let n=0;n<2;n++){
+   const p=huntPosition([...search.targets,...search.alternatives],null,SmallTasks.items[search.item]);
+   if(p)search.alternatives.push({...p,item:search.item,found:false});
+  }
+  changed();save();
+ }
  if(SmallTasks.upgrade(S,D.cpm||0)){changed();save();}
  huntPanel.hidden=!huntAllowed();
  if(huntPanel.hidden)return;
@@ -12569,6 +12578,7 @@ huntMain.onclick=()=>{
 function huntCandidates(){
  const task=S.smallTask?.active;if(!task)return [];
  const candidates=task.targets.map((t,index)=>({...t,index,key:'target:'+index})).filter(t=>!t.found);
+ for(const [n,t] of (task.alternatives||[]).entries()){const index=task.targets.findIndex(x=>!x.found&&x.item===t.item);if(index>=0)candidates.push({...t,index,key:'alternative:'+n});}
  const add=(item,i,j,key,x=null,y=null)=>{
   const index=task.targets.findIndex(t=>!t.found&&t.item===item);
   if(index>=0&&!task.seen?.includes(key))candidates.push({item,i,j,index,key,x,y,ambient:true});
@@ -12604,7 +12614,7 @@ function drawHunt(){
  }
  huntHits=[];const task=S.smallTask?.active;
  if(!task||huntPaused||huntPanel.hidden||sheet||mg||cityRoom||placing||pickingMove||sel)return;
- const targets=task.targets.filter(t=>!t.found);
+ const targets=[...task.targets.filter(t=>!t.found),...(task.alternatives||[])];
  for(const target of targets){
   if(!huntSuitable(target.i,target.j,SmallTasks.items[target.item])){
    if(performance.now()<huntRelocateAfter)continue;
@@ -12617,7 +12627,7 @@ function drawHunt(){
   ctx.save();
   if(performance.now()<huntHintUntil&&target===targets[0]){ctx.strokeStyle='#ffda78';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(p.x,p.y,27,15,0,0,Math.PI*2);ctx.stroke();}
   SmallTasks.draw(ctx,SmallTasks.items[target.item],p.x-size/2,p.y-size,size,{night:lightsOn});ctx.restore();
-  huntHits.push({x:p.x,y:p.y-size/2,index:task.targets.indexOf(target),i:target.i,j:target.j});
+  huntHits.push({x:p.x,y:p.y-size/2,index:task.targets.includes(target)?task.targets.indexOf(target):task.targets.findIndex(t=>!t.found&&t.item===target.item),i:target.i,j:target.j});
  }
  for(const c of huntCandidates().filter(c=>c.ambient)){const p=P(c.i+.5,c.j+.5);huntHits.push({...c,x:c.x??p.x,y:c.y??(p.y-SmallTasks.items[c.item].size*V.z/2)});}
 }

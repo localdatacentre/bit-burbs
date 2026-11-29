@@ -91,3 +91,10 @@ vm.runInContext("S.smallTask.active.seen=['wild:0']",candidateContext);
 assert.equal(vm.runInContext('huntCandidates().length',candidateContext),2);
 vm.runInContext('S.smallTask.active.targets[0].found=true',candidateContext);
 assert.equal(vm.runInContext('huntCandidates().length',candidateContext),0);
+
+vm.runInContext("S.smallTask.active.targets[0].found=false;S.smallTask.active.alternatives=[{item:36,i:5,j:5},{item:36,i:6,j:6}]",candidateContext);
+assert.equal(vm.runInContext('huntCandidates().filter(c=>!c.ambient).length',candidateContext),3);
+for(let item=18;item<37;item++){
+ candidateContext.S.smallTask.active={targets:[{item,found:false}],alternatives:[{item,i:1,j:1},{item,i:2,j:2}]};
+ assert.equal(vm.runInContext('huntCandidates().filter(c=>!c.ambient).length',candidateContext),3);
+}
