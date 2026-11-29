@@ -42,6 +42,11 @@ context.V.z=4;context.W=320;context.H=568;
 const occupied=[];
 for(let n=0;n<5;n++){context.excluded=occupied;const p=vm.runInContext('huntPosition(excluded)',context);assert.ok(p);occupied.push(p);}
 assert.equal(new Set(occupied.map(p=>p.i+','+p.j)).size,5);
+context.item={group:'item'};
+for(let n=0;n<30;n++){const p=vm.runInContext('huntPosition([],null,item)',context);assert.ok(p);assert.ok(p.i===1||p.i===3,'Lost items stay beside developed lots');}
+context.tileAt=()=>null;
+assert.equal(vm.runInContext('huntPosition([],null,item)',context),null,'No wilderness fallback for belongings');
+assert.ok(vm.runInContext("huntPosition([],null,{group:'wildlife'})",context));
 context.inB=()=>false;
 assert.equal(vm.runInContext('huntPosition()',context),null);
 assert.ok(html.includes('active&&!huntPaused&&tl&&!tileAt(tl.i,tl.j)'), 'Missed taps on empty land keep the hunt open');

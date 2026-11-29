@@ -588,7 +588,7 @@ def check_small_tasks(browser, base):
     page.add_init_script("""(() => {
       const key='bit-burbs-full-test-city-v1',city=JSON.parse(localStorage.getItem(key));
       if(!city||city.huntFixture)return;
-      city.tiles.fill(null);city.bagPopupPending=0;city.storedBuildings=[];city.xp=0;city.smallTask=null;city.huntFixture=true;
+      city.tiles=city.tiles.map(t=>t?.id==='road'?t:null);city.bagPopupPending=0;city.storedBuildings=[];city.xp=0;city.smallTask=null;city.huntFixture=true;
       localStorage.setItem(key,JSON.stringify(city));
     })()""")
     page.reload(wait_until='domcontentloaded')

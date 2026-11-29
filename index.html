@@ -12527,42 +12527,24 @@ const huntEffects=[];
 let huntPaused=false,huntLabel='',huntHits=[],huntHintUntil=0,huntRelocateAfter=0;
 function huntAllowed(){return !sheet&&!mg&&!cityRoom&&!placing&&!pickingMove&&!sel&&!starterLocked()&&!document.querySelector('dialog[open]')&&!$('#modal').classList.contains('show');}
 function huntFree(i,j){return Number.isInteger(i)&&Number.isInteger(j)&&inB(i,j)&&!tileAt(i,j)&&!nativeAt(i,j);}
-function huntPosition(exclude=[],near=null){
+function huntSuitable(i,j,item){
+ if(!huntFree(i,j))return false;
+ if(!item||item.group==='wildlife'||item.group==='kangaroo')return true;
+ // Lost belongings, litter and domestic cats belong beside developed lots.
+ return [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{
+  const t=tileAt(i+dx,j+dy);return t&&t.id!=='native'&&t.id!=='tree';
+ });
+}
+function huntPosition(exclude=[],near=null,item=null){
  const focus=near||screenToWorld(W/2,mapCenterY),ox=clamp(Math.round(focus.i??focus.x),0,N-1),oy=clamp(Math.round(focus.j??focus.y),0,N-1);
- // Spread new searches through nearby neighbourhoods, independently of camera zoom.
- if(!near){const spread=[];
-  for(let j=Math.max(0,oy-22);j<=Math.min(N-1,oy+22);j++)for(let i=Math.max(0,ox-22);i<=Math.min(N-1,ox+22);i++){
-   const distance=Math.hypot(i-ox,j-oy);if(distance<6||distance>22||!huntFree(i,j))continue;
-   if(exclude.some(t=>Math.hypot(t.i-i,t.j-j)<5))continue;
-   if([[1,0],[-1,0],[0,1],[0,-1]].some(([x,y])=>tileAt(i+x,j+y)))continue;
-   spread.push({i,j});
-  }
-  if(spread.length)return spread[Math.floor(Math.random()*spread.length)];
+ const candidates=[];
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+  if(!huntSuitable(i,j,item)||exclude.some(t=>Math.hypot(t.i-i,t.j-j)<2))continue;
+  candidates.push({i,j,d:Math.hypot(i-ox,j-oy)});
  }
- const choices=[];
- // Search only the current viewport, away from controls and building silhouettes.
- const bounds=groundBounds(TW*V.z);
- for(let j=Math.max(0,bounds.top);j<=Math.min(N-1,bounds.bottom);j++)for(let i=Math.max(0,bounds.left);i<=Math.min(N-1,bounds.right);i++){
-  if(!huntFree(i,j))continue;
-  const p=P(i+.5,j+.5);
-  if(p.x<60||p.x>W-80||p.y<H*.38||p.y>H*.68)continue;
-  if(hulls.some(b=>p.x>b.x0-24&&p.x<b.x1+24&&p.y>b.y0-24&&p.y<b.y1+24))continue;
-  if(exclude.some(t=>{const q=P(t.i+.5,t.j+.5);return Math.hypot(q.x-p.x,q.y-p.y)<52;}))continue;
-  choices.push({i,j});
- }
- if(choices.length&&!near)return choices[Math.floor(Math.random()*choices.length)];
- // A job must not depend on screen size or zoom. Fall back to nearby map land.
-
- for(let radius=0;radius<N;radius++){
-  for(let dy=-radius;dy<=radius;dy++)for(const dx of (Math.abs(dy)===radius?Array.from({length:radius*2+1},(_,n)=>n-radius):[-radius,radius])){
-   const i=ox+dx,j=oy+dy;if(!huntFree(i,j))continue;
-   if(exclude.some(t=>Math.hypot(t.i-i,t.j-j)<2))continue;
-   // Leave a little space beside buildings so the object has a clear ground position.
-   if([[1,0],[-1,0],[0,1],[0,-1]].some(([x,y])=>tileAt(i+x,j+y)))continue;
-   return {i,j};
-  }
- }
- return null;
+ if(!candidates.length)return null;
+ const nearby=candidates.filter(p=>p.d<=22),pool=nearby.length?nearby:candidates;
+ const p=pool[Math.floor(Math.random()*pool.length)];return {i:p.i,j:p.j};
 }
 function updateHunt(){
  if(SmallTasks.upgrade(S,D.cpm||0)){changed();save();}
@@ -12580,14 +12562,14 @@ huntMain.onclick=()=>{
  if(!huntAllowed())return;
  if(S.smallTask?.active){huntPaused=false;toast(S.smallTask.active.item===7?'Find the paper, cans and banana peels. Hint shows the general area.':'Look around for the pictured item. Hint shows the general area.');}
  else {const positions=[],job=SmallTasks.plan(S);
-  for(let n=0;n<job.count;n++){const p=huntPosition(positions);if(!p){toast('This job needs a few clear spaces on the map. Free some land and try again.');return;}positions.push(p);}
+  for(let n=0;n<job.count;n++){const p=huntPosition(positions,null,SmallTasks.items[job.variants?.[n%job.variants.length]??job.item]);if(!p){toast('This job needs clear spaces beside roads or buildings. Add a street or free some space nearby.');return;}positions.push(p);}
   SmallTasks.start(S,positions,D.cpm||0);huntPaused=false;changed();save();toast(job.label+' · '+job.count+' to find. Take your time!');}
  updateHunt();
 };
 huntHint.onclick=()=>{
  const task=S.smallTask?.active,t=task?.targets.find(t=>!t.found);if(!t||!huntAllowed())return;
- if(!huntFree(t.i,t.j)){
-  const p=huntPosition(task.targets.filter(other=>other!==t&&!other.found),t);
+ if(!huntSuitable(t.i,t.j,SmallTasks.items[t.item])){
+  const p=huntPosition(task.targets.filter(other=>other!==t&&!other.found),t,SmallTasks.items[t.item]);
   if(!p){toast('This item needs a clear space on the map.');return;}
   t.i=p.i;t.j=p.j;changed();save();
  }
@@ -12609,11 +12591,11 @@ function drawHunt(){
  if(!task||huntPaused||huntPanel.hidden||sheet||mg||cityRoom||placing||pickingMove||sel)return;
  const targets=task.targets.filter(t=>!t.found);
  for(const target of targets){
-  if(!huntFree(target.i,target.j)){
+  if(!huntSuitable(target.i,target.j,SmallTasks.items[target.item])){
    if(performance.now()<huntRelocateAfter)continue;
    huntRelocateAfter=performance.now()+1000;
-   const p=huntPosition(targets.filter(t=>t!==target),target);if(!p)continue;
-   target.i=p.i;target.j=p.j;changed();
+   const p=huntPosition(targets.filter(t=>t!==target),target,SmallTasks.items[target.item]);if(!p)continue;
+   target.i=p.i;target.j=p.j;changed();save();
   }
   const p=P(target.i+.5,target.j+.5),size=Math.max(2,SmallTasks.items[target.item].size*V.z);
   if(p.x<0||p.x>W||p.y<0||p.y>H)continue;
