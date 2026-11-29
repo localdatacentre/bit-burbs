@@ -1188,6 +1188,17 @@ body #hud .stock-actions #rushAll {
 body #hud .stock-actions button.pixel-btn:disabled {
   filter:saturate(.3)!important;opacity:.6!important;
 }
+
+.starter-dialog{box-sizing:border-box;width:min(390px,calc(100vw - 28px));max-height:85dvh;overflow:auto;padding:20px;border:3px solid #54708d;background:#12243b;color:#f0f5fc;font:20px/1.3 'VT323',monospace}
+.starter-dialog::backdrop{background:#081426d9}
+.starter-dialog h2{font:16px/1.5 'Silkscreen',monospace;margin:0 0 14px}
+.starter-dialog p{margin:12px 0}.starter-dialog ol{padding-left:22px}.starter-dialog li{margin:10px 0}
+.starter-dialog button{min-height:44px;margin-top:8px;width:100%}
+.starter-rewards{display:grid;grid-template-columns:1fr 1fr;gap:8px}.starter-rewards>div{display:grid;padding:10px 4px;background:#1a324c;text-align:center}.starter-rewards strong{color:#ffdc76;font-size:25px}
+.feedback-dialog label{display:block;margin-top:12px}.feedback-dialog select,.feedback-dialog textarea{box-sizing:border-box;width:100%;padding:10px;background:#081426;color:#fff;border:2px solid #54708d;font:18px/1.3 'VT323',monospace;min-height:44px}.feedback-dialog textarea{resize:vertical}
+body.starter-locked #nav,body.starter-locked #hud .stock-actions,body.starter-locked #advisor{visibility:hidden!important;pointer-events:none!important}
+#starterGuide{position:fixed;z-index:35;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(380px,calc(100vw - 28px));box-sizing:border-box;background:#12243bf5;color:#f0f5fc;border:2px solid #54708d;padding:12px 16px;font:18px/1.2 'VT323',monospace}
+#starterGuide[hidden]{display:none}#starterGuide p{margin:8px 0}#starterGuide button{width:100%;min-height:44px}
 </style>
 <style>:root { --safe-top:0px; --safe-right:0px; --safe-bottom:0px; --safe-left:0px; }</style></head><body>
 <div class="exchange"><header><h1>Banksia Exchange</h1><small>BANKSIA BAY</small><div id="wallet"></div><a hidden class="city-close" href="./" aria-label="Back to city" title="Back to city">✕</a><div id="roomNotice" role="status" aria-atomic="true"></div></header><div id="exchangeAccount" class="small"></div><nav id="pageNav" aria-label="Crate rooms"></nav><main id="screen"></main><div id="modalRoot"></div></div><script>

@@ -8808,6 +8808,7 @@ const localSlot=n=>profilePrefix+n;
 let username='',cityCode='',cityRevision=null,cityConflict=false,cityRequest=null,lastCityPush=0,cityRenaming=false;
 let cityHandedToExchange=false;
 let showMayorGift=false;
+let starterEligible=false,starterReceipt=null,starterBusy=false,starterClaiming=false;
 let pendingOwnerGifts=[],giftAcknowledging=false;
 let roomRecord=null, lastExchangeView=null;
 function rememberRoomRecord(slot,record){
@@ -8956,7 +8957,7 @@ async function chooseCity(){
  const data=await cityApi({action:'username',name,...(creating?{create:true,fresh:true}:{})});
  const resolvedName=validName(data.name)?data.name:name;
  const slot=localSlot(resolvedName);
- if(first&&creating&&!data.city){
+ if(first&&creating&&!data.city&&!data.starterEligible){
    const oldName=localStorage.getItem('bit-burbs:last-username');
    const source=validName(oldName)?legacySlot(oldName):localStorage.getItem(guestSlot)?guestSlot:'blocktown-save-v1';
    const raw=localStorage.getItem(source);
@@ -8988,12 +8989,14 @@ if(namedPlay){
      if(validName(data.name)&&data.name!==username){copyUsernameSlot(username,data.name);username=data.name;slot=localSlot(username);localStorage.setItem(lastUser,username)}
      cityCode=data.code;cityRevision=data.revision||null;
      showMayorGift=data.showMayorGift===true;
+     starterEligible=data.starterEligible===true;starterReceipt=data.starterGift||null;
+     localStorage.setItem(slot+':starter-eligible',String(starterEligible));
      rememberRoomRecord(slot,data);
      if(data.city&&(!localStorage.getItem(slot)||localStorage.getItem(slot+':cloud-revision')!==data.revision)){
        const old=localStorage.getItem(slot);if(old)localStorage.setItem(slot+':before-cloud-load',old);acceptCity(slot,data);
      }
      localStorage.setItem(slot+':cloud-key',cityCode);localStorage.setItem(slot+':login-name',username);
-   }catch(err){try{roomRecord=JSON.parse(localStorage.getItem(slot+':room-record'));}catch{}
+   }catch(err){starterEligible=localStorage.getItem(slot+':starter-eligible')==='true';try{roomRecord=JSON.parse(localStorage.getItem(slot+':room-record'));}catch{}
      cityCode=oldCode;cityRevision=localStorage.getItem(slot+':cloud-revision');if([401,403,404,428].includes(err.status)||!cityCode||!localStorage.getItem(slot))throw err}
 
  }catch(err){alert('Could not open city: '+err.message);return}
@@ -9714,6 +9717,7 @@ function lastSyncLabel(slot){
 }
 let cityRequestSnapshot=null;
 async function pushCity(force=false,roomSave=false,signal){
+ if(starterClaiming)return false;
  if(signal?.aborted||giftAcknowledging)return false;
  if(!namedPlay||!username||(cityHandedToExchange&&!roomSave)||(!force&&(document.hidden||cityRenaming)))return false;
  if(cityConflict){if(force)toast('Another browser saved. Reopen to load its city.');return false}
@@ -10358,6 +10362,7 @@ function buildingLimitMessage(id, restoring=false) {
   return '';
 }
 function placeAt(i, j, id, fromItem, turned=false) {
+  if(starterLocked()&&(id!=='hall'||S.starterWelcome?.step!==3||!S.starterWelcome.explored)){starterGate();return false;}
   const d = DEFS[id];
   const limit = buildingLimitMessage(id);
   if (limit) { toast(limit); return false; }
@@ -10374,6 +10379,7 @@ function placeAt(i, j, id, fromItem, turned=false) {
   if (fromItem && !(S.shopItems && S.shopItems[id] > 0)) { snd('error'); toast('You have none of this Dosh Shop item left.'); return false; }
   S.cash-=cost;const tile=newTile(id);tile.purchaseCoins=cost;tile.labId='new-'+(++labState().nextId);
   if(turned)tile.turned=Number(turned);occupy(i,j,tile);
+  if(id==='hall')finishStarterHall();
   if(id==='road')dailyAction('buildRoad');
   else if(fromItem)dailyAction('restoreAny');
   else{
@@ -10386,7 +10392,7 @@ function placeAt(i, j, id, fromItem, turned=false) {
   }
   if (id === 'deliveryDepot' || isStop(id)) { snd('build'); changed(); save(); return true; }
   if (id === 'road') { track('road'); addXP(1); snd('road'); } else { snd('build'); track('build');labDevelopment('build:'+id,20); popup(i, j, d.name + '!', '#FFF3D6'); }
-  if (id !== 'road' && d.type !== 'decor' && !roadNearFP(i, j, id, turned)) toast('Tip: it needs a road next to it to work.');
+  if (id !== 'road' && id !== 'hall' && d.type !== 'decor' && !roadNearFP(i, j, id, turned)) toast('Tip: it needs a road next to it to work.');
   changed(); return true;
 }
 function pickUpBuilding(i,j,t) {
@@ -12807,7 +12813,7 @@ function renderCard(force) {
       const msg=!g?'Tap a tile to preview the footprint.':!ok?blockedPlacementHint(g):
         S.cash<cost?'You need '+fmt(cost)+' coins to build here.':
         placing.id==='space'&&d.fx===10?(facilityGateConnected(g.i,g.j,placing.turned)?'Service gate connected.':'Connect a road to the service gate.'):
-        d.type==='depot'||d.type==='decor'||roadNearFP(g.i,g.j,placing.id,placing.turned)?'Drag the preview or tap a new spot.':'This spot has no adjacent road.';
+        placing.id==='hall'||d.type==='depot'||d.type==='decor'||roadNearFP(g.i,g.j,placing.id,placing.turned)?'Drag the preview or tap a new spot.':'This spot has no adjacent road.';
       html=head('Place '+d.name,msg)+`<div class="row"><button class="pixel-btn pb cream" data-act="cancelPlace">Cancel</button><button class="pixel-btn pb green" data-act="confirmPlace" ${ok&&S.cash>=cost?'':'disabled'}>${cost?'Build · '+fmt(cost):'Place'}</button>${rotateButton}</div>`;
     }
   } else if (sel) {
@@ -12951,8 +12957,8 @@ card.addEventListener('click', e => {
     }
     return;
   }
-  if (a === 'closeCard') { snd('back'); pickingMove=false;placing = null; select(null); return; }
-  if (a === 'cancelPlace' || a === 'donePlace') { pickingMove=false;placing = null; renderCard(true); return; }
+  if (a === 'closeCard') { snd('back'); pickingMove=false;placing = null; select(null); if(starterLocked())showStarterGuide(); return; }
+  if (a === 'cancelPlace' || a === 'donePlace') { pickingMove=false;placing = null; renderCard(true); if(starterLocked())showStarterGuide(); return; }
   if(a==='rotateBuilding' && placing && placing.id!=='road' && !isStop(placing.id)){
     const views=fourSidedModels.has(placing.id)?4:2;
     placing.turned=((Number(placing.turned)||0)+1)%views;
@@ -13000,7 +13006,7 @@ function syncPageChrome(view) {
   const surface = getComputedStyle(document.documentElement).getPropertyValue('--navy-bg').trim();
   document.querySelector('meta[name="theme-color"]').content = surface || '#081426';
 }
-function openSheet(name) { cityNeedsOpen=false;managingProperty=false;pickingMove=false; snd('open'); document.body.classList.add('sheet-open'); $('#coach').classList.remove('show'); document.body.classList.remove('tut-on'); setHL(null); closeMg(); sheet = name; resetArm = false; card.classList.remove('show'); renderSheet(true); sheetEl.classList.add('open'); scrim.classList.add('open'); syncPageChrome(name); }
+function openSheet(name) { if(starterLocked()&&name!=='settings'){starterGate();return;} cityNeedsOpen=false;managingProperty=false;pickingMove=false; snd('open'); document.body.classList.add('sheet-open'); $('#coach').classList.remove('show'); document.body.classList.remove('tut-on'); setHL(null); closeMg(); sheet = name; resetArm = false; card.classList.remove('show'); renderSheet(true); sheetEl.classList.add('open'); scrim.classList.add('open'); syncPageChrome(name); }
 function closeSheet() { snd('close'); document.body.classList.remove('sheet-open'); sheet = null; buildTarget = null; sheetEl.classList.remove('open'); scrim.classList.remove('open'); syncPageChrome(null); renderCard(true); }
 scrim.addEventListener('click', closeSheet);
 function sheetKey() {
@@ -13369,6 +13375,7 @@ function settingsHTML() {
   else if(betaMode)h+='<div class="sect"><h3>Player account</h3><p class="note" id="accountStatus"></p><button class="pixel-btn pb" data-act="accountSave">Save to account</button> <a href="/beta/">My account</a></div>';
   const toggle=(action,label,on)=>`<div class="task"><div class="info"><b>${label}</b></div>
     <button class="pixel-btn pb sm settings-toggle" data-act="${action}" aria-pressed="${on}" aria-label="${label}">${on?'On':'Off'}</button></div>`;
+  h+='<div class="sect"><h3>Help &amp; feedback</h3><p>Having dramas or got an idea? Send it here for review.</p><button class="pixel-btn pb" data-act="playerFeedback">Feedback</button> <button class="pixel-btn pb sm" data-act="starterQuickGuide">Quick guide</button></div>';
   h+='<div class="sect"><h3>Game settings</h3>'+
     toggle('sound','Game sounds',S.sound!==false)+
     toggle('rewardSound','Reward sound effects',rewardSoundEnabled())+
@@ -13383,6 +13390,8 @@ function settingsHTML() {
 }
 sheetEl.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act;
+  if(a==='playerFeedback'){showFeedback();return;}
+  if(a==='starterQuickGuide'){starterDialog('a quick rundown','<p>Build homes for workers, connect roads, and supply power and water. Restock businesses using the blue button to earn coins; use dosh to rush deliveries with the gold button.</p><p>Daily tasks, crates and the Lucky Wheel offer extra rewards. Need help? Open Settings → Feedback.</p>','close',async d=>{d.close();d.remove();});return;}
   if(a==='saveCityNow'&&namedPlay){
     const previous=S.saved;
     try{
@@ -13443,7 +13452,7 @@ sheetEl.addEventListener('click', e => {
     claimDaily(key);
   }
   else if (a === 'eclaim') claimEvent(+b.dataset.k);
-  else if (a === 'reset') { if (!resetArm) { resetArm = true; renderSheet(true); return; } N=BAY_SIZE; MID=N/2; ISL=makeIsland(); S = newGame();economyMigrate();Core.rebalance(S,ECON,S.economyLab.settled); if(testCity)seedFullTestCity(); streetNetwork=null;traffic=[];buses=[];serviceClock=null;walkingGraph=null; walkers.length=0; nextWalkerIn=.3; S.welcomeBonus = true; S.firstRun = false; sel = null; placing = null; save(); closeSheet(); derive(); centerOn(MID, MID); toast('A fresh city awaits.'); }
+  else if (a === 'reset') { if(starterGate())return; if (!resetArm) { resetArm = true; renderSheet(true); return; } N=BAY_SIZE; MID=N/2; ISL=makeIsland(); S = newGame();economyMigrate();Core.rebalance(S,ECON,S.economyLab.settled); if(testCity)seedFullTestCity(); streetNetwork=null;traffic=[];buses=[];serviceClock=null;walkingGraph=null; walkers.length=0; nextWalkerIn=.3; S.welcomeBonus = true; S.firstRun = false; sel = null; placing = null; save(); closeSheet(); derive(); centerOn(MID, MID); toast('A fresh city awaits.'); if(starterEligible)void beginStarterWelcome(); }
 });
 
 /* ================= mini-games ================= */
@@ -13629,6 +13638,7 @@ function prepareCityRoom(room){
   return session;
 }
 function openCityExchange(room='vault',historyTag){
+  if(starterGate())return;
   if(cityRoom)return;
   if(!namedPlay||!username){toast('Sign into your city to open the Exchange.');return;}
   const session=prepareCityRoom(room);
@@ -13655,7 +13665,7 @@ function prepareRoomsWhenIdle(){
   if(window.requestIdleCallback)requestIdleCallback(prepare,{timeout:1200});
   else setTimeout(prepare,150);
 }
-function openMg(name) { if(name==='market' && namedPlay){void openCityExchange('shop');return;} if(name==='crates' && namedPlay){void openCityExchange();return;} cityNeedsOpen=false;managingProperty=false;pickingMove=false; if (name !== 'crates') snd('open');
+function openMg(name) { if(starterGate())return; if(name==='market' && namedPlay){void openCityExchange('shop');return;} if(name==='crates' && namedPlay){void openCityExchange();return;} cityNeedsOpen=false;managingProperty=false;pickingMove=false; if (name !== 'crates') snd('open');
   $('#coach').classList.remove('show'); document.body.classList.remove('tut-on'); setHL(null);
   if (sheet) closeSheet(); mg = name; card.classList.remove('show');
   mgPanel.className = 'mgp ' + (name === 'dice' ? 'tan' : 'purple') + ' mg-' + name;
@@ -15271,7 +15281,7 @@ if(namedPlay){
 }
 let checkingCityRevision=false;
 async function refreshCityRevision(){
- if(checkingCityRevision||!cityRevision)return;
+ if(checkingCityRevision||starterBusy||!cityRevision)return;
  checkingCityRevision=true;
  try{
   if(cityRequest)await cityRequest;
@@ -15461,7 +15471,7 @@ if (reviewId && modelReady(reviewId) && Object.hasOwn(DEFS, reviewId)) {
 resize(); derive(); const landing=findHall(); centerOn(landing?.i??MID, landing?.j??MID); paintStaticIcons(); updateHUD();
 if (!testCity && !micksDriveDemo && !facilityRoadDemo && (S.upgraded || S.firstRun)) {
   welcome(!!S.upgraded);
-} else if (!testCity && !micksDriveDemo && !facilityRoadDemo && S.foundingGrant) {
+} else if (!starterEligible && !testCity && !micksDriveDemo && !facilityRoadDemo && S.foundingGrant) {
   showFoundingPrompt();
 }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { resize(); paintStaticIcons(); lastClockKind = ''; lastFace = -1; });
@@ -15469,7 +15479,7 @@ document.body.classList.add('city-ready');
 requestAnimationFrame(frame);
 document.addEventListener('click',event=>{if(event.target.closest('[data-act="viewMayorGift"]')){cityNeedsOpen=false;renderCard(true);tryShowOwnerGift();}});
 function tryShowOwnerGift(){
- if(!pendingOwnerGifts.length||document.hidden||document.querySelector('dialog[open]')||sheet||mg||$('#modal').classList.contains('show'))return;
+ if(starterLocked()||!pendingOwnerGifts.length||document.hidden||document.querySelector('dialog[open]')||sheet||mg||$('#modal').classList.contains('show'))return;
  const gift=pendingOwnerGifts[0],dialog=document.createElement('dialog');
  dialog.setAttribute('aria-labelledby','ownerGiftTitle');
  dialog.style.cssText='width:min(340px,90vw);box-sizing:border-box;padding:18px;background:#192c43;color:#fff;border:2px solid #6885a3;text-align:center;font:20px/1.2 VT323,monospace;max-height:85dvh;overflow:auto';
@@ -15516,6 +15526,107 @@ if(showMayorGift){
  close.style.cssText='width:100%;margin-top:12px';close.onclick=()=>dialog.close();
  dialog.append(close);dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
 }
+// New-player flow is backed by an account receipt; opening a popup never grants currency.
+function starterLocked(){return namedPlay&&starterEligible&&!S.starterWelcome?.done;}
+function starterGate(){if(!starterLocked())return false;toast('Look around and place your free Town Hall first.');return true;}
+function starterDialog(title,body,label,action){
+ const dialog=document.createElement('dialog');dialog.className='starter-dialog';
+ const heading=document.createElement('h2');heading.textContent=title;heading.id='starterTitle';dialog.setAttribute('aria-labelledby','starterTitle');
+ const content=document.createElement('div');content.innerHTML=body;
+ const status=document.createElement('p');status.setAttribute('role','status');
+ const button=document.createElement('button');button.className='pixel-btn pb';button.textContent=label;
+ button.onclick=async()=>{button.disabled=true;try{await action(dialog,status);}catch(e){status.textContent=e.message||'Could not save. Please try again.';}finally{button.disabled=false;}};
+ dialog.addEventListener('cancel',e=>e.preventDefault());dialog.append(heading,content,status,button);document.body.append(dialog);dialog.showModal();button.focus();return dialog;
+}
+async function advanceStarter(dialog,step){
+ S.starterWelcome.step=step;save();
+ if(!await pushCity(true))throw Error('Your progress is saved on this device. Reconnect, then tap to continue.');
+ dialog.close();dialog.remove();showStarterStep();
+}
+function showStarterStep(){
+ if(!starterLocked()||document.querySelector('.starter-dialog'))return;
+ const step=S.starterWelcome?.step??0;
+ if(step===0){
+  const labels={cash:'coins',stars:'dosh',deeds:'deeds',tickets:'wheel tickets',crateVouchers:'crate vouchers',restockVouchers:'restock vouchers'};
+  const amounts=starterReceipt?.amounts||{cash:100000,stars:200,deeds:2,tickets:3,crateVouchers:10,restockVouchers:5};
+  const grid=Object.entries(labels).map(([key,label])=>'<div><strong>+'+fmt(amounts[key]||0)+'</strong><span>'+label+'</span></div>').join('');
+  starterDialog('a gift for the mayor','<p>Welcome to Banksia Bay. Here’s a starter gift to help you build your city.</p><div class="starter-rewards">'+grid+'</div><p>Already added to your city · once per account.</p>','cheers',dialog=>advanceStarter(dialog,1));
+ }else if(step===1){
+  starterDialog('help shape bit-burbs','<p>Bit-Burbs is still a concept, so there isn’t a complete tutorial yet. Things may change as we build the game.</p><p>Having dramas, unsure what to do, or got an idea? Open <strong>Settings → Feedback</strong> and let us know.</p><p>Your message goes to the game’s private feedback inbox for review.</p>','got it',dialog=>advanceStarter(dialog,2));
+ }else if(step===2){
+  starterDialog('a quick rundown','<ol><li><strong>Build homes</strong> so residents can move in and work at your businesses.</li><li><strong>Add roads, power and water</strong> to keep your city running.</li><li><strong>Build and restock businesses</strong> to earn coins. Use the blue restock button; gold rush finishes deliveries using dosh.</li><li><strong>Try daily tasks, crates and the Lucky Wheel</strong> for extra rewards. Coins per minute shows your current income.</li></ol><p>You can read this again in Settings → Quick guide.</p>','choose my town hall spot',dialog=>advanceStarter(dialog,3));
+ }else if(findHall()){finishStarterHall();}else showStarterGuide();
+}
+function showStarterGuide(){
+ if(!starterLocked()||S.starterWelcome?.step!==3)return;
+ let guide=document.getElementById('starterGuide');
+ if(!guide){guide=document.createElement('aside');guide.id='starterGuide';guide.setAttribute('aria-label','Choose your Town Hall location');document.body.append(guide);}
+ guide.hidden=false;
+ const explored=S.starterWelcome.explored;
+ guide.innerHTML='<strong>Your island, your choice</strong><p>You can place your free Town Hall anywhere on clear, buildable land across the map. Drag around to explore and pinch or use + / − to zoom.</p><button class="pixel-btn pb" '+(!explored?'disabled':'')+'>'+(!explored?'Drag the map to look around':'Place my Town Hall')+'</button>';
+ guide.querySelector('button').onclick=()=>{if(!S.starterWelcome.explored)return;guide.hidden=true;placing={id:'hall',fromItem:false,ghost:null};sel=null;renderCard(true);toast('Tap a clear spot, adjust the preview, then confirm your Town Hall.');};
+ document.body.classList.add('starter-locked');
+}
+function finishStarterHall(){
+ if(!starterLocked())return;
+ S.starterWelcome={...S.starterWelcome,step:4,done:true};
+ document.getElementById('starterGuide')?.remove();document.body.classList.remove('starter-locked');save();
+ toast('Town founded! Build homes, roads, power, water and your first business.');
+}
+async function beginStarterWelcome(){
+ if(!starterLocked()||starterBusy)return;
+ starterBusy=true;document.body.classList.add('starter-locked');
+ try{
+  if(!S.starterWelcome){
+   save();if(!await pushCity(true)){if(cityConflict){location.reload();return;}throw Error('Connect to the internet to receive your starter gift.');}
+   starterClaiming=true;
+   const data=await cityApi({action:'starterGift',name:username,code:cityCode,baseRevision:cityRevision});
+   acceptCity(SAVE_KEY,data);cityRevision=data.revision;S=data.city;starterReceipt=data.starterGift;
+   // Resetting a city does not create a second gift.
+   S.starterWelcome??={version:1,step:1,explored:false,done:false};
+   starterClaiming=false;save();derive();updateHUD();
+  }
+  $('#modal').classList.remove('show');closeSheet();closeMg();showStarterStep();
+ }catch(error){
+  if(error.status===409){cityConflict=true;location.reload();return;}
+  starterDialog('welcome to banksia bay','<p>Your starter gift needs an internet connection. Your city is safe.</p>','retry',async dialog=>{dialog.close();dialog.remove();await beginStarterWelcome();});
+ }finally{starterBusy=false;starterClaiming=false;}
+}
+// A real pan is required before placing; the camera stays under the player's control.
+let starterPan=null;
+cv.addEventListener('pointerdown',e=>{if(starterLocked()&&S.starterWelcome?.step===3&&!placing)starterPan={id:e.pointerId,x:e.clientX,y:e.clientY};});
+cv.addEventListener('pointermove',e=>{
+ if(!starterPan||e.pointerId!==starterPan.id||!starterLocked()||S.starterWelcome?.explored)return;
+ if(Math.hypot(e.clientX-starterPan.x,e.clientY-starterPan.y)<32)return;
+ S.starterWelcome.explored=true;save();showStarterGuide();
+});
+cv.addEventListener('pointerup',()=>{starterPan=null;});
+cv.addEventListener('pointercancel',()=>{starterPan=null;});
+function showFeedback(){
+ if(!namedPlay||!username){toast('Sign in to your city to send feedback.');return;}
+ const key=SAVE_KEY+':feedback-draft';let draft;
+ try{draft=JSON.parse(localStorage.getItem(key)||'null');}catch{}
+ draft??={requestId:randomKey(),category:'bug',message:''};
+ const dialog=document.createElement('dialog');dialog.className='starter-dialog feedback-dialog';dialog.setAttribute('aria-labelledby','feedbackTitle');
+ dialog.innerHTML='<h2 id="feedbackTitle">feedback</h2><p>Found a bug, need help, or have an idea? Your username and message go to the game’s private feedback inbox for review.</p><form><label for="feedbackCategory">What’s it about?</label><select id="feedbackCategory"><option value="bug">Bug or problem</option><option value="idea">Idea or suggestion</option><option value="help">Help playing</option><option value="other">Something else</option></select><label for="feedbackMessage">Your message</label><textarea id="feedbackMessage" minlength="5" maxlength="2000" rows="6" required placeholder="Tell us what happened or what you’d like to see…"></textarea><p role="status" id="feedbackStatus"></p><button class="pixel-btn pb" type="submit">Send feedback</button><button class="pixel-btn pb sm" type="button" data-close>Close</button></form>';
+ const form=dialog.querySelector('form'),category=dialog.querySelector('select'),message=dialog.querySelector('textarea'),status=dialog.querySelector('[role=status]'),send=form.querySelector('[type=submit]');let sending=false;
+ category.value=draft.category;message.value=draft.message;
+ function keep(){draft.category=category.value;draft.message=message.value;try{localStorage.setItem(key,JSON.stringify(draft));}catch{}}
+ form.addEventListener('input',keep);
+ function close(){if(sending)return;keep();dialog.close();dialog.remove();}
+ dialog.querySelector('[data-close]').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+ form.onsubmit=async e=>{e.preventDefault();if(sending||!form.reportValidity())return;keep();sending=true;send.disabled=true;category.disabled=true;message.disabled=true;status.textContent='Sending…';
+  try{save();if(!await pushCity(true))throw Error('You’re offline or the city could not sync. Your draft is saved; try again when connected.');
+   await cityApi({action:'feedback',name:username,code:cityCode,...draft});
+   localStorage.removeItem(key);status.textContent='Feedback sent. Thanks for helping improve Bit-Burbs.';form.reset();
+   draft={requestId:randomKey(),category:'bug',message:''};
+  }catch(error){status.textContent=error.message||'Could not send. Your draft is saved; tap Send feedback to retry.';}
+  finally{sending=false;send.disabled=false;category.disabled=false;message.disabled=false;}
+ };
+ document.body.append(dialog);dialog.showModal();message.focus();
+}
+if(namedPlay&&starterEligible)void beginStarterWelcome();
+
 prepareRoomsWhenIdle();
 if(micksDriveDemo&&!deletedModelIds.has(driveDemoShop)){
  const i=MID-3,j=MID-1;
