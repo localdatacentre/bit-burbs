@@ -12561,6 +12561,68 @@ function updateHunt(){
 huntMain.onclick=()=>{
  if(!huntAllowed())return;
  if(S.smallTask?.active){huntPaused=false;const task=S.smallTask.active;toast((task.story||task.label)+' Still looking for: '+task.targets.filter(t=>!t.found).map(t=>SmallTasks.items[t.item].name).join(', ')+'.');}
+ else {const positions=[],job=SmallTasks.plan(S);
+  for(let n=0;n<job.count;n++){const p=huntPosition(positions,null,SmallTasks.items[job.variants?.[n%job.variants.length]??job.item]);if(!p){toast('This job needs clear spaces beside roads or buildings. Add a street or free some space nearby.');return;}positions.push(p);}
+  SmallTasks.start(S,positions,D.cpm||0);huntPaused=false;changed();save();toast(job.story+' Find: '+positions.map((p,n)=>SmallTasks.items[job.variants?.[n%job.variants.length]??job.item].name).join(', ')+'.');}
+ updateHunt();
+};
+huntHint.onclick=()=>{
+ const task=S.smallTask?.active,t=task?.targets.find(t=>!t.found);if(!t||!huntAllowed())return;
+ if(!huntSuitable(t.i,t.j,SmallTasks.items[t.item])){
+  const p=huntPosition(task.targets.filter(other=>other!==t&&!other.found),t,SmallTasks.items[t.item]);
+  if(!p){toast('This item needs a clear space on the map.');return;}
+  t.i=p.i;t.j=p.j;changed();save();
+ }
+ zoomAnim=null;camAnim=null;
+ V.z=.65;
+ centerOn(Math.floor(t.i/8)*8+4,Math.floor(t.j/8)*8+4);clampCam();huntHintUntil=0;
+ huntHits=[];render();toast('Search this neighbourhood. Zoom in and look around — the item is somewhere nearby.');
+};
+huntHide.onclick=()=>{huntPaused=true;updateHunt();};
+function drawHunt(){
+ const fxTime=performance.now();
+ for(let n=huntEffects.length-1;n>=0;n--){
+  const fx=huntEffects[n],elapsed=fxTime-fx.start;if(elapsed>850){huntEffects.splice(n,1);continue;}
+  const p=P(fx.i+.5,fx.j+.5),size=Math.max(2,fx.item.size*V.z),lift=Math.sin(elapsed/850*Math.PI)*8*V.z;
+  ctx.save();ctx.globalAlpha=1-elapsed/1000;
+  SmallTasks.draw(ctx,fx.item,p.x-size/2,p.y-size-lift,size,{found:true,time:elapsed,night:lightsOn});ctx.restore();
+ }
+ huntHits=[];const task=S.smallTask?.active;
+ if(!task||huntPaused||huntPanel.hidden||sheet||mg||cityRoom||placing||pickingMove||sel)return;
+ const targets=task.targets.filter(t=>!t.found);
+ for(const target of targets){
+  if(!huntSuitable(target.i,target.j,SmallTasks.items[target.item])){
+   if(performance.now()<huntRelocateAfter)continue;
+   huntRelocateAfter=performance.now()+1000;
+   const p=huntPosition(targets.filter(t=>t!==target),target,SmallTasks.items[target.item]);if(!p)continue;
+   target.i=p.i;target.j=p.j;changed();save();
+  }
+  const p=P(target.i+.5,target.j+.5),size=Math.max(2,SmallTasks.items[target.item].size*V.z);
+  if(p.x<0||p.x>W||p.y<0||p.y>H)continue;
+  ctx.save();
+  if(performance.now()<huntHintUntil&&target===targets[0]){ctx.strokeStyle='#ffda78';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(p.x,p.y,27,15,0,0,Math.PI*2);ctx.stroke();}
+  SmallTasks.draw(ctx,SmallTasks.items[target.item],p.x-size/2,p.y-size,size,{night:lightsOn});ctx.restore();
+  huntHits.push({x:p.x,y:p.y-size/2,index:task.targets.indexOf(target)});
+ }
+}
+function tapHunt(x,y){
+ if(!huntAllowed())return false;
+ const hit=huntHits.filter(h=>Math.hypot(x-h.x,y-h.y)<=28).sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
+ const task=S.smallTask?.active;if(!hit||!task)return false;
+ const target=task.targets[hit.index],result=SmallTasks.collect(S,hit.index);if(!result)return false;
+ huntEffects.push({i:target.i,j:target.j,item:SmallTasks.items[target.item],start:performance.now()});
+ huntHits=huntHits.filter(h=>h.index!==hit.index);changed();save();
+ if(result.reward){popup(target.i,target.j,'+'+result.reward+' coins','#ffda78');toast('Job done! +'+result.reward.toLocaleString('en-AU')+' coins'+(result.bonus?' + '+result.bonus.label:'')+'. Another task is ready.');}
+ else {popup(target.i,target.j,result.found+'/'+result.total,'#ffda78');toast(task.label+' · '+result.found+'/'+result.total);}
+ updateHunt();return true;
+}
+
+/* ================= icons (shared) ================= */
+function star(c, x, y, r, fill) { c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5; const rr2 = k % 2 ? r * .45 : r; c.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); } c.closePath(); c.fillStyle = fill; c.fill(); c.lineWidth = Math.max(1, r / 10); c.strokeStyle = 'rgba(10,14,20,.35)'; c.stroke(); }
+function chest(c, x, y, w, tier, lid, shake) {
+  const sc = w / 21;
+  const ox = x - 13 * sc + (shake ? Math.round(Math.sin(performance.now() / 30) * shake) : 0), oy = y - 21 * sc;
+  if (lid > 0) { pixDraw(c, chestPix(tier, 'body'), ox, oy, 26 * sc, 24 * sc); pixDraw(c, chestPix(tier, 'lid'), ox - lid * 2 * sc, oy - Math.round(lid * 9) * sc, 26 * sc, 24 * sc); }
   else pixDraw(c, chestPix(tier, 'all'), ox, oy - (shake ? 0 : Math.round(Math.sin(performance.now() / 400)) * sc), 26 * sc, 24 * sc);
 }
 function drawIcon(c, kind, x, y, s, tier) {
