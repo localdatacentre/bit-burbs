@@ -9,6 +9,9 @@ on:
       - 'tests/camera.cjs'
       - 'tests/city-render.cjs'
       - 'tests/live-pages.cjs'
+      - 'tests/frame-timing.cjs'
+      - 'tests/frame_rate_ui.py'
+      - 'frame-timing.js'
       - '.github/workflows/mobile-layout.yml'
   pull_request:
     paths:
@@ -19,6 +22,9 @@ on:
       - 'tests/camera.cjs'
       - 'tests/city-render.cjs'
       - 'tests/live-pages.cjs'
+      - 'tests/frame-timing.cjs'
+      - 'tests/frame_rate_ui.py'
+      - 'frame-timing.js'
       - '.github/workflows/mobile-layout.yml'
 permissions:
   contents: read
@@ -36,4 +42,6 @@ jobs:
         run: |
           node tests/live-pages.cjs
           node tests/city-render.cjs
+      - name: Check desktop and mobile frame rate controls
+        run: python tests/frame_rate_ui.py
       - run: python tests/mobile_safe_area.py

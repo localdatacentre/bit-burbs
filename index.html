@@ -19,6 +19,7 @@
 <link rel="preload" as="script" href="./economy-core.js?v=jobs1">
 <link rel="preload" as="script" href="./daily-task-core.js?v=task-payout2">
 <link rel="preload" as="script" href="./daily-task-session.js">
+<script src="./frame-timing.js?v=frame-rates1"></script>
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
 <style>
 /* Legacy renderer styles isolated; new design is in pocket-ui.css. */
@@ -2597,7 +2598,12 @@ body.sheet-open #coach,body:has(#mg.show) #coach,body:has(#modal.show) #coach{
 button,a,input,select,summary{touch-action:manipulation}
 #sheetBody,#mgPanel{contain:layout style}
 .clock-stack{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0}
-#fpsCounter{position:static;pointer-events:none;display:block;padding:1px 5px;background:#385A81;color:#FFFFFF;border:1px solid #86A9D0;font:11px/1.1 'VT323',monospace;font-variant-numeric:tabular-nums;min-width:43px;text-align:center;border-radius:0;box-shadow:none}
+#fpsCounter{position:static;pointer-events:none;display:block;padding:1px 5px;background:#385A81;color:#FFFFFF;border:1px solid #86A9D0;font:11px/1.1 'VT323',monospace;font-variant-numeric:tabular-nums;min-width:43px;text-align:center;border-radius:0;box-shadow:none;white-space:nowrap}
+#sheetBody .frame-rate-control{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#sheetBody .frame-rate-control .info{min-width:0}
+#sheetBody .frame-rate-control small{display:block;font-size:16px;line-height:1.15;color:var(--navy-muted)}
+#sheetBody .frame-rate-control select{flex:none;min-width:118px;min-height:44px;padding:5px 8px;font:20px 'VT323',monospace;color:var(--navy-text);background:var(--navy-raised);border:2px solid var(--navy-edge)}
+#sheetBody .frame-rate-native{color:var(--navy-accent);font-size:20px}
 body.sheet-open #fpsCounter,body:has(#mg.show) #fpsCounter,body:has(#modal.show) #fpsCounter,body:has(dialog[open]) #fpsCounter{display:none!important}
 </style>
 <style id="approved-home-layout">
@@ -2882,7 +2888,7 @@ body #advisor .dot[hidden]{display:none!important}
   <div class="hrow">
     <div class="lvl" aria-label="City level"><span id="lvlNum">1</span></div>
     <div class="cname"><b class="wm">BIT-BURBS</b><small class="beta-label" style="display:block;color:#ffda85">BETA</small><div class="xp-row"><div class="xp" aria-hidden="true"><i id="xpFill"></i></div><span id="xpCount">0/60 XP</span></div></div>
-    <div class="clock-stack"><output id="fpsCounter" aria-live="off" aria-label="Rendered frames per second">— fps</output><button id="clock" type="button" aria-label="Local time and daylight hours" aria-describedby="clockT"><canvas id="clockIcon" width="28" height="28" style="width:14px;height:14px"></canvas><span id="clockT">--</span></button><div id="boost" hidden aria-label="Double coin earnings"><canvas class="coin-boost-icon" data-icon="cash" width="48" height="48" aria-hidden="true"></canvas><b>2×</b> <span id="boostT"></span></div></div>
+    <div class="clock-stack"><output id="fpsCounter" aria-live="off" aria-label="Game FPS and estimated display refresh rate" title="Game FPS and estimated browser refresh rate">— FPS · — Hz</output><button id="clock" type="button" aria-label="Local time and daylight hours" aria-describedby="clockT"><canvas id="clockIcon" width="28" height="28" style="width:14px;height:14px"></canvas><span id="clockT">--</span></button><div id="boost" hidden aria-label="Double coin earnings"><canvas class="coin-boost-icon" data-icon="cash" width="48" height="48" aria-hidden="true"></canvas><b>2×</b> <span id="boostT"></span></div></div>
   </div>
   <div class="cpmbar">
     <b id="cpmLbl"><span class="stat-value" id="cpmValue">0</span> <span class="stat-unit">coins/min</span></b>
@@ -13030,7 +13036,7 @@ function sheetKey() {
     const tasks=(S.dailyGenerated?.tasks || []).map(t=>[t.key,fmt(t.progress),Math.floor(t.progress / t.target * 100),t.claimed,t.progress>=t.target]);
     return JSON.stringify([tasks,loginRewardState()]);
   }
-  if (sheet === 'settings') return String(S.sound !== false) + '|' + rewardSoundEnabled() + '|' + showFPS + '|' + LOC.src + '|' + resetArm;
+  if (sheet === 'settings') return String(S.sound !== false) + '|' + rewardSoundEnabled() + '|' + showFPS + '|' + desktopFPSLimit + '|' + LOC.src + '|' + resetArm;
   return '';
 }
 const sheetPages = {
@@ -13341,6 +13347,21 @@ function tasksHTML() {
     <div class="mission-list">${rows||'<p>No tasks available.</p>'}</div>${previousRewards}</div>`;
 }
 const FPS_DISPLAY_SETTING="bit-burbs:show-fps";
+const FPS_LIMIT_SETTING="bit-burbs:desktop-fps-limit";
+const mobileFrameRate=BBFrameTiming.isMobileDevice(navigator,query=>matchMedia(query));
+const frameTiming=BBFrameTiming.create();
+let desktopFPSLimit=0;
+try{desktopFPSLimit=BBFrameTiming.normaliseLimit(localStorage.getItem(FPS_LIMIT_SETTING));}catch{}
+function setFPSLimit(value){
+  if(mobileFrameRate)return;
+  desktopFPSLimit=BBFrameTiming.normaliseLimit(value);
+  try{localStorage.setItem(FPS_LIMIT_SETTING,String(desktopFPSLimit));}catch{}
+  frameTiming.resetRender();
+}
+function frameRateSettingsHTML(){
+  if(mobileFrameRate)return '<div class="task frame-rate-control"><div class="info"><b>Native phone refresh rate</b><small>Automatically follows your display.</small></div><span class="frame-rate-native">Auto</span></div>';
+  return `<div class="task frame-rate-control"><div class="info"><b>Frame rate limit</b><small>Up to your display and browser refresh rate.</small></div><select id="fpsLimit" aria-label="Frame rate limit">${[...BBFrameTiming.LIMITS,0].map(value=>`<option value="${value}" ${desktopFPSLimit===value?'selected':''}>${value?value+' FPS':'Unlimited'}</option>`).join('')}</select></div>`;
+}
 let showFPS=true;
 try{showFPS=localStorage.getItem(FPS_DISPLAY_SETTING)!=="off";}catch{}
 function setFPSVisibility(visible){
@@ -13379,7 +13400,7 @@ function settingsHTML() {
   h+='<div class="sect"><h3>Game settings</h3>'+
     toggle('sound','Game sounds',S.sound!==false)+
     toggle('rewardSound','Reward sound effects',rewardSoundEnabled())+
-    toggle('fps','FPS counter',showFPS)+'</div>';
+    toggle('fps','FPS &amp; Hz counter',showFPS)+frameRateSettingsHTML()+'</div>';
   h+=`<div class="sect"><h3>Daylight schedule</h3>
     <p class="note">Daylight from 6 am to 6 pm · device local time</p>
     <p class="note">Local time <span data-profile-clock></span></p>
@@ -13388,6 +13409,12 @@ function settingsHTML() {
     <button class="pixel-btn pb red" data-act="reset">${resetArm?'Tap again to erase your city':'Start a new city'}</button></div>`;
   return h;
 }
+sheetEl.addEventListener('change',event=>{
+  if(event.target.id!=='fpsLimit'||mobileFrameRate)return;
+  setFPSLimit(event.target.value);
+  snd('toggle');
+  sheetKeyVal='';renderSheet(true);
+});
 sheetEl.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act;
   if(a==='saveCityNow'&&namedPlay){
@@ -15073,21 +15100,22 @@ function drawWalker(w){
 
 let simulationAcc = 0;
 const fpsCounter=document.getElementById('fpsCounter');
-let fpsStart=null,fpsFrames=0;
-function sampleFPS(t){
-  if(!showFPS){fpsStart=null;fpsFrames=0;return;}
-  if(fpsStart===null){fpsStart=t;fpsFrames=0;return;}
-  fpsFrames++;
-  const elapsed=t-fpsStart;
-  if(elapsed>=1000){fpsCounter.textContent=Math.round(fpsFrames*1000/elapsed)+' fps';fpsStart=t;fpsFrames=0;}
+function sampleFPS(t,didRender){
+  frameTiming.record(t,didRender);
+  if(!showFPS)return;
+  const fps=frameTiming.fps,hz=frameTiming.hz;
+  setText(fpsCounter,(fps===null?'—':fps)+' FPS · '+(hz===null?'—':'≈'+hz)+' Hz');
 }
-document.addEventListener('visibilitychange',()=>{fpsStart=null;fpsFrames=0;last=performance.now();});
+document.addEventListener('visibilitychange',()=>{frameTiming.reset();last=performance.now();});
 function frame(t) {
+  requestAnimationFrame(frame);
+  if(document.hidden||cityHandedToExchange){serviceClock=null;frameTiming.reset();last=t;return;}
+  frameTiming.observe(t);
+  if(!frameTiming.shouldRender(t,BBFrameTiming.effectiveLimit(mobileFrameRate,desktopFPSLimit)))return;
   lightsOn=lightsOnAt(new Date().getHours());
   const dt = Math.min(.1, (t - last) / 1000); last = t;
   if (camAnim) { const e = Math.min(1, (t - camAnim.t0) / 450); const k = 1 - Math.pow(1 - e, 3); V.cx = camAnim.sx + (camAnim.tx - camAnim.sx) * k; V.cy = camAnim.sy + (camAnim.ty - camAnim.sy) * k; if (e >= 1) camAnim = null; }
   skyAcc += dt; if (skyAcc > 10) { skyAcc = 0; updateSky(); }
-  if (document.hidden||cityHandedToExchange) { serviceClock=null;requestAnimationFrame(frame); return; }
   simulationAcc += dt;
   if (simulationAcc >= .05) { tick(simulationAcc); simulationAcc = 0; }
   const elapsed=serviceClock===null?0:Math.max(0,(t-serviceClock)/1000);
@@ -15095,20 +15123,20 @@ function frame(t) {
   serviceBuses(elapsed);
   pumpRewardPopup();
   // Both overlays cover the entire city, including the space beside them on wide screens.
-  if (!sheet && mg !== 'wheel' && !cityRoom) {
+  const cityRendered=!sheet && mg !== 'wheel' && !cityRoom;
+  if (cityRendered) {
     updateWalkers(dt);
     updateWildlife(dt);
     updateCars(dt,t/1000);
     render();
   }
-  sampleFPS(t);
+  sampleFPS(t,cityRendered);
 
   if (mg === 'dice') drawBoard(); else if (mg === 'wheel') drawWheel(); else if (mg === 'crates') drawChestScene();
   drawFx();
   uiAcc += dt;
   if (uiAcc > .25 || hudDirty) { uiAcc = 0; hudDirty=false; paintNewIcons(); updateHUD(); checkDaily(); showDaily(); renderCard(false); renderSheet(false); showBagNotice(); tutTick(); updateDiceUI(); updateWheelUI(); updateCrateUI(); updateMarketUI(); if (pendingLevel && !$('#modal').classList.contains('show')) showLevel(); }
   saveAcc += dt; if (saveAcc > 5 || (dirty && saveAcc > 1)) { saveAcc = 0; dirty = false; save(); }
-  requestAnimationFrame(frame);
 }
 
 /* ================= boot ================= */
