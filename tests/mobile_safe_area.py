@@ -34,12 +34,20 @@ def check_home_menu(page, visible):
             assert button.evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
             assert button.evaluate("(el) => getComputedStyle(el, '::after').clipPath.startsWith('polygon(')")
             assert button.evaluate("(el) => ['none', 'inset(0px)'].includes(getComputedStyle(el).clipPath)")
-            badge = button.locator(".dot:visible")
-            if badge.count():
-                assert badge.inner_text() == ""
-                assert badge.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(255, 211, 107)"
-                assert badge.evaluate("el => getComputedStyle(el).borderRadius") == "50%"
-                frame, mark = button.bounding_box(), badge.bounding_box()
+            # Notification acknowledgement may hide the dot on the next frame.
+            # Read visibility, style and bounds together rather than across frames.
+            badge = button.evaluate("""button => {
+                const dot=button.querySelector('.dot');
+                if(!dot||!dot.getClientRects().length)return null;
+                return {text:dot.innerText,color:getComputedStyle(dot).backgroundColor,
+                  radius:getComputedStyle(dot).borderRadius,
+                  frame:button.getBoundingClientRect().toJSON(),mark:dot.getBoundingClientRect().toJSON()};
+            }""")
+            if badge:
+                assert badge["text"] == ""
+                assert badge["color"] == "rgb(255, 211, 107)"
+                assert badge["radius"] == "50%"
+                frame, mark = badge["frame"], badge["mark"]
                 assert frame["x"] <= mark["x"] and frame["y"] <= mark["y"]
                 assert mark["x"] + mark["width"] <= frame["x"] + frame["width"]
                 assert mark["y"] + mark["height"] <= frame["y"] + frame["height"]
