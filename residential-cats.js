@@ -89,7 +89,7 @@ window.ResidentialCats = (() => {
     const available = homes || [];
     const byId = new Map(available.filter(h=>h.t.labId).map(h=>[h.t.labId,h]));
     // Release finished visits first, so choosing a new host can't double-book it.
-    for (const kind of ['megatron','sweetie']) {
+    for (const kind of ['megatron','sweetie','black','orange','tuxedo','calico']) {
       const visit = visits[kind] ||= {next:now+wait()};
       const home = byId.get(visit.host);
       if (visit.host && home && now < visit.until && !taken.has(home.t)) {
@@ -101,7 +101,7 @@ window.ResidentialCats = (() => {
         visit.next = now+wait();
       }
     }
-    for (const kind of ['megatron','sweetie']) {
+    for (const kind of ['megatron','sweetie','black','orange','tuxedo','calico']) {
       const visit = visits[kind];
       if (visit.host || now < visit.next) continue;
       const free = available.filter(h=>!taken.has(h.t));
@@ -186,17 +186,20 @@ window.ResidentialCats = (() => {
   // Compose a tiny isolated image in model pixels. Mask only foreground texels.
   let stamp;
   function draw(ctx,box,p,night,zoom,eraseForeground){
-    const key=p.kind+(night?'-night':'-day');
+    const key=(p.kind==='sweetie'?'sweetie':'megatron')+(night?'-night':'-day');
     if(!sheets.has(key)){const im=new Image();im.src='./cats/'+key+'.png';sheets.set(key,im);}
     const img=sheets.get(key);
-    if(!img.naturalWidth)return;
-    const unit=zoom/box.s,w=Math.max(1,Math.round(8*unit)),h=Math.max(1,Math.round(6.77*unit));
+    if(!window.CitySprites?.ready('cat')&&!img.naturalWidth)return;
+    const unit=zoom/box.s,w=Math.max(1,Math.round(12*unit)),h=Math.max(1,Math.round(10*unit));
     stamp ||= document.createElement('canvas');
     if(stamp.width!==w||stamp.height!==h){stamp.width=w;stamp.height=h;}
-    const c=stamp.getContext('2d'),x0=Math.round(p.px-w/2),y0=Math.round(p.py-6.44*unit);
+    const c=stamp.getContext('2d'),x0=Math.round(p.px-w/2),y0=Math.round(p.py-10*unit);
     c.clearRect(0,0,w,h);c.imageSmoothingEnabled=false;c.save();
-    if(p.left){c.translate(w,0);c.scale(-1,1);}
-    c.drawImage(img,104*p.frame,0,104,88,0,0,w,h);c.restore();
+    const coats={megatron:2,sweetie:5,black:0,orange:1,tuxedo:3,calico:4};
+    const pose=p.frame<8?p.frame%4:p.frame===10?5:4;
+    const painted=window.CitySprites?.draw(c,'cat',coats[p.kind]??0,pose,0,0,w,h,!p.left,night);
+    if(!painted&&img.naturalWidth){if(p.left){c.translate(w,0);c.scale(-1,1);}c.drawImage(img,104*p.frame,0,104,88,0,0,w,h);}
+    c.restore();
     for(let y=0;y<h;y++)for(let x=0;x<w;x++)
       if(hidden(p.view,x0+x,y0+y-box.sp.gMinY+p.view.above,p.z))c.clearRect(x,y,1,1);
     const sx=box.x+x0*box.s,sy=box.y+y0*box.s;

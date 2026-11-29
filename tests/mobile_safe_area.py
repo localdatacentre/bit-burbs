@@ -583,6 +583,7 @@ def check_small_tasks(browser, base):
     page.wait_for_timeout(250)
     panel.locator('.hunt-main').tap()
     page.wait_for_function("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask?.active?.targets.length===5")
+    page.wait_for_function("['cat','wildlife','item','kangaroo'].every(group=>CitySprites.ready(group))")
     print('Small tasks: full built city starts 5-item job at maximum zoom',flush=True)
     page.add_init_script("""(() => {
       const key='bit-burbs-full-test-city-v1',city=JSON.parse(localStorage.getItem(key));
@@ -618,6 +619,9 @@ def check_small_tasks(browser, base):
             page.wait_for_function("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask?.completed === 1")
     after=page.evaluate("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1'))")
     assert after['cash']==before['cash']+task['reward'],(before['cash'],after['cash'],task)
+    if task.get('bonus'):
+        bonus=task['bonus']
+        assert after[bonus['field']]==before.get(bonus['field'],0)+bonus['amount']
     page.reload(wait_until='domcontentloaded')
     panel.wait_for(state='visible')
     assert 'next job' in panel.inner_text()
