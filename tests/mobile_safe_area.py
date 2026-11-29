@@ -534,7 +534,7 @@ def check_crate_start(browser, base):
         page.goto(base+'/banksia-exchange.html?page=opening&city=fixture',wait_until='domcontentloaded')
         button=page.get_by_role('button',name='Open '+str(count),exact=True)
         button.wait_for()
-        page.evaluate("""() => document.addEventListener('click',event=>{
+        page.evaluate("""() => window.addEventListener('click',event=>{
           if(event.target.closest('[data-action="open-crate"],[data-action="open-three"]'))
             window.openTap=performance.now();
         },true)""")
