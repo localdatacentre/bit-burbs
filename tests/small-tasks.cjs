@@ -74,3 +74,11 @@ console.log('PASS: all 37 targets, saved random bonuses, single payment and exis
 
 for(let i=0;i<tasks.jobs.length;i++){const c={cash:0,smallTask:{nextJob:i}},j=tasks.plan(c);const t=tasks.start(c,positions.slice(0,j.count),1000,()=>.99);assert.ok(t.story);for(let n=0;n<j.count;n++)tasks.collect(c,n);assert.notEqual(c.smallTask.nextJob,i);assert.equal(tasks.plan(c),tasks.plan(JSON.parse(JSON.stringify(c))));}
 assert.ok(tasks.rewards({level:5},5,0,()=>.99).reward>tasks.rewards({level:5},1,0,()=>.99).reward);
+
+for(const job of tasks.jobs.filter(j=>j.item>=24)){assert.equal(job.count,1);assert.equal(job.variants,undefined);}
+const mixed={cash:0,smallTask:{active:{item:36,reward:400,rewardVersion:4,targets:[{item:36,found:true},{item:27,found:false},{item:31,found:false}]}}};
+assert.equal(tasks.upgrade(mixed),true);
+assert.ok(mixed.smallTask.active.targets.every(t=>t.item===36));
+assert.equal(mixed.smallTask.active.targets[0].found,true);
+assert.equal(mixed.smallTask.active.reward,400);
+assert.equal(tasks.upgrade(mixed),false);

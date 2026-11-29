@@ -41,8 +41,7 @@ const errands=[['Coffee run interrupted','Someone left their coffee behind.'],['
 for(let item=11;item<18;item++)jobs.push({item,count:1,label:errands[item-11][0],story:errands[item-11][1]});
 for(let item=18;item<24;item++)jobs.push({item,count:1,label:'The cat escaped again',story:'Look near the houses for the '+items[item].name+'.'});
 for(let item=24;item<items.length;item++){
- const partner=24+(item-24+4)%13;
- jobs.push({item,count:3,label:'Wildlife check: '+items[item].name,variants:[item,partner,24+(item-24+8)%13],story:'Help the wildlife volunteers spot three different animals around the island.'});
+ jobs.push({item,count:1,label:'Find the '+items[item].name,story:'Look around the island for the '+items[item].name+'. Only this animal counts.'});
 }
 function plan(city){return jobs[city.smallTask?.nextJob??0]||jobs[0];}
 function rewards(city,count,income=0,random=Math.random){
@@ -56,7 +55,14 @@ function rewards(city,count,income=0,random=Math.random){
  return {reward,bonus,rewardVersion:4};
 }
 function upgrade(city,income=0,random=Math.random){
- const task=city.smallTask?.active;if(!task||task.rewardVersion===4)return false;
+ const task=city.smallTask?.active;if(!task)return false;
+ if(task.item>=24&&task.item<items.length&&task.targets.some(t=>t.item!==task.item)){
+  task.targets.forEach(t=>t.item=task.item);
+  task.label='Find: '+items[task.item].name;
+  task.story='Look for the '+items[task.item].name+'. Only this animal counts. Your collected progress is kept.';
+  return true;
+ }
+ if(task.rewardVersion===4)return false;
  Object.assign(task,rewards(city,task.targets.length,income,random));return true;
 }
 function start(city,positions,income=0,random=Math.random){
