@@ -2872,6 +2872,12 @@ body,button,input,select,textarea{font-family:'VT323',monospace}
 #sheet .mission-payout span{display:flex;align-items:center;gap:4px}
 #sheet .mission-payout canvas{width:14px;height:14px;image-rendering:pixelated}
 @media (min-width:580px) and (max-height:550px){#sheet .mission-list{grid-template-columns:repeat(2,minmax(0,1fr))}#sheet[data-view="tasks"]{width:100%;max-width:none}}
+</style><style id="notification-indicators">
+#nav .dot,#advisor .dot{width:10px!important;min-width:10px!important;height:10px!important;min-height:10px!important;padding:0!important;top:3px!important;right:3px!important;border:2px solid #513e24!important;border-radius:50%!important;background:#ffd36b!important;box-shadow:inset 0 1px #fff1b5!important;pointer-events:none;font-size:0!important}
+#advisor .dot{position:absolute!important;z-index:3!important;top:0!important;right:0!important}
+#advisor #cityWarning{width:15px!important;min-width:15px!important;height:17px!important;background:#e34b50!important;border-color:#682d3b!important;border-radius:3px!important;color:white!important;font:16px/1 'VT323',monospace!important;display:grid;place-items:center}
+#advisor #giftNotice{right:18px!important}
+#advisor .dot[hidden]{display:none!important}
 </style></head>
 <body>
 <canvas id="game" aria-label="Your city. Drag to move around, pinch to zoom, tap buildings to manage them."></canvas>
@@ -2901,7 +2907,7 @@ body,button,input,select,textarea{font-family:'VT323',monospace}
   </div>
 </header>
 
-<button class="pixel-btn" id="advisor" aria-label="City advisor"><canvas id="faceIcon" width="56" height="56" style="width:28px;height:28px"></canvas><span class="adv"><b id="advT">Looking good!</b><small id="advS">Happiness 50%</small></span></button>
+<button class="pixel-btn" id="advisor" aria-label="City advisor"><canvas id="faceIcon" width="56" height="56" style="width:28px;height:28px"></canvas><span class="dot" id="cityWarning" hidden aria-hidden="true">!</span><span class="dot" id="giftNotice" hidden aria-hidden="true"></span><span class="adv"><b id="advT">Looking good!</b><small id="advS">Happiness 50%</small></span></button>
 <div id="legend"></div>
 <div hidden id="coach" role="status" aria-live="polite"><div class="coach-top"><span id="coachStep" class="coach-step">TUTORIAL</span></div><b id="coachT"></b><p id="coachD"></p></div>
 <div id="mapctl">
@@ -8633,7 +8639,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./exchange-room.js?v=compact-dock14"></script><script src="./residential-cats.js?v=yard1"></script><script src="./economy-core.js?v=jobs1"></script><script src="./daily-task-core.js?v=task-payout2"></script>
+<script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=compact-dock14"></script><script src="./residential-cats.js?v=yard1"></script><script src="./economy-core.js?v=jobs1"></script><script src="./daily-task-core.js?v=task-payout2"></script>
 <script>
 (async () => {
 'use strict';
@@ -12549,8 +12555,6 @@ function updateStockLabel(button,action,cost,empty) {
   button.innerHTML = cost ? stockPriceLabel(action,cost) : empty;
   if (cost) paintNewIcons();
 }
-let lastShopVisit=namedPlay&&username?localStorage.getItem(SAVE_KEY+':shop-visit'):null;
-window.addEventListener('storage',event=>{if(event.key===SAVE_KEY+':shop-visit')lastShopVisit=event.newValue;});
 const cityClockFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 function updateHUD() {
   if(sheet==='settings')updateSettingsProfile();
@@ -12578,27 +12582,30 @@ function updateHUD() {
   if (kind !== lastClockKind) { lastClockKind = kind; const c = $('#clockIcon').getContext('2d'); c.clearRect(0, 0, 36, 36); drawIcon(c, kind, 18, 18, 28); }
   if (lastFace !== 9) { lastFace = 9; const c = $('#faceIcon').getContext('2d'); c.clearRect(0, 0, 56, 56); drawIcon(c, 'info', 28, 28, 56); }
   const count = cityIssues().length;
-  const label = count ? 'City needs · ' + count : 'City needs · clear';
+  const utilities=utilityNotices(D);
+  const giftReady=pendingOwnerGifts.length>0;
+  const label = ['City info',utilities.power?'Power shortage':'',utilities.water?'Water shortage':'',giftReady?'Gift message ready':''].filter(Boolean).join(' · ');
+  $('#cityWarning').hidden=!(utilities.power||utilities.water);
+  dot($('#giftNotice'),giftReady);
   setText($('#advT'), String(count));
   $('#advisor').hidden=false;
   setText($('#advS'), '');
   $('#advisor').setAttribute('aria-label', label);
   $('#advisor').setAttribute('aria-expanded', String(cityNeedsOpen));
 
-  const projected = window.BBProjectedCrateWallet(S);
-  const notices = menuNotifications(S, {
-    at: now(), wheelCooldown: WHEEL_CD, loginAvailable: loginRewardState().available,
-    crateVouchers: projected.crateVouchers,
-    crateStock: roomRecord?.stock || lastExchangeView?.stock || [],
-    boostMinutes: coinToken.min,
-    storedBuildings: (S.storedBuildings || []).some(entry => bagEntryVisible(entry.building?.id)),
-    storedItems: Object.entries(S.shopItems || {}).some(([id,n]) => n > 0 && cityDecorationIds.has(id) && bagEntryVisible(id))
-  });
+  const context=notificationContext();
+  const previous=JSON.stringify(S.menuNoticeState);
+  const notices = menuNotifications(S, context);
+  if(previous!==JSON.stringify(S.menuNoticeState))save();
   dot(hud.dotWheel, notices.wheel);
   dot(hud.dotTasks, notices.tasks);
   dot($('#dotCrates'), notices.crates);
-  dot($('#dotBag'), notices.bag);
-  dot($('#dotMkt'), namedPlay ? lastShopVisit!==Core.cycle(now()) : S.market?.dailySeen!==Core.cycle(now()));
+  dot($('#dotBag'), false);
+  dot($('#dotMkt'), notices.shop);
+  for(const [page,ready] of Object.entries({wheel:notices.wheel,tasks:notices.tasks,crates:notices.crates,market:notices.shop})){
+    const button=$('#nav [data-open="'+page+'"]');
+    button.setAttribute('aria-description',ready?({wheel:'New wheelspin vouchers',tasks:'Rewards ready to claim',crates:'New crates or crate available',market:'Free item ready to claim'})[page]:'');
+  }
 }
 let cityNeedsOpen = false;
 let managingProperty = false;
@@ -12623,14 +12630,16 @@ function cityIssues(){
 function cityNeedsHTML(){
   const issues=cityIssues();
   const vacancies=D.availableJobs||0,spaces=Math.max(0,D.cap-S.pop);
-  const stats=[['Residents',S.pop],['Working',D.employed||0],['Unemployed',Math.max(0,S.pop-(D.employed||0))],
+  const utility=utilityNotices(D);
+  const stats=[['Power supply / demand',D.supP+' / '+utility.powerDemand],['Water supply / demand',D.supW+' / '+utility.waterDemand],['Residents',S.pop],['Working',D.employed||0],['Unemployed',Math.max(0,S.pop-(D.employed||0))],
     ['Open jobs',vacancies],['Free home spaces',spaces]];
-  const overview=stats.map(([label,value])=>'<div><dt class="micro">'+label+'</dt><dd class="strong">'+fmt(value)+'</dd></div>').join('');
+  const overview=stats.map(([label,value])=>'<div><dt class="micro">'+label+'</dt><dd class="strong">'+(typeof value==='number'?fmt(value):value)+'</dd></div>').join('');
   const list=issues.map(({b,reason,rank})=>
     '<div class="need-item preview-row"><b class="grow">'+b.d.name+' needs '+reason+'</b>'+
     '<button class="pixel-btn pb compact-link" data-act="'+(rank===2?'needsRestock':'locateNeed')+'" data-i="'+b.i+'" data-j="'+b.j+'">'+(rank===2?'Restock':'Locate')+'</button></div>').join('');
   return head('City needs',issues.length?issues.length+' affected '+(issues.length===1?'building':'buildings'):'All clear')+
-    '<div class="inset"><div class="section-label">Residents &amp; jobs</div><dl class="city-overview">'+overview+'</dl></div>'+
+    (pendingOwnerGifts.length?'<button class="pixel-btn pb" data-act="viewMayorGift">A gift for the mayor</button>':'')+
+    '<div class="inset"><div class="section-label">City overview</div><dl class="city-overview">'+overview+'</dl></div>'+
     '<div class="section-label">Needs attention</div><div class="need-list">'+(list||'All buildings operating')+'</div>';
 }
 $('#advisor').addEventListener('click',()=>{
@@ -12641,19 +12650,55 @@ $('#advisor').addEventListener('click',()=>{
   $('#advisor').setAttribute('aria-expanded',String(open));renderCard(true);
 });
 function bagEntryVisible(id) { return !!DEFS[id] && modelReady(id); }
+// Only resource arrivals and crossing the cheapest crate price create unread notices.
+// Snapshots live in the city save, so acknowledgement survives reloads and syncs.
 function menuNotifications(city, context) {
+  const current={tickets:Math.max(0,city.tickets||0),vouchers:Math.max(0,context.crateVouchers||0),stock:(context.crateStock||[]).map(n=>Math.max(0,n||0))};
+  const state=city.menuNoticeState||(city.menuNoticeState={});
+  const old=state.snapshot;
+  if(!old){state.wheel=current.tickets>0;state.crates=current.vouchers>=2||current.stock.some(n=>n>0);}
+  else {
+    if(current.tickets>old.tickets)state.wheel=true;
+    if(current.vouchers>=2&&old.vouchers<2||current.stock.some((n,i)=>n>(old.stock[i]||0)))state.crates=true;
+  }
+  if(!current.tickets)state.wheel=false;
+  if(current.vouchers<2&&!current.stock.some(n=>n>0))state.crates=false;
+  if(context.viewing==='wheel')state.wheel=false;
+  if(context.viewing==='crates')state.crates=false;
+  state.snapshot=current;
   return {
-    wheel: city.tickets > 0 || context.at - city.wheelT >= context.wheelCooldown,
-    tasks: context.loginAvailable || (city.dailyGenerated?.tasks || []).some(t => !t.claimed && t.progress >= t.target),
-    // Silver is the cheapest crate at two vouchers. Stored crates also need attention.
-    crates: context.crateVouchers >= 2 || context.crateStock.some(n => n > 0),
-    bag: city.restockVouchers > 0 || city.coinBoostTokens?.[context.boostMinutes] > 0 ||
-      context.storedBuildings || context.storedItems
+    wheel:!!state.wheel,crates:!!state.crates,bag:false,
+    tasks:context.loginAvailable||(city.dailyGenerated?.tasks||[]).some(t=>!t.claimed&&(t.archived||t.progress>=t.target)),
+    shop:!!context.freeShopAvailable
   };
+}
+function utilityNotices(derived){
+  const connected=derived.list.filter(b=>b.ok);
+  const powerDemand=connected.reduce((n,b)=>n+(b.d.pw||0),0);
+  const waterDemand=connected.reduce((n,b)=>n+(b.d.wa||0),0);
+  return {powerDemand,waterDemand,power:powerDemand>derived.supP,water:waterDemand>derived.supW};
+}
+let noticeShopSchedule=null;
+function notificationContext(viewing){
+  const at=now();
+  if(!noticeShopSchedule||at>=noticeShopSchedule.resetAt||at<noticeShopSchedule.resetAt-86400000)noticeShopSchedule=doshShopSchedule(at);
+  const schedule=noticeShopSchedule,claims=roomRecord?.shopClaims;
+  const claimed=claims?.day===schedule.day?claims.claims||[]:[];
+  return {
+    viewing:viewing||(mg==='wheel'?'wheel':mg==='crates'||cityRoom?.room==='vault'?'crates':null),
+    loginAvailable:loginRewardState().available,
+    crateVouchers:window.BBProjectedCrateWallet(S).crateVouchers,
+    crateStock:roomRecord?.stock||lastExchangeView?.stock||[],
+    freeShopAvailable:namedPlay&&schedule.offers.some(offer=>offer.price===0&&!claimed.includes(offer.id))
+  };
+}
+function acknowledgeMenuNotice(page){
+  menuNotifications(S,notificationContext(page));
+  save();hudDirty=true;
 }
 function dot(el, available) {
   el.hidden = !available;
-  setText(el, '!');
+  setText(el, '');
 }
 function layoutUI() {
   const origin=canvasBounds.top;
@@ -13558,7 +13603,7 @@ function closeCityRoom(session){
     returningToCity=true;
     history.back();
   }
-  lastShopVisit=localStorage.getItem(SAVE_KEY+':shop-visit');
+  acknowledgeMenuNotice(session.room==='vault'?'crates':null);
   session.trigger?.focus({preventScroll:true});
   hudDirty=true;
 }
@@ -13607,6 +13652,7 @@ function openCityExchange(room='vault',historyTag){
   window.BBCityRoom=session.frame.bbCityRoom;
   if(!historyTag&&!returningToCity)pushRoomHistory(session);
   session.dialog.showModal();
+  if(room==='vault')acknowledgeMenuNotice('crates');
   session.frame.contentWindow.dispatchEvent(new Event('bb-room-open'));
   session.frame.focus();
 }
@@ -13626,7 +13672,7 @@ function openMg(name) { if(name==='market' && namedPlay){void openCityExchange('
   if (sheet) closeSheet(); mg = name; card.classList.remove('show');
   mgPanel.className = 'mgp ' + (name === 'dice' ? 'tan' : 'purple') + ' mg-' + name;
   if (name === 'dice') buildDice(); else if (name === 'wheel') buildWheel(); else if (name === 'market') buildMarket(); else buildCrates();
-  mgEl.classList.add('show'); if (name === 'wheel') syncPageChrome(name); else if ($('#toast').classList.contains('show')) positionToast(); paintNewIcons();
+  mgEl.classList.add('show'); if(name==='wheel'||name==='crates')acknowledgeMenuNotice(name); if (name === 'wheel') syncPageChrome(name); else if ($('#toast').classList.contains('show')) positionToast(); paintNewIcons();
   // The reel is initially built while the modal is hidden; center it after layout.
   if (name === 'crates') positionCrateReel(performance.now());
   const x = mgPanel.querySelector('.mgx'); if (x) x.focus();
@@ -15415,6 +15461,7 @@ if (!testCity && !micksDriveDemo && !facilityRoadDemo && (S.upgraded || S.firstR
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { resize(); paintStaticIcons(); lastClockKind = ''; lastFace = -1; });
 document.body.classList.add('city-ready');
 requestAnimationFrame(frame);
+document.addEventListener('click',event=>{if(event.target.closest('[data-act="viewMayorGift"]')){cityNeedsOpen=false;renderCard(true);tryShowOwnerGift();}});
 function tryShowOwnerGift(){
  if(!pendingOwnerGifts.length||document.hidden||document.querySelector('dialog[open]')||sheet||mg||$('#modal').classList.contains('show'))return;
  const gift=pendingOwnerGifts[0],dialog=document.createElement('dialog');
@@ -15435,7 +15482,7 @@ function tryShowOwnerGift(){
   try{
    const result=await cityApi({action:'giftSeen',name:username,code:cityCode,baseRevision:cityRevision,ids:[gift.id]});
    cityRevision=result.revision;localStorage.setItem(SAVE_KEY+':cloud-revision',cityRevision);
-   pendingOwnerGifts.shift();dialog.close();dialog.remove();
+   pendingOwnerGifts.shift();hudDirty=true;dialog.close();dialog.remove();
   }catch(error){if(error.status===409){cityConflict=true;location.reload();return;}status.textContent='Could not sync the receipt. Tap to retry.';close.disabled=false;}
   finally{giftAcknowledging=false;}
  };
