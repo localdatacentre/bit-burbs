@@ -9031,7 +9031,7 @@ try {
 for(const id of ['warehouse','space','statue','fountain','sakura','sunhouse','pelicanLight','tidalBaths','civicClock','needle']){deletedModelIds.delete(id);finishedModels.add(id);}
 // Keep existing car parks in held inventory while their designs are in Concepts.
 for(const id of Object.keys(parkSizes))deletedModelIds.delete(id);
-function modelReady(id){return !Object.hasOwn(parkSizes,id)&&!deletedModelIds.has(id)&&finishedModels.has(id==='deliveryDepot'?'delivery-depot':id);}
+function modelReady(id){return id!=='deliveryDepot'&&id!=='delivery-depot'&&!Object.hasOwn(parkSizes,id)&&!deletedModelIds.has(id)&&finishedModels.has(id==='deliveryDepot'?'delivery-depot':id);}
 const DEFS = {deliveryDepot:{name:'Delivery Depot',type:'depot',fx:2,fy:2,lvl:1,cost:0},
   hailStop: {name:'BinLink Hail Stop',type:'transport',cost:0,lvl:1},
   busShelter: {name:'BinLink Bus Stop',type:'transport',cost:0,lvl:1},
@@ -9155,7 +9155,7 @@ const BUILD_TABS = [
   ['homes', 'Homes', ['house', 'house2', 'dune-keeper-cottage', 'm3', 'banksiaDuplex', 'q1', 'aptS', 'aptP', 'tower', 'quay', 'southerly-tower', 'town']],
   ['businesses', 'Businesses', ['bakery', 'red-ibis', 'workshop', 'coffee', 'books', 'fishchips', 'record', 'grocery', 'sundrop', 'spindleCycles', 'orbital-gym', 'hardware', 'factory', 'gas', 'cinema', 'warehouse', 'skyscraper', 'space', 'clinic', 'police', 'fire']],
   ['util', 'Utilities', ['wind', 'wtower', 'pump', 'solar', 'solar2', 'nuclear']],
-  ['services', 'City Services', ['hall', 'school', 'deliveryDepot']],
+  ['services', 'City Services', ['hall', 'school']],
   ['transport', 'Roads & Transport', ['road', 'hailStop','busShelter']],
   ['parks', 'Parks & Greenery', parkAndGreeneryIds],
   ['landmarks', 'Landmarks', [...cityDecorationIds].filter(id=>!parkAndGreeneryIds.includes(id))]
@@ -9611,7 +9611,7 @@ function seedFullTestCity(){
     ["hailStop",6,18],["pump",15,8],["pump",17,8],["wtower",13,8],
     ["school",21,18],["skyscraper",20,6],["southerly-tower",5,14],["hardware",20,15],
     ["town",5,11],["warehouse",-9,-12],["aptP",2,15],["aptS",3,18],
-    ["civicClock",27,15],["deliveryDepot",12,14],["fountain",27,18],["gas",17,18],
+    ["civicClock",27,15],["fountain",27,18],["gas",17,18],
     ["pelicanLight",27,11],["quay",9,15],["record",17,11],["solar2",17,6],
     ["tidalBaths",29,14],["tower",8,18],["workshop",23,6],["banksiaDuplex",5,20],
     ["dune-keeper-cottage",2,12],["orbital-gym",23,14],["sunhouse",26,14],["bakery",20,14],
@@ -13020,7 +13020,7 @@ const sheetPages = {
   tasks: ['Daily Tasks', ['crateVouchers','stars']],
   bag: ['My items', []],
   settings: ['Settings', ['cash','stars']],
-  depot: ['Delivery depot', ['cash','stars','restockVouchers']]
+  depot: ['Restock businesses', ['cash','stars','restockVouchers']]
 };
 const sheetCurrency = {
   cash: ['cash','Coins'], deeds: ['deed','Deeds'], stars: ['dosh','Dosh'],
@@ -15347,6 +15347,23 @@ if(facilityRoadDemo&&!S.facilityRoadExample&&!deletedModelIds.has('space')){
  for(let dx=1;dx<=7;dx++)setTile(x+dx,y+8,newTile('road'));
  S.facilityRoadExample=true;S.cash=250000;S.level=16;S.firstRun=false;
 }
+// Retire only depot anchors and occupancy cells that explicitly belong to them.
+// Do not clear a rectangular area: older saves can contain neighbouring buildings there.
+function retireDeliveryDepots(city) {
+  const size=Math.sqrt(city.tiles.length), anchors=new Set();
+  city.tiles.forEach((tile,index)=>{
+    if(tile?.id==='deliveryDepot'||tile?.id==='delivery-depot')anchors.add(index);
+  });
+  city.tiles.forEach((tile,index)=>{
+    if(anchors.has(index)||(tile?.id==='_occ'&&Array.isArray(tile.ref)&&anchors.has(tile.ref[1]*size+tile.ref[0])))city.tiles[index]=null;
+  });
+  if(city.storedBuildings)city.storedBuildings=city.storedBuildings.filter(entry=>!['deliveryDepot','delivery-depot'].includes(entry.building?.id));
+  for(const inventory of [city.items,city.shopItems]){
+    if(inventory){delete inventory.deliveryDepot;delete inventory['delivery-depot'];}
+  }
+}
+retireDeliveryDepots(S);
+
 // Preserve earlier duplicate campuses and their upgrades in the item bag.
 const placedSchools = S.tiles.map((tile,index) => tile?.id === 'school' ? index : -1)
   .filter(index => index >= 0).sort((a,b) => lvlOf(S.tiles[b]) - lvlOf(S.tiles[a]));
