@@ -12517,7 +12517,7 @@ huntPanel.id='smallTask';huntPanel.hidden=true;
 huntPanel.innerHTML='<canvas width="32" height="32" aria-hidden="true"></canvas><button type="button" class="hunt-main">Small tasks</button><button type="button" class="hunt-hint" hidden>Hint</button><button type="button" class="hunt-hide" aria-label="Pause small task" hidden>×</button>';
 document.body.append(huntPanel);
 const huntMain=huntPanel.querySelector('.hunt-main'),huntHint=huntPanel.querySelector('.hunt-hint'),huntHide=huntPanel.querySelector('.hunt-hide');
-let huntPaused=false,huntLabel='',huntHit=null,huntHintUntil=0;
+let huntPaused=false,huntLabel='',huntHit=null,huntHintUntil=0,huntRelocateAfter=0;
 function huntAllowed(){return !sheet&&!mg&&!cityRoom&&!placing&&!pickingMove&&!sel&&!starterLocked()&&!document.querySelector('dialog[open]')&&!$('#modal').classList.contains('show');}
 function huntFree(i,j){return Number.isInteger(i)&&Number.isInteger(j)&&inB(i,j)&&!tileAt(i,j)&&!nativeAt(i,j);}
 function huntPosition(){
@@ -12556,6 +12556,8 @@ function drawHunt(){
  huntHit=null;const task=S.smallTask?.active;
  if(!task||huntPaused||huntPanel.hidden||sheet||mg||cityRoom||placing||pickingMove||sel)return;
  if(!huntFree(task.i,task.j)){
+  if(performance.now()<huntRelocateAfter)return;
+  huntRelocateAfter=performance.now()+1000;
   const p=huntPosition();if(!p)return;
   task.i=p.i;task.j=p.j;changed();
  }

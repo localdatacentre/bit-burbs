@@ -23,7 +23,16 @@ function complete(city){
  state.active=null;state.completed=(state.completed||0)+1;
  city.cash+=task.reward;return task.reward;
 }
+const sprites=new WeakMap();
 function draw(ctx,item,x,y,size){
+ if(root.document){
+  let sprite=sprites.get(item);
+  if(!sprite){sprite=root.document.createElement("canvas");sprite.width=8;sprite.height=8;paint(sprite.getContext("2d"),item,0,0,8);sprites.set(item,sprite);}
+  ctx.imageSmoothingEnabled=false;ctx.drawImage(sprite,Math.round(x),Math.round(y),size,size);return;
+ }
+ paint(ctx,item,x,y,size);
+}
+function paint(ctx,item,x,y,size){
  const colors=['', '#17283b',item.color,'#fff0ce','#8c653c'];
  const rows=item.pixels.split('/'),s=size/8;
  rows.forEach((row,j)=>{[...row].forEach((v,i)=>{if(v!=='0'){ctx.fillStyle=colors[+v];ctx.fillRect(Math.round(x+i*s),Math.round(y+j*s),Math.ceil(s),Math.ceil(s));}});});
