@@ -1171,6 +1171,23 @@ body #nav {
 @media(max-height:650px) and (orientation:landscape) {
  body #nav { height:calc(48px + var(--dock-safe-bottom)) !important; }
 }
+
+/* Citywide supplies: large touch targets with distinct action colours. */
+body #hud .stock-actions button.pixel-btn {
+  height:44px!important;min-height:44px!important;min-width:64px!important;
+  padding:5px 9px!important;font:18px/1 'VT323',monospace!important;
+}
+body #hud .stock-actions #rsAll {
+  --button-fill:#329bd6!important;--bb-face:#329bd6!important;--bb-edge:#195881!important;
+  color:#fff!important;
+}
+body #hud .stock-actions #rushAll {
+  --button-fill:#f2b629!important;--bb-face:#f2b629!important;--bb-edge:#9c6310!important;
+  color:#332400!important;
+}
+body #hud .stock-actions button.pixel-btn:disabled {
+  filter:saturate(.3)!important;opacity:.6!important;
+}
 </style>
 <style>:root { --safe-top:0px; --safe-right:0px; --safe-bottom:0px; --safe-left:0px; }</style></head><body>
 <div class="exchange"><header><h1>Banksia Exchange</h1><small>BANKSIA BAY</small><div id="wallet"></div><a hidden class="city-close" href="./" aria-label="Back to city" title="Back to city">✕</a><div id="roomNotice" role="status" aria-atomic="true"></div></header><div id="exchangeAccount" class="small"></div><nav id="pageNav" aria-label="Crate rooms"></nav><main id="screen"></main><div id="modalRoot"></div></div><script>
