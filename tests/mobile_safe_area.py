@@ -510,6 +510,56 @@ def check_local_reset_labels(browser, base):
         context.close()
 
 
+def check_crate_start(browser, base):
+    context = browser.new_context(is_mobile=True, has_touch=True, viewport={"width":390,"height":844})
+    page = context.new_page()
+    page.route("https://**/*", lambda route: route.abort())
+    page.route("**/release-account.js*", lambda route: route.fulfill(content_type="text/javascript", body="""
+        const view={name:'fixture',accountRef:'fixture',crateRevision:1,wallet:{crateVouchers:10,dosh:50},
+          stock:[6,0,0,0,0],assets:[],listings:[],opening:null};
+        window.openRequests=0;
+        window.liveCityRelease=async (_action,command)=>{
+          if(command?.action==='open'){
+            window.openRequests++;
+            await new Promise(resolve=>window.confirmOpening=resolve);
+            view.stock[0]-=command.count;
+            view.opening={tier:0,receipt:'fixture-receipt',winners:Array.from({length:command.count},
+              ()=>({kind:'dosh',amount:10}))};
+          }
+          if(command?.action==='finish')view.opening=null;
+          return Response.json(view);
+        };
+    """))
+    for count in (1,3):
+        page.goto(base+'/banksia-exchange.html?page=opening&city=fixture',wait_until='domcontentloaded')
+        button=page.get_by_role('button',name='Open '+str(count),exact=True)
+        button.wait_for()
+        page.evaluate("""() => document.addEventListener('click',event=>{
+          if(event.target.closest('[data-action="open-crate"],[data-action="open-three"]'))
+            window.openTap=performance.now();
+        },true)""")
+        button.tap()
+        page.locator('.roll-dialog .reel').first.wait_for(state='visible',timeout=1000)
+        assert page.evaluate('window.openRequests')==1
+        assert page.locator('.roll-dialog .reel').count()==count
+        measurements=page.evaluate("""async () => {
+          const start=performance.now()-window.openTap;
+          const reel=document.querySelector('.reel');
+          const before=getComputedStyle(reel).transform;
+          for(let i=0;i<5;i++)await new Promise(requestAnimationFrame);
+          return {start,moving:before!==getComputedStyle(reel).transform};
+        }""")
+        assert measurements['start']<500,measurements
+        assert measurements['moving'],measurements
+        assert page.get_by_role('dialog',name='Reward added',exact=True).count()==0
+        page.evaluate('window.confirmOpening()')
+        page.get_by_role('button',name='Skip animation',exact=True).click()
+        page.get_by_role('button',name='Continue',exact=True).wait_for()
+        assert page.locator('.reward-plinth').count()==count
+        print(f'Open {count}: visible moving reels before server confirmation ({measurements["start"]:.0f}ms)',flush=True)
+    context.close()
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(root))) as server, sync_playwright() as pw:
@@ -547,6 +597,7 @@ def main():
         check_single_taps(page, session, f"http://127.0.0.1:{server.server_port}")
         context.close()
         check_local_reset_labels(browser, f"http://127.0.0.1:{server.server_port}")
+        check_crate_start(browser, f"http://127.0.0.1:{server.server_port}")
         browser.close()
 
 

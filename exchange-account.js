@@ -124,7 +124,7 @@ async function loadExchange(background=false){
   }
  }finally{if(startedIn===visit){if(passive)refreshing=false;else marketBusy=false;}}
 }
-async function settle(command,button){
+async function settle(command,button,pendingOpening){
  let dismissPending;
  if(marketBusy||!shared||!roomActive())return;
  const startedIn=visit;
@@ -132,7 +132,7 @@ async function settle(command,button){
  marketBusy=true;
  button.disabled=true;
  button.setAttribute('aria-busy','true');
- if(command.action==='open')button.textContent='Opening…';
+ if(command.action==='open'){button.textContent='Opening…';pendingOpening ||= showOpeningPending(command.tier,command.count);}
  try{
   const key=pendingKey(data.accountRef);
   const saved=sessionStorage.getItem(key);
@@ -144,18 +144,20 @@ async function settle(command,button){
   if(!saved)sessionStorage.setItem(key,JSON.stringify(request));
   if(request.action==='crate')dismissPending=showCratePending(request.tier);
   useShared(await sendSavedCommand(request));
+  const elapsed=pendingOpening?.finish()||0;pendingOpening=null;
   if(!dismissPending)closeModal();
-  if(request.action==='open'&&!saved){render(false);showOpening(false);}
+  if(request.action==='open'&&!saved){render(false);showOpening(false,elapsed);}
   else render();
  }catch(err){
+  pendingOpening?.finish();pendingOpening=null;
   if(startedIn!==visit||!roomActive())return;
   if(err.status===409){
    try{useShared(await exchangeFetch());closeModal();render();if(!data.opening)toast(err.message);return;}catch{}
   }
   showExchangeControls(false);
-  accountBar.textContent='Refresh to check your last action. ';
+  accountBar.textContent=(err.message||'Could not confirm your last action.')+' ';
   addRefreshButton();
- }finally{dismissPending?.();if(startedIn===visit)marketBusy=false;}
+ }finally{pendingOpening?.finish();dismissPending?.();if(startedIn===visit)marketBusy=false;}
 }
 function sharedRoutes(b){
  const d=b.dataset,a=d.action||'';
@@ -176,8 +178,10 @@ function readFirstView(){
  return firstViewRead;
 }
 async function settleEmbedded(command,button){
- if(waitingForView||!roomActive())return;
+ if(waitingForView||(marketBusy&&!firstViewRead)||!roomActive())return;
  const startedIn=visit;
+ const pendingOpening=command.action==='open'?showOpeningPending(command.tier,command.count):null;
+ try{
  if(!shared||firstViewRead){
   waitingForView=true;
   button.disabled=true;
@@ -188,7 +192,8 @@ async function settleEmbedded(command,button){
    if(command.action==='finish'&&!data.opening)return;
   }finally{if(startedIn===visit)waitingForView=false;}
  }
- await settle(command,button);
+ await settle(command,button,pendingOpening);
+ }finally{pendingOpening?.finish();}
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||(!shared&&!embeddedCrates))return;

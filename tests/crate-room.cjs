@@ -14,14 +14,16 @@ const fixture = {
 };
 const button = () => ({disabled:false, setAttribute() {}});
 
-function openRoom({knownAccount=false,pending=null,stock=fixture.stock,active=true}={}) {
+function openRoom({knownAccount=false,pending=null,stock=fixture.stock,active=true,holdCommand=false,rejectCommand=false}={}) {
   const calls = [], actions = [];
   const events = {};
   const pendingRecords = new Map(pending ? [[pendingKey,JSON.stringify(pending)]] : []);
   const accountBar = {style:{},append() {}};
   const snapshot = {cityName:fixture.name, stock, wallet:fixture.wallet};
   if(knownAccount)Object.assign(snapshot,{accountRef:fixture.accountRef,crateRevision:2});
-  let respond;
+  let respond,finishCommand;
+  const commandWait=new Promise(resolve=>{finishCommand=resolve;});
+  const visuals=[];
   const firstRead = new Promise(resolve => { respond=resolve; });
   const context = {
     embeddedCrates:snapshot, BBStage:{liveRelease:true},
@@ -39,14 +41,18 @@ function openRoom({knownAccount=false,pending=null,stock=fixture.stock,active=tr
     readRoom:()=>{calls.push('read');return firstRead;},
     liveCityRelease:async(action,command)=>{
       calls.push(action);actions.push(command);
-      return {ok:true,json:async()=>({...fixture,crateRevision:3})};
+      if(holdCommand)await commandWait;
+      if(rejectCommand)throw Error('Connection lost');
+      return {ok:true,json:async()=>({...fixture,crateRevision:3,opening:command.action==='open'?{tier:0,winners:[{kind:'dosh',amount:10}]}:null})};
     },
-    render() {}, closeModal() {},showCratePending:()=>()=>{}
+    render() {}, closeModal() {},showCratePending:()=>()=>{},
+    showOpeningPending:()=>{visuals.push('moving');return {finish:()=>{visuals.push('stop');return 120;}};},
+    showOpening:(_resume,elapsed)=>visuals.push(['land',elapsed])
   };
   context.window=context;
   vm.createContext(context);
   vm.runInContext(hydrate+'\n'+source,context);
-  return {calls,actions,pendingRecords,context,snapshot,settle:b=>context.settleEmbedded({action:'crate',tier:1},b),
+  return {calls,actions,pendingRecords,context,snapshot,visuals,finishCommand,settle:b=>context.settleEmbedded({action:'crate',tier:1},b),
     open:()=>{active=true;events['bb-room-open']();},close:()=>{active=false;events['bb-room-close']();},
     respond:(view=fixture)=>respond({ok:true,json:async()=>view})};
 }
@@ -74,6 +80,24 @@ async function run(){
   const warm=openRoom({knownAccount:true});
   await warm.settle(button());
   assert.deepEqual(warm.calls,['releaseExchange'],'a known account submits directly');
+
+  const opening=openRoom({knownAccount:true,holdCommand:true});
+  const openingTap=opening.context.settleEmbedded({action:'open',tier:0,count:1},button());
+  assert.deepEqual(opening.visuals,['moving'],'reel starts before any server response');
+  assert.equal(opening.context.data.opening==null,true,'no unconfirmed reward');
+  await opening.context.settleEmbedded({action:'open',tier:0,count:1},button());
+  assert.equal(opening.actions.length,1,'double tap submits only once');
+  opening.finishCommand();await openingTap;
+  assert(opening.visuals.some(v=>Array.isArray(v)&&v[0]==='land'&&v[1]===120));
+  const failed=openRoom({knownAccount:true,rejectCommand:true});
+  await failed.context.settleEmbedded({action:'open',tier:0,count:1},button());
+  assert.equal(failed.context.data.opening==null,true);
+  assert(!failed.visuals.some(Array.isArray),'failed requests never land a reward');
+  assert.equal(failed.pendingRecords.size,1,'uncertain transactions retain their retry ID');
+  const coldOpen=openRoom();
+  const earlyOpen=coldOpen.context.settleEmbedded({action:'open',tier:0,count:1},button());
+  assert.deepEqual(coldOpen.visuals,['moving'],'cold account lookup cannot delay animation');
+  coldOpen.respond();await earlyOpen;
 
   const unknown=openRoom({stock:null});
   const join=unknown.settle(button());

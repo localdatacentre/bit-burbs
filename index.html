@@ -8635,7 +8635,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=home-buttons15"></script><script src="./residential-cats.js?v=yard1"></script><script src="./economy-core.js?v=jobs1"></script><script src="./daily-task-core.js?v=task-payout2"></script>
+<script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=instant-open1"></script><script src="./residential-cats.js?v=yard1"></script><script src="./economy-core.js?v=jobs1"></script><script src="./daily-task-core.js?v=task-payout2"></script>
 <script>
 (async () => {
 'use strict';
@@ -9715,7 +9715,7 @@ function lastSyncLabel(slot){
  if(!Number.isFinite(at)||at<=0)return 'Waiting for a confirmed cloud save';
  return 'Last synced: '+new Date(at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'});
 }
-let cityRequestSnapshot=null;
+let cityRequestSnapshot=null,lastConfirmedCitySnapshot=null;
 async function pushCity(force=false,roomSave=false,signal){
  if(starterClaiming)return false;
  if(signal?.aborted||giftAcknowledging)return false;
@@ -9729,6 +9729,7 @@ async function pushCity(force=false,roomSave=false,signal){
   if(saved&&sameSnapshot)return true;
   return pushCity(true,roomSave,signal);
  }
+ if(lastConfirmedCitySnapshot!==null&&lastConfirmedCitySnapshot===localStorage.getItem(SAVE_KEY))return true;
  if(!force&&Date.now()-lastCityPush<10000)return false;
  lastCityPush=Date.now();
  cityRequest=(async()=>{
@@ -9738,7 +9739,7 @@ async function pushCity(force=false,roomSave=false,signal){
    const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;
    cityRequestSnapshot=raw;
    const data=await cityApi({action:'save',name:username,code:cityCode,revision:cityRevision,progress,city:JSON.parse(raw)},signal);
-   cityRevision=data.revision;localStorage.setItem(SAVE_KEY+':cloud-revision',cityRevision);
+   cityRevision=data.revision;lastConfirmedCitySnapshot=raw;localStorage.setItem(SAVE_KEY+':cloud-revision',cityRevision);
    localStorage.setItem(SAVE_KEY+':last-sync',String(Date.now()));
    const label=document.getElementById('cityLastSync');if(label)label.textContent=lastSyncLabel(SAVE_KEY);
    if(force&&!roomSave)toast('City synced across browsers.');return true;
@@ -12541,6 +12542,7 @@ function updateStockLabel(button,action,cost,empty) {
 const cityClockFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 function updateHUD() {
   if(sheet==='settings')updateSettingsProfile();
+  if(sheet||mg||cityRoom)return;
   const restockButton=$('#rsAll');
   setText(restockButton,'restock');
   const restockAvailable=depotPlan(now()).queue.length>0;
@@ -13243,9 +13245,13 @@ function drawPreviews() {
     });
   }
   sheetBody.querySelectorAll('canvas[data-prev]').forEach(cvs => previewInto(cvs, cvs.dataset.prev)); }
+const previewSprites=new WeakMap();
 function previewInto(cvs, id) {
-  { const sp = spriteOf(id); if (sp) { cvs.width = 110; cvs.height = 92; cvs.style.imageRendering = 'pixelated'; const pc = cvs.getContext('2d'); pc.clearRect(0, 0, 110, 92); pc.imageSmoothingEnabled = false; const k = Math.min(1, 104 / sp.w, 88 / sp.h); const w = sp.w * k, h = sp.h * k; pc.drawImage(sp.img, Math.round((110 - w) / 2), Math.round(90 - h), w, h);
+  { const sp = spriteOf(id); if (sp) {
+    const cached=previewSprites.get(sp);
+    if(cached){cvs.width=cached.width;cvs.height=cached.height;cvs.style.imageRendering='pixelated';cvs.getContext('2d').drawImage(cached,0,0);return;} cvs.width = 110; cvs.height = 92; cvs.style.imageRendering = 'pixelated'; const pc = cvs.getContext('2d'); pc.clearRect(0, 0, 110, 92); pc.imageSmoothingEnabled = false; const k = Math.min(1, 104 / sp.w, 88 / sp.h); const w = sp.w * k, h = sp.h * k; pc.drawImage(sp.img, Math.round((110 - w) / 2), Math.round(90 - h), w, h);
     if (sp.rotor) drawRotor(pc, Math.round((110-w)/2)+sp.rotor.x*k, Math.round(90-h)+sp.rotor.y*k, k, -Math.PI/2, false, false);
+    const cachedPreview=document.createElement('canvas');cachedPreview.width=cvs.width;cachedPreview.height=cvs.height;cachedPreview.getContext('2d').drawImage(cvs,0,0);previewSprites.set(sp,cachedPreview);
     return; } }
   {
     const pc = cvs.getContext('2d');
@@ -13490,7 +13496,8 @@ function applyRoomSettlement(fields,revision){
   for(const key of roomCityFields){
     if(fields[key]==null)delete S[key];else S[key]=fields[key];
   }
-  localStorage.setItem(SAVE_KEY,saveJSON());
+  const settledSnapshot=saveJSON();
+  localStorage.setItem(SAVE_KEY,settledSnapshot);lastConfirmedCitySnapshot=settledSnapshot;
   localStorage.setItem(SAVE_KEY+':cloud-revision',revision);
   localStorage.setItem(SAVE_KEY+':last-sync',String(Date.now()));
   cityRevision=revision;
