@@ -34,6 +34,7 @@ jobs:
       - run: python -m pip install playwright==1.56.0
       - name: Check city pages, camera and terrain rendering
         run: |
+          node tests/small-tasks.cjs
           node tests/live-pages.cjs
           node tests/city-render.cjs
           node tests/crate-room.cjs

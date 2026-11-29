@@ -2874,6 +2874,16 @@ body #advisor .dot{position:absolute!important;z-index:3!important;top:0!importa
 #advisor #cityWarning{width:15px!important;min-width:15px!important;height:17px!important;background:#e34b50!important;border-color:#682d3b!important;border-radius:3px!important;color:white!important;font:16px/1 'VT323',monospace!important;display:grid;place-items:center}
 #advisor #giftNotice{right:18px!important}
 body #advisor .dot[hidden]{display:none!important}
+</style><style>
+#smallTask{position:fixed;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(70px + clamp(0px,env(safe-area-inset-bottom,0px),22px));z-index:17;max-width:calc(100vw - 90px);display:flex;align-items:center;gap:4px;padding:5px;background:#18263b;border:2px solid #536b87;color:#eef4ff;box-shadow:0 3px 0 #0b1626}
+body.sheet-open #smallTask,body:has(> #card.show, > #mg.show, > #modal.show, > dialog[open]) #smallTask,#smallTask[hidden],#smallTask button[hidden]{display:none!important}
+#smallTask canvas{width:26px;height:26px;image-rendering:pixelated;flex-shrink:0}
+#smallTask button{font:18px VT323,monospace;color:inherit;background:none;border:0;min-height:44px;padding:4px;touch-action:manipulation;cursor:pointer}
+#smallTask .hunt-main{text-align:left;max-width:170px;line-height:1.05}
+#smallTask .hunt-hint{color:#ffda78;min-width:44px}
+#smallTask .hunt-hide{min-width:30px}
+@media(max-width:360px){#smallTask{max-width:calc(100vw - 70px)}#smallTask .hunt-main{max-width:115px}}
+@media(max-height:500px){#smallTask{bottom:calc(58px + clamp(0px,env(safe-area-inset-bottom,0px),22px))}}
 </style></head>
 <body>
 <canvas id="game" aria-label="Your city. Drag to move around, pinch to zoom, tap buildings to manage them."></canvas>
@@ -8635,7 +8645,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=instant-open1"></script><script src="./residential-cats.js?v=yard1"></script><script src="./economy-core.js?v=jobs1"></script><script src="./daily-task-core.js?v=task-payout2"></script>
+<script src="./small-task-core.js?v=1"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=instant-open1"></script><script src="./residential-cats.js?v=yard1"></script><script src="./economy-core.js?v=jobs1"></script><script src="./daily-task-core.js?v=task-payout2"></script>
 <script>
 (async () => {
 'use strict';
@@ -12266,6 +12276,7 @@ function render() {
       poly(diamond(road.i,road.j,.035),'rgba(255,177,49,.45)','#ffc24d',2);
     }
   }
+  drawHunt();
   drawTutArrow();
   badgeHits = []; const tnow = now(); const hideBadges = !!placing||pickingMove||fadedBuildings();
   D.list.forEach(b => {
@@ -12477,6 +12488,7 @@ function pickTile(sx, sy) {
   if (i < 0 || j < 0 || i >= N || j >= N) return null; return { i, j };
 }
 function onTap(x, y) {
+  if(tapHunt(x,y))return;
   if(pickingMove||placing?.action==='choose'){
     const hit=pickTile(x,y);
     if(!hit||!pickForMove(hit.i,hit.j))toast('Tap a building, road or decoration.');
@@ -12497,6 +12509,68 @@ function onTap(x, y) {
   const tl = pickTile(x, y);
   if (!tl || (sel && sel.i === tl.i && sel.j === tl.j)) { select(null); return; }
   select(tl.i, tl.j);
+}
+
+/* ================= small map tasks ================= */
+const huntPanel=document.createElement('div');
+huntPanel.id='smallTask';huntPanel.hidden=true;
+huntPanel.innerHTML='<canvas width="32" height="32" aria-hidden="true"></canvas><button type="button" class="hunt-main">Small tasks</button><button type="button" class="hunt-hint" hidden>Hint</button><button type="button" class="hunt-hide" aria-label="Pause small task" hidden>×</button>';
+document.body.append(huntPanel);
+const huntMain=huntPanel.querySelector('.hunt-main'),huntHint=huntPanel.querySelector('.hunt-hint'),huntHide=huntPanel.querySelector('.hunt-hide');
+let huntPaused=false,huntLabel='',huntHit=null,huntHintUntil=0;
+function huntAllowed(){return !sheet&&!mg&&!cityRoom&&!placing&&!pickingMove&&!sel&&!starterLocked()&&!document.querySelector('dialog[open]')&&!$('#modal').classList.contains('show');}
+function huntFree(i,j){return Number.isInteger(i)&&Number.isInteger(j)&&inB(i,j)&&!tileAt(i,j)&&!nativeAt(i,j);}
+function huntPosition(){
+ const choices=[];
+ // Search only the current viewport, away from controls and building silhouettes.
+ const bounds=groundBounds(TW*V.z);
+ for(let j=Math.max(0,bounds.top);j<=Math.min(N-1,bounds.bottom);j++)for(let i=Math.max(0,bounds.left);i<=Math.min(N-1,bounds.right);i++){
+  if(!huntFree(i,j))continue;
+  const p=P(i+.5,j+.5);
+  if(p.x<60||p.x>W-80||p.y<H*.38||p.y>H*.68)continue;
+  if(hulls.some(b=>p.x>b.x0-24&&p.x<b.x1+24&&p.y>b.y0-24&&p.y<b.y1+24))continue;
+  choices.push({i,j});
+ }
+ return choices.length?choices[Math.floor(Math.random()*choices.length)]:null;
+}
+function updateHunt(){
+ huntPanel.hidden=!huntAllowed();
+ if(huntPanel.hidden)return;
+ const task=S.smallTask?.active,item=task&&SmallTasks.items[task.item];
+ const label=task?(huntPaused?'Resume search':`Find ${item.name} · ${task.reward} coins`):'Small tasks · find an item';
+ if(label!==huntLabel){huntLabel=label;huntMain.textContent=label;
+  const c=huntPanel.querySelector('canvas').getContext('2d');c.clearRect(0,0,32,32);SmallTasks.draw(c,item||SmallTasks.items[0],0,0,32);
+ }
+ huntHint.hidden=!task||huntPaused;huntHide.hidden=!task||huntPaused;
+}
+huntMain.onclick=()=>{
+ if(!huntAllowed())return;
+ if(S.smallTask?.active){huntPaused=false;toast('Look around for the pictured item. Hint brings you closer.');}
+ else {const p=huntPosition();if(!p){toast('Move to an open patch of land, then try again.');return;}
+  SmallTasks.start(S,p);huntPaused=false;changed();save();toast('Find the pictured item on the map. Take your time!');}
+ updateHunt();
+};
+huntHint.onclick=()=>{const t=S.smallTask?.active;if(!t||!huntAllowed())return;centerOn(t.i+.5,t.j+.5);clampCam();huntHintUntil=performance.now()+5000;toast('Look for the golden ring.');};
+huntHide.onclick=()=>{huntPaused=true;updateHunt();};
+function drawHunt(){
+ huntHit=null;const task=S.smallTask?.active;
+ if(!task||huntPaused||huntPanel.hidden||sheet||mg||cityRoom||placing||pickingMove||sel)return;
+ if(!huntFree(task.i,task.j)){
+  const p=huntPosition();if(!p)return;
+  task.i=p.i;task.j=p.j;changed();
+ }
+ const p=P(task.i+.5,task.j+.5),size=Math.max(20,Math.min(34,20*V.z));
+ if(p.x<0||p.x>W||p.y<0||p.y>H)return;
+ ctx.save();
+ if(performance.now()<huntHintUntil){ctx.strokeStyle='#ffda78';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(p.x,p.y,27,15,0,0,Math.PI*2);ctx.stroke();}
+ SmallTasks.draw(ctx,SmallTasks.items[task.item],p.x-size/2,p.y-size,size);ctx.restore();
+ huntHit={x:p.x,y:p.y-size/2};
+}
+function tapHunt(x,y){
+ if(!huntHit||!huntAllowed()||Math.abs(x-huntHit.x)>24||Math.abs(y-huntHit.y)>24)return false;
+ const task=S.smallTask?.active;if(!task)return false;
+ const reward=SmallTasks.complete(S);huntHit=null;changed();save();
+ popup(task.i,task.j,'+'+reward+' coins','#ffda78');toast('Found it! +'+reward+' coins. Another small task is ready.');updateHunt();return true;
 }
 
 /* ================= icons (shared) ================= */
@@ -15117,7 +15191,7 @@ function frame(t) {
   if (mg === 'dice') drawBoard(); else if (mg === 'wheel') drawWheel(); else if (mg === 'crates') drawChestScene();
   drawFx();
   uiAcc += dt;
-  if (uiAcc > .25 || hudDirty) { uiAcc = 0; hudDirty=false; paintNewIcons(); updateHUD(); checkDaily(); showDaily(); renderCard(false); renderSheet(false); showBagNotice(); tutTick(); updateDiceUI(); updateWheelUI(); updateCrateUI(); updateMarketUI(); if (pendingLevel && !$('#modal').classList.contains('show')) showLevel(); }
+  if (uiAcc > .25 || hudDirty) { uiAcc = 0; hudDirty=false; updateHunt(); paintNewIcons(); updateHUD(); checkDaily(); showDaily(); renderCard(false); renderSheet(false); showBagNotice(); tutTick(); updateDiceUI(); updateWheelUI(); updateCrateUI(); updateMarketUI(); if (pendingLevel && !$('#modal').classList.contains('show')) showLevel(); }
   saveAcc += dt; if (saveAcc > 5 || (dirty && saveAcc > 1)) { saveAcc = 0; dirty = false; save(); }
   requestAnimationFrame(frame);
 }
