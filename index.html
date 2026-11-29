@@ -13120,6 +13120,7 @@ function restoreBuilding(entry,i,j,turned=entry.building.turned) {
   if (turned || tile.turned) tile.turned=Number(turned)||0;
   occupy(i,j,tile);
   S.storedBuildings.splice(index,1);
+  if(tile.id==='hall')finishStarterHall();
   dailyAction('restoreAny');
   if(parkAndGreeneryIds.includes(tile.id))dailyAction('buildDecor');
   changed(); save(); snd('build');
@@ -15554,24 +15555,25 @@ function showStarterStep(){
  }else if(step===1){
   starterDialog('help shape bit-burbs','<p>Bit-Burbs is still a concept, so there isn’t a complete tutorial yet. Things may change as we build the game.</p><p>Having dramas, unsure what to do, or got an idea? Open <strong>Settings → Feedback</strong> and let us know.</p><p>Your message goes to the game’s private feedback inbox for review.</p>','got it',dialog=>advanceStarter(dialog,2));
  }else if(step===2){
-  starterDialog('a quick rundown','<ol><li><strong>Build homes</strong> so residents can move in and work at your businesses.</li><li><strong>Add roads, power and water</strong> to keep your city running.</li><li><strong>Build and restock businesses</strong> to earn coins. Use the blue restock button; gold rush finishes deliveries using dosh.</li><li><strong>Try daily tasks, crates and the Lucky Wheel</strong> for extra rewards. Coins per minute shows your current income.</li></ol><p>You can read this again in Settings → Quick guide.</p>','choose my town hall spot',dialog=>advanceStarter(dialog,3));
- }else if(findHall()){finishStarterHall();}else showStarterGuide();
+  starterDialog('a quick rundown','<ol><li><strong>Build homes</strong> so residents can move in and work at your businesses.</li><li><strong>Add roads, power and water</strong> to keep your city running.</li><li><strong>Build and restock businesses</strong> to earn coins. Use the blue restock button; gold rush finishes deliveries using dosh.</li><li><strong>Try daily tasks, crates and the Lucky Wheel</strong> for extra rewards. Coins per minute shows your current income.</li></ol><p>You can read this again in Settings → Quick guide.</p>',findHall()?'back to my city':'choose my town hall spot',dialog=>advanceStarter(dialog,3));
+ }else if(findHall()){finishStarterHall(true);}else showStarterGuide();
 }
 function showStarterGuide(){
  if(!starterLocked()||S.starterWelcome?.step!==3)return;
+ if(findHall()){finishStarterHall(true);return;}
  let guide=document.getElementById('starterGuide');
  if(!guide){guide=document.createElement('aside');guide.id='starterGuide';guide.setAttribute('aria-label','Choose your Town Hall location');document.body.append(guide);}
  guide.hidden=false;
  const explored=S.starterWelcome.explored;
  guide.innerHTML='<strong>Your island, your choice</strong><p>You can place your free Town Hall anywhere on clear, buildable land across the map. Drag around to explore and pinch or use + / − to zoom.</p><button class="pixel-btn pb" '+(!explored?'disabled':'')+'>'+(!explored?'Drag the map to look around':'Place my Town Hall')+'</button>';
- guide.querySelector('button').onclick=()=>{if(!S.starterWelcome.explored)return;guide.hidden=true;placing={id:'hall',fromItem:false,ghost:null};sel=null;renderCard(true);toast('Tap a clear spot, adjust the preview, then confirm your Town Hall.');};
+ guide.querySelector('button').onclick=()=>{if(!S.starterWelcome.explored)return;guide.hidden=true;const stored=storedHall();placing=stored?{id:'hall',stored,turned:Number(stored.building.turned)||0,ghost:null}:{id:'hall',fromItem:false,ghost:null};sel=null;renderCard(true);toast('Tap a clear spot, adjust the preview, then confirm your Town Hall.');};
  document.body.classList.add('starter-locked');
 }
-function finishStarterHall(){
+function finishStarterHall(alreadyPlaced=false){
  if(!starterLocked())return;
  S.starterWelcome={...S.starterWelcome,step:4,done:true};
  document.getElementById('starterGuide')?.remove();document.body.classList.remove('starter-locked');save();
- toast('Town founded! Build homes, roads, power, water and your first business.');
+ toast(alreadyPlaced?'You’re ready! Find help and feedback in Settings.':'Town founded! Build homes, roads, power, water and your first business.');
 }
 async function beginStarterWelcome(){
  if(!starterLocked()||starterBusy)return;

@@ -16,4 +16,14 @@ ctx.S.starterWelcome.explored=true;ctx.S.starterWelcome.step=2;assert.equal(ctx.
 ctx.S.starterWelcome.step=3;ctx.finishStarterHall();assert.equal(ctx.starterLocked(),false);
 assert.equal(ctx.S.starterWelcome.done,true);assert.equal(ctx.S.starterWelcome.step,4);
 const reloaded=JSON.parse(JSON.stringify(ctx.S));ctx.S=reloaded;assert.equal(ctx.starterLocked(),false);
-console.log('PASS: existing-player exemption, required exploration and hall gating, saved completion survives reload');
+// Existing cities still get all three popups, then bypass placement entirely.
+let dialogs=[],guides=0;ctx.document.querySelector=()=>null;ctx.findHall=()=>({i:12,j:14});ctx.starterReceipt=null;ctx.fmt=String;
+ctx.starterDialog=(title,body,label)=>dialogs.push({title,label});ctx.showStarterGuide=()=>guides++;
+const stepStart=html.indexOf('function showStarterStep('),stepEnd=html.indexOf('\nfunction showStarterGuide(',stepStart);
+vm.runInContext(html.slice(stepStart,stepEnd),ctx);
+ctx.S.starterWelcome={version:1,step:0,done:false};ctx.showStarterStep();
+ctx.S.starterWelcome.step=1;ctx.showStarterStep();ctx.S.starterWelcome.step=2;ctx.showStarterStep();
+assert.equal(dialogs.length,3);assert.equal(dialogs[2].label,'back to my city');
+ctx.S.starterWelcome.step=3;ctx.showStarterStep();assert.equal(guides,0);assert.equal(ctx.S.starterWelcome.done,true);
+ctx.findHall=()=>null;ctx.S.starterWelcome={version:1,step:3,done:false};ctx.showStarterStep();assert.equal(guides,1);
+console.log('PASS: all-player popups, existing hall skips placement, missing hall requires exploration, saved completion survives reload');
