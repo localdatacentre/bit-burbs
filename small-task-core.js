@@ -23,6 +23,7 @@ catNames.forEach((name,art)=>items.push({id:'cat-'+art,name,group:'cat',art,size
 const animalNames=['wombat','echidna','koala','platypus','possum','duck','kookaburra','cockatoo','lorikeet','tree frog','blue-tongue lizard','rabbit'];
 animalNames.forEach((name,art)=>items.push({id:'wildlife-'+art,name,group:'wildlife',art,size:[17,12,16,16,13,10,10,13,10,6,13,10][art],color:'#b58c6b',pixels:items[4].pixels}));
 items.push({id:'kangaroo',name:'kangaroo',group:'kangaroo',art:0,size:24,color:'#be8852',pixels:items[4].pixels});
+items.forEach(item=>item.size*=.7);
 const jobs=[
  {item:7,count:5,label:'Pick up rubbish',variants:[7,8,9]},
  {item:0,count:1,label:'Find the parcel'},
@@ -40,16 +41,16 @@ for(let item=11;item<items.length;item++)jobs.push({item,count:1,label:'Find the
 function plan(city){return jobs[Math.max(0,Math.floor(city.smallTask?.completed||0))%jobs.length];}
 function rewards(city,count,income=0,random=Math.random){
  const level=Math.max(1,Math.floor(city.level||1));
- const reward=Math.round(Math.min(100000,Math.max(500+level*75,Math.max(0,Number(income)||0)*.5))*(count>1?1.5:1));
+ const reward=Math.round(Math.min(250,25+level*2)*(count>1?1.5:1));
  const roll=random();let bonus=null;
- if(roll<.12)bonus={field:'tickets',amount:1,label:'1 wheel spin'};
- else if(roll<.27)bonus={field:'crateVouchers',amount:1,label:'1 crate voucher'};
- else if(roll<.42)bonus={field:'restockVouchers',amount:1,label:'1 restock voucher'};
- else if(roll<.57)bonus={field:'stars',amount:5,label:'5 dosh'};
- return {reward,bonus,rewardVersion:2};
+ if(roll<.03)bonus={field:'tickets',amount:1,label:'1 wheel spin'};
+ else if(roll<.07)bonus={field:'crateVouchers',amount:1,label:'1 crate voucher'};
+ else if(roll<.12)bonus={field:'restockVouchers',amount:1,label:'1 restock voucher'};
+ else if(roll<.17)bonus={field:'stars',amount:1,label:'1 dosh'};
+ return {reward,bonus,rewardVersion:3};
 }
 function upgrade(city,income=0,random=Math.random){
- const task=city.smallTask?.active;if(!task||task.rewardVersion===2)return false;
+ const task=city.smallTask?.active;if(!task||task.rewardVersion===3)return false;
  Object.assign(task,rewards(city,task.targets.length,income,random));return true;
 }
 function start(city,positions,income=0,random=Math.random){

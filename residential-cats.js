@@ -190,10 +190,10 @@ window.ResidentialCats = (() => {
     if(!sheets.has(key)){const im=new Image();im.src='./cats/'+key+'.png';sheets.set(key,im);}
     const img=sheets.get(key);
     if(!window.CitySprites?.ready('cat')&&!img.naturalWidth)return;
-    const unit=zoom/box.s,w=Math.max(1,Math.round(12*unit)),h=Math.max(1,Math.round(10*unit));
+    const unit=zoom/box.s,w=Math.max(1,Math.round(8.4*unit)),h=Math.max(1,Math.round(7*unit));
     stamp ||= document.createElement('canvas');
     if(stamp.width!==w||stamp.height!==h){stamp.width=w;stamp.height=h;}
-    const c=stamp.getContext('2d'),x0=Math.round(p.px-w/2),y0=Math.round(p.py-10*unit);
+    const c=stamp.getContext('2d'),x0=Math.round(p.px-w/2),y0=Math.round(p.py-7*unit);
     c.clearRect(0,0,w,h);c.imageSmoothingEnabled=false;c.save();
     const coats={megatron:2,sweetie:5,black:0,orange:1,tuxedo:3,calico:4};
     const pose=p.frame<8?p.frame%4:p.frame===10?5:4;

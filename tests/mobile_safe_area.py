@@ -600,11 +600,13 @@ def check_small_tasks(browser, base):
     task=before['smallTask']['active']
     for n in range(5):
         panel.locator('.hunt-hint').tap()
-        # Hint centres the next uncollected target on the map.
+        # Hint shows an 8-by-8 area; project the saved target for the test tap.
         point=page.evaluate("""() => {
           const cv=document.querySelector('#game').getBoundingClientRect();
           const y=(document.querySelector('#hud').getBoundingClientRect().bottom+document.querySelector('#nav').getBoundingClientRect().top)/2;
-          return {x:cv.x+cv.width/2,y:y-10};
+          const t=JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask.active.targets.find(t=>!t.found);
+          const dx=t.i+.5-(Math.floor(t.i/8)*8+4),dy=t.j+.5-(Math.floor(t.j/8)*8+4);
+          return {x:cv.x+cv.width/2+(dx-dy)*32*.65,y:y+(dx+dy)*16*.65-2};
         }""")
         page.wait_for_timeout(100)
         page.touchscreen.tap(point['x'],point['y'])

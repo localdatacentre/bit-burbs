@@ -15,7 +15,7 @@
 <link rel="icon" href="./bitburbs-icon.svg" type="image/svg+xml">
 <link rel="preload" as="font" type="font/woff2" href="./fonts/vt323-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
-<link rel="preload" as="script" href="./residential-cats.js?v=atlas1">
+<link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
 <link rel="preload" as="script" href="./economy-core.js?v=jobs1">
 <link rel="preload" as="script" href="./daily-task-core.js?v=task-payout2">
 <link rel="preload" as="script" href="./daily-task-session.js">
@@ -8645,7 +8645,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=instant-open1"></script><script src="./residential-cats.js?v=atlas1"></script><script src="./economy-core.js?v=jobs1"></script><script src="./daily-task-core.js?v=task-payout2"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=3"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=instant-open1"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./economy-core.js?v=jobs1"></script><script src="./daily-task-core.js?v=task-payout2"></script>
 <script>
 (async () => {
 'use strict';
@@ -10257,7 +10257,7 @@ const nativeAnimalScale=[.52,.36,.27]; // kangaroo, wombat, echidna
 function drawNativeAnimal(a){
  const c=V.ctx,p=P(a.x,a.y),moving=Math.hypot(a.tx-a.x,a.ty-a.y)>.015;
  const group=a.kind===0?'kangaroo':'wildlife',index=a.kind===2?1:0;
- const size=(a.kind===0?24:a.kind===1?17:12)*V.z;
+ const size=(a.kind===0?24:a.kind===1?17:12)*.7*V.z;
  const hopNew=a.kind===0&&moving?Math.abs(Math.sin(a.phase*8))*3*V.z:0;
  if(window.CitySprites?.draw(c,group,index,CitySprites.pose(group,a.phase*1000,moving),p.x-size/2,p.y-size-hopNew,size,size,a.face>0,lightsOn))return;
 
@@ -12578,7 +12578,7 @@ function updateHunt(){
 }
 huntMain.onclick=()=>{
  if(!huntAllowed())return;
- if(S.smallTask?.active){huntPaused=false;toast(S.smallTask.active.item===7?'Find the paper, cans and banana peels. Hint shows the next piece.':'Look around for the pictured item. Hint shows the next one.');}
+ if(S.smallTask?.active){huntPaused=false;toast(S.smallTask.active.item===7?'Find the paper, cans and banana peels. Hint shows the general area.':'Look around for the pictured item. Hint shows the general area.');}
  else {const positions=[],job=SmallTasks.plan(S);
   for(let n=0;n<job.count;n++){const p=huntPosition(positions);if(!p){toast('This job needs a few clear spaces on the map. Free some land and try again.');return;}positions.push(p);}
   SmallTasks.start(S,positions,D.cpm||0);huntPaused=false;changed();save();toast(job.label+' · '+job.count+' to find. Take your time!');}
@@ -12592,9 +12592,9 @@ huntHint.onclick=()=>{
   t.i=p.i;t.j=p.j;changed();save();
  }
  zoomAnim=null;camAnim=null;
- if(V.z<1.4)V.z=1.4;
- centerOn(t.i+.5,t.j+.5);clampCam();huntHintUntil=performance.now()+7000;
- huntHits=[];render();toast('Tap the item inside the golden ring.');
+ V.z=.65;
+ centerOn(Math.floor(t.i/8)*8+4,Math.floor(t.j/8)*8+4);clampCam();huntHintUntil=0;
+ huntHits=[];render();toast('Search this neighbourhood. Zoom in and look around — the item is somewhere nearby.');
 };
 huntHide.onclick=()=>{huntPaused=true;updateHunt();};
 function drawHunt(){
