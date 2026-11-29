@@ -14731,9 +14731,10 @@ function positionToast() {
   const anchor = (header || $('#advisor')).getBoundingClientRect();
   const left = header ? anchor.left + 8 : anchor.right + 4;
   const right = header ? anchor.right - 8 : $('#mapctl').getBoundingClientRect().left - 6;
-  notice.style.setProperty('left',Math.round(left - origin.left) + 'px','important');
+  const toastLeft='max('+Math.round(left-origin.left)+'px,env(safe-area-inset-left,0px))';
+  notice.style.setProperty('left',toastLeft,'important');
   notice.style.top = Math.round(Math.max(origin.top, header ? anchor.bottom : anchor.top) - origin.top + 6) + 'px';
-  notice.style.setProperty('max-width',Math.min(400, Math.max(0, Math.floor(right - left))) + 'px','important');
+  notice.style.setProperty('max-width','min('+Math.min(400, Math.max(0, Math.floor(right-left)))+'px,calc(100vw - '+toastLeft+' - max(8px,env(safe-area-inset-right,0px))))','important');
 }
 function toast(msg) {
   const notice = $('#toast');
