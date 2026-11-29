@@ -66,7 +66,7 @@ const pinchFocus = screenToWorld(140, 200);
 pointer('pointerdown', 1, 120, 200);
 pointer('pointerdown', 2, 160, 200);
 pointer('pointermove', 2, 360, 200);
-assert.equal(camera.z, 3.2);
+assert.equal(camera.z, 4);
 sameWorldPoint(pinchFocus, screenToWorld(240, 200));
 pointer('pointerup', 2, 360, 200);
 pointer('pointerup', 1, 120, 200);
@@ -74,13 +74,13 @@ pointer('pointerup', 1, 120, 200);
 handlers.get('#zoutclick')();
 handlers.get('#zoutclick')();
 finishZoom();
-assert.equal(camera.z, 2);
+assert.equal(camera.z, 2.8);
 const wheelFocus = screenToWorld(75, 220);
 for (let i = 0; i < 10; i++) {
   handlers.get('#gamewheel')({clientX: 75 + bounds.left, clientY: 220 + bounds.top,
     deltaY: -100, preventDefault() {}});
 }
-assert.equal(camera.z, 3.2);
+assert.equal(camera.z, 4);
 sameWorldPoint(wheelFocus, screenToWorld(75, 220));
 
 const startX = camera.cx;

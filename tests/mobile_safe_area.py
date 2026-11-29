@@ -574,11 +574,12 @@ def check_small_tasks(browser, base):
     page.route("https://**/*", lambda route: route.abort())
     page.goto(base + '/?demo=full-city', wait_until='domcontentloaded')
     page.locator('body.city-ready').wait_for()
-    page.evaluate("""() => {
+    page.add_init_script("""(() => {
       const key='bit-burbs-full-test-city-v1',city=JSON.parse(localStorage.getItem(key));
-      city.tiles.fill(null);city.bagPopupPending=0;city.smallTask=null;
+      if(!city||city.huntFixture)return;
+      city.tiles.fill(null);city.bagPopupPending=0;city.storedBuildings=[];city.xp=0;city.smallTask=null;city.huntFixture=true;
       localStorage.setItem(key,JSON.stringify(city));
-    }""")
+    })()""")
     page.reload(wait_until='domcontentloaded')
     panel=page.locator('#smallTask')
     panel.wait_for(state='visible')
@@ -586,21 +587,30 @@ def check_small_tasks(browser, base):
     page.wait_for_function("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask?.active")
     before=page.evaluate("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1'))")
     task=before['smallTask']['active']
-    panel.locator('.hunt-hint').tap()
-    # Hint centres the target on the map. Tap the centre of its 20px sprite.
-    point=page.evaluate("""() => {
-      const cv=document.querySelector('#game').getBoundingClientRect();
-      const y=(document.querySelector('#hud').getBoundingClientRect().bottom+document.querySelector('#nav').getBoundingClientRect().top)/2;
-      return {x:cv.x+cv.width/2,y:y-10};
-    }""")
-    page.wait_for_timeout(100)
-    page.touchscreen.tap(point['x'],point['y'])
-    page.wait_for_function("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask?.completed === 1")
+    for n in range(5):
+        panel.locator('.hunt-hint').tap()
+        # Hint centres the next uncollected target on the map.
+        point=page.evaluate("""() => {
+          const cv=document.querySelector('#game').getBoundingClientRect();
+          const y=(document.querySelector('#hud').getBoundingClientRect().bottom+document.querySelector('#nav').getBoundingClientRect().top)/2;
+          return {x:cv.x+cv.width/2,y:y-10};
+        }""")
+        page.wait_for_timeout(100)
+        page.touchscreen.tap(point['x'],point['y'])
+        if n<4:
+            page.wait_for_function("""n => JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask.active.targets.filter(t=>t.found).length===n""",arg=n+1)
+            assert page.evaluate("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).cash")==before['cash']
+            if n==1:
+                page.reload(wait_until='domcontentloaded')
+                panel.wait_for(state='visible')
+                assert '2/5' in panel.inner_text()
+        else:
+            page.wait_for_function("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask?.completed === 1")
     after=page.evaluate("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1'))")
     assert after['cash']==before['cash']+task['reward'],(before['cash'],after['cash'],task)
     page.reload(wait_until='domcontentloaded')
     panel.wait_for(state='visible')
-    assert 'find an item' in panel.inner_text()
+    assert 'next job' in panel.inner_text()
     panel.locator('.hunt-main').tap()
     panel.locator('.hunt-hide').tap()
     assert 'Resume search' in panel.inner_text()
@@ -608,7 +618,7 @@ def check_small_tasks(browser, base):
     assert panel.locator('.hunt-hint').is_visible()
     page.locator('#nav [data-open="tasks"]').tap()
     assert not panel.is_visible()
-    print('Small tasks: start, hint, map tap, exact reward, reload, pause and menu isolation passed',flush=True)
+    print('Small tasks: 5-piece collection, partial reload, hint, exact reward, pause and menu isolation passed',flush=True)
     context.close()
 
 
