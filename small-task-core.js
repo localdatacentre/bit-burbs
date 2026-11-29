@@ -25,32 +25,38 @@ animalNames.forEach((name,art)=>items.push({id:'wildlife-'+art,name,group:'wildl
 items.push({id:'kangaroo',name:'kangaroo',group:'kangaroo',art:0,size:24,color:'#be8852',pixels:items[4].pixels});
 items.forEach(item=>item.size*=.7);
 const jobs=[
- {item:7,count:5,label:'Pick up rubbish',variants:[7,8,9]},
- {item:0,count:1,label:'Find the parcel'},
- {item:0,count:3,label:'Find lost parcels'},
- {item:1,count:1,label:'Find the ball'},
- {item:8,count:4,label:'Collect empty cans'},
- {item:2,count:1,label:'Find the keys'},
- {item:3,count:1,label:'Find the sun hat'},
- {item:4,count:1,label:'Find the teddy'},
- {item:5,count:1,label:'Find the picnic bag'},
- {item:6,count:1,label:'Find the toy plane'},
- {item:10,count:2,label:'Find both gumboots'}
+ {item:7,count:5,label:'Bin day disaster',variants:[7,8,9,12,13],story:'The bins tipped over. Pick up five pieces of litter along the streets.'},
+ {item:0,count:1,label:'Wrong doorstep',story:'A neighbour is waiting for a parcel. Check beside the buildings.'},
+ {item:0,count:3,label:'Delivery mix-up',story:'Three parcels went astray. Recover them for the delivery driver.'},
+ {item:1,count:1,label:'Over the fence',story:'Someone kicked their ball out of the yard. Help them find it.'},
+ {item:8,count:4,label:'After the street party',variants:[8,11,12,16],story:'The party is over. Help tidy up four things left behind.'},
+ {item:2,count:2,label:'Late for work',variants:[2,14],story:'Find the missing keys and backpack before their owner leaves.'},
+ {item:3,count:2,label:'Caught in the wind',variants:[3,15],story:'A gust carried away a hat and umbrella. Track them down.'},
+ {item:4,count:2,label:'Bedtime rescue',variants:[4,6],story:'Find a teddy and toy plane for a sleepy little resident.'},
+ {item:5,count:3,label:'Picnic gone wrong',variants:[5,16,1],story:'Recover the picnic basket, water bottle and runaway ball.'},
+ {item:6,count:3,label:'Playtime pack-up',variants:[6,1,4],story:'Help a family collect their plane, ball and teddy.'},
+ {item:10,count:2,label:'Where are my gumboots?',story:'Find both gumboots so their owner can get back outside.'}
 ];
-for(let item=11;item<items.length;item++)jobs.push({item,count:1,label:'Find the '+items[item].name});
-function plan(city){return jobs[Math.max(0,Math.floor(city.smallTask?.completed||0))%jobs.length];}
+const errands=[['Coffee run interrupted','Someone left their coffee behind.'],['Snack trail','Pick up the chip packet left along the street.'],['Lunch break cleanup','Help tidy up an abandoned takeaway carton.'],['Forgotten school bag','A resident needs their backpack back.'],['Rain on the way','Find the umbrella before the weather turns.'],['Thirsty walker','Recover a walker’s water bottle.'],['Flowers for a neighbour','Find the misplaced bunch of flowers.']];
+for(let item=11;item<18;item++)jobs.push({item,count:1,label:errands[item-11][0],story:errands[item-11][1]});
+for(let item=18;item<24;item++)jobs.push({item,count:1,label:'The cat escaped again',story:'Look near the houses for the '+items[item].name+'.'});
+for(let item=24;item<items.length;item++){
+ const partner=24+(item-24+4)%13;
+ jobs.push({item,count:3,label:'Wildlife check: '+items[item].name,variants:[item,partner,24+(item-24+8)%13],story:'Help the wildlife volunteers spot three different animals around the island.'});
+}
+function plan(city){return jobs[city.smallTask?.nextJob??0]||jobs[0];}
 function rewards(city,count,income=0,random=Math.random){
  const level=Math.max(1,Math.floor(city.level||1));
- const reward=Math.round(Math.min(250,25+level*2)*(count>1?1.5:1));
- const roll=random();let bonus=null;
- if(roll<.03)bonus={field:'tickets',amount:1,label:'1 wheel spin'};
- else if(roll<.07)bonus={field:'crateVouchers',amount:1,label:'1 crate voucher'};
- else if(roll<.12)bonus={field:'restockVouchers',amount:1,label:'1 restock voucher'};
- else if(roll<.17)bonus={field:'stars',amount:1,label:'1 dosh'};
- return {reward,bonus,rewardVersion:3};
+ const reward=Math.round(Math.min(700,Math.max(100+level*5,Math.max(0,Number(income)||0)*.1))*(1+.35*(Math.min(5,count)-1)));
+ const roll=random()/(count>=3?1.6:1);let bonus=null;
+ if(roll<.06)bonus={field:'tickets',amount:1,label:'1 wheel spin'};
+ else if(roll<.12)bonus={field:'crateVouchers',amount:1,label:'1 crate voucher'};
+ else if(roll<.20)bonus={field:'restockVouchers',amount:1,label:'1 restock voucher'};
+ else if(roll<.30)bonus={field:'stars',amount:count>=3?3:1,label:count>=3?'3 dosh':'1 dosh'};
+ return {reward,bonus,rewardVersion:4};
 }
 function upgrade(city,income=0,random=Math.random){
- const task=city.smallTask?.active;if(!task||task.rewardVersion===3)return false;
+ const task=city.smallTask?.active;if(!task||task.rewardVersion===4)return false;
  Object.assign(task,rewards(city,task.targets.length,income,random));return true;
 }
 function start(city,positions,income=0,random=Math.random){
@@ -58,9 +64,9 @@ function start(city,positions,income=0,random=Math.random){
  const job=plan(city);
  if(positions.length!==job.count||new Set(positions.map(p=>p.i+','+p.j)).size!==job.count)return null;
  const count=Math.max(0,Math.floor(city.smallTask?.completed||0));
- const task={item:job.item,label:job.label,targets:positions.map((p,n)=>({i:p.i,j:p.j,item:job.variants?.[n%job.variants.length]??job.item,found:false})),
+ const task={item:job.item,label:job.label,story:job.story,jobIndex:jobs.indexOf(job),targets:positions.map((p,n)=>({i:p.i,j:p.j,item:job.variants?.[n%job.variants.length]??job.item,found:false})),
   ...rewards(city,job.count,income,random)};
- city.smallTask={completed:count,active:task};return task;
+ city.smallTask={completed:count,nextJob:jobs.indexOf(job),active:task};return task;
 }
 function collect(city,index){
  const state=city.smallTask,task=state?.active,target=task?.targets[index];
@@ -69,6 +75,8 @@ function collect(city,index){
  const found=task.targets.filter(t=>t.found).length,total=task.targets.length;
  const reward=found===total?task.reward:0;
  if(reward){state.active=null;state.completed=(state.completed||0)+1;city.cash+=reward;
+  const previous=task.jobIndex??state.nextJob??0;
+  let next=Math.floor(Math.random()*(jobs.length-1));if(next>=previous)next++;state.nextJob=next;
   const bonus=task.bonus;
   if(bonus&&['tickets','crateVouchers','restockVouchers','stars'].includes(bonus.field))city[bonus.field]=(city[bonus.field]||0)+bonus.amount;
  }

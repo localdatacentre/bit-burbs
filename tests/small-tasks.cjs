@@ -6,7 +6,7 @@ const positions=Array.from({length:5},(_,i)=>({i:i*2,j:5}));
 assert.equal(tasks.start(city,null),null);
 assert.equal(tasks.start(city,positions.slice(0,4)),null);
 const first=tasks.start(city,positions,0,()=>0);
-assert.equal(first.reward,53);
+assert.equal(first.reward,300);
 assert.equal(first.targets.length,5);
 assert.equal(tasks.start(city,positions),null);
 assert.equal(tasks.collect(city,0).reward,0);
@@ -15,8 +15,8 @@ assert.equal(city.cash,1000);
 const loaded=JSON.parse(JSON.stringify(city));
 assert.equal(loaded.smallTask.active.targets[0].found,true);
 for(let n=1;n<4;n++)assert.equal(tasks.collect(loaded,n).reward,0);
-assert.equal(tasks.collect(loaded,4).reward,53);
-assert.equal(loaded.cash,1053);
+assert.equal(tasks.collect(loaded,4).reward,300);
+assert.equal(loaded.cash,1300);
 assert.equal(loaded.tickets,1);
 assert.equal(tasks.collect(loaded,4),null);
 assert.equal(loaded.tickets,1);
@@ -28,7 +28,7 @@ for(let n=0;n<tasks.jobs.length;n++){
  for(const target of task.targets)assert.ok(tasks.items[target.item]);
  for(let i=0;i<job.count;i++)tasks.collect(loaded,i);
 }
-assert.equal(tasks.start({level:1000,cash:0},positions,1e9).reward,375);
+assert.equal(tasks.start({level:1000,cash:0},positions,1e9).reward,1680);
 const html=fs.readFileSync('index.html','utf8');
 const source=html.slice(html.indexOf('function huntFree('),html.indexOf('function updateHunt('));
 const context=vm.createContext({Number,Math,clamp:(n,a,b)=>Math.max(a,Math.min(b,n)),N:12,W:400,H:800,V:{z:1},TW:64,hulls:[],mapCenterY:400,screenToWorld:()=>({x:6,y:6}),
@@ -54,8 +54,8 @@ console.log('PASS: optional hunts, repeat claims, persistence, single and collec
 
 assert.equal(tasks.items.length,37);
 assert.equal(tasks.jobs.length,37);
-for(const [roll,field,amount] of [[0,'tickets',1],[.05,'crateVouchers',1],[.1,'restockVouchers',1],[.15,'stars',1]]){
- const saved={cash:0,level:1,smallTask:{completed:1}};
+for(const [roll,field,amount] of [[0,'tickets',1],[.08,'crateVouchers',1],[.15,'restockVouchers',1],[.25,'stars',1]]){
+ const saved={cash:0,level:1,smallTask:{completed:1,nextJob:1}};
  const task=tasks.start(saved,[positions[0]],0,()=>roll);
  const restored=JSON.parse(JSON.stringify(saved));
  assert.equal(restored.smallTask.active.bonus.field,field);
@@ -64,10 +64,13 @@ for(const [roll,field,amount] of [[0,'tickets',1],[.05,'crateVouchers',1],[.1,'r
  assert.equal(tasks.collect(restored,0),null);assert.equal(restored[field],amount);
 }
 const old={cash:0,level:1,smallTask:{completed:0,active:{reward:50,targets:[{i:1,j:1,found:true},{i:2,j:2,found:false}]}}};
-assert.equal(tasks.upgrade(old,0,()=>.05),true);
+assert.equal(tasks.upgrade(old,0,()=>.08),true);
 assert.equal(old.smallTask.active.targets[0].found,true);
 assert.equal(tasks.upgrade(old,999999,()=>0),false);
 assert.equal(tasks.collect(old,1).bonus.field,'crateVouchers');
 assert.equal(old.crateVouchers,1);
 assert.equal(tasks.rewards({level:1},1,0,()=>.99).bonus,null);
 console.log('PASS: all 37 targets, saved random bonuses, single payment and existing-player reward upgrade');
+
+for(let i=0;i<tasks.jobs.length;i++){const c={cash:0,smallTask:{nextJob:i}},j=tasks.plan(c);const t=tasks.start(c,positions.slice(0,j.count),1000,()=>.99);assert.ok(t.story);for(let n=0;n<j.count;n++)tasks.collect(c,n);assert.notEqual(c.smallTask.nextJob,i);assert.equal(tasks.plan(c),tasks.plan(JSON.parse(JSON.stringify(c))));}
+assert.ok(tasks.rewards({level:5},5,0,()=>.99).reward>tasks.rewards({level:5},1,0,()=>.99).reward);
