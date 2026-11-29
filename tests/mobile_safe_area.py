@@ -29,6 +29,8 @@ def check_home_menu(page, visible):
             badge = button.locator(".dot:visible")
             if badge.count():
                 assert badge.inner_text() == ""
+                assert badge.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(255, 211, 107)"
+                assert badge.evaluate("el => getComputedStyle(el).borderRadius") == "50%"
                 frame, mark = button.bounding_box(), badge.bounding_box()
                 assert frame["x"] <= mark["x"] and frame["y"] <= mark["y"]
                 assert mark["x"] + mark["width"] <= frame["x"] + frame["width"]
