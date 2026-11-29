@@ -1075,7 +1075,7 @@ body.sheet-open #sheet .shead.page-head {
 }
 body #mg.show:has(> .mg-wheel) { inset:0 !important; padding:0 !important; }
 body #mg #mgPanel.mg-wheel { width:100% !important; height:100% !important; max-width:none !important; max-height:none !important; }
-body #mg #mgPanel.mg-wheel .mg-screen-head { padding-top:calc(10px + env(safe-area-inset-top,0px)) !important; }
+body #mg #mgPanel.mg-wheel .mg-screen-head { padding-top:calc(10px + env(safe-area-inset-top,0px)) !important; padding-inline:max(12px,env(safe-area-inset-left,0px)) max(12px,env(safe-area-inset-right,0px)) !important; }
 body .city-exchange-room { padding:0 !important; background:#1c213a !important; }
 body .city-exchange-room[data-room="shop"] { background:#172c25 !important; }
 body[data-screen] { inset:0 !important; }
