@@ -608,7 +608,8 @@ def check_small_tasks(browser, base):
         point=page.evaluate("""() => {
           const cv=document.querySelector('#game').getBoundingClientRect();
           const y=(document.querySelector('#hud').getBoundingClientRect().bottom+document.querySelector('#nav').getBoundingClientRect().top)/2;
-          const t=JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask.active.targets.find(t=>!t.found);
+          const panel=document.querySelector('#smallTask'),hi=Number(panel.dataset.hintI),hj=Number(panel.dataset.hintJ);
+          const t=JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask.active.targets.find(t=>!t.found&&Math.floor(t.i/8)*8+4===hi&&Math.floor(t.j/8)*8+4===hj);
           const dx=t.i+.5-(Math.floor(t.i/8)*8+4),dy=t.j+.5-(Math.floor(t.j/8)*8+4);
           return {x:cv.x+cv.width/2+(dx-dy)*32*.65,y:y+(dx+dy)*16*.65-2};
         }""")

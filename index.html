@@ -12566,17 +12566,32 @@ huntMain.onclick=()=>{
   SmallTasks.start(S,positions,D.cpm||0);huntPaused=false;changed();save();toast(job.story+' Find: '+positions.map((p,n)=>SmallTasks.items[job.variants?.[n%job.variants.length]??job.item].name).join(', ')+'.');}
  updateHunt();
 };
-huntHint.onclick=()=>{
- const task=S.smallTask?.active,t=task?.targets.find(t=>!t.found);if(!t||!huntAllowed())return;
- if(!huntSuitable(t.i,t.j,SmallTasks.items[t.item])){
-  const p=huntPosition(task.targets.filter(other=>other!==t&&!other.found),t,SmallTasks.items[t.item]);
-  if(!p){toast('This item needs a clear space on the map.');return;}
-  t.i=p.i;t.j=p.j;changed();save();
+function huntCandidates(){
+ const task=S.smallTask?.active;if(!task)return [];
+ const candidates=task.targets.map((t,index)=>({...t,index,key:'target:'+index})).filter(t=>!t.found);
+ const add=(item,i,j,key,x=null,y=null)=>{
+  const index=task.targets.findIndex(t=>!t.found&&t.item===item);
+  if(index>=0&&!task.seen?.includes(key))candidates.push({item,i,j,index,key,x,y,ambient:true});
+ };
+ wildlife.forEach(a=>{if(!a.retire&&nativeWalkable(Math.floor(a.x),Math.floor(a.y)))add([36,24,25][a.kind],a.x-.5,a.y-.5,'wild:'+wildlife.indexOf(a));});
+ for(const h of D.homes){
+  const visit=ResidentialCats.at(h.t);if(!visit)continue;
+  const item={megatron:20,sweetie:23,black:18,orange:19,tuxedo:21,calico:22}[visit.kind];
+  const box=spriteBox(h.i,h.j,h.t.id,h.t.turned||0,h.t);if(!box)continue;
+  const pose=ResidentialCats.pose(box,(ROT+Number(h.t.turned||0))%4,visit,now());if(!pose)continue;
+  add(item,h.i,h.j,'cat:'+visit.host+':'+visit.seed,box.x+pose.px*box.s,box.y+pose.py*box.s-3*V.z);
  }
- zoomAnim=null;camAnim=null;
- V.z=.65;
- centerOn(Math.floor(t.i/8)*8+4,Math.floor(t.j/8)*8+4);clampCam();huntHintUntil=0;
- huntHits=[];render();toast('Search this neighbourhood. Zoom in and look around — the item is somewhere nearby.');
+ return candidates;
+}
+huntHint.onclick=()=>{
+ if(!huntAllowed())return;
+ const candidates=huntCandidates();if(!candidates.length)return;
+ const t=candidates[Math.floor(Math.random()*candidates.length)];
+ zoomAnim=null;camAnim=null;V.z=.65;
+ const i=Math.floor(t.i/8)*8+4,j=Math.floor(t.j/8)*8+4;
+ huntPanel.dataset.hintI=i;huntPanel.dataset.hintJ=j;
+ centerOn(i,j);clampCam();huntHintUntil=0;
+ huntHits=[];render();toast('Look around this neighbourhood for the '+SmallTasks.items[t.item].name+'. Any matching one counts.');
 };
 huntHide.onclick=()=>{huntPaused=true;updateHunt();};
 function drawHunt(){
@@ -12602,14 +12617,17 @@ function drawHunt(){
   ctx.save();
   if(performance.now()<huntHintUntil&&target===targets[0]){ctx.strokeStyle='#ffda78';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(p.x,p.y,27,15,0,0,Math.PI*2);ctx.stroke();}
   SmallTasks.draw(ctx,SmallTasks.items[target.item],p.x-size/2,p.y-size,size,{night:lightsOn});ctx.restore();
-  huntHits.push({x:p.x,y:p.y-size/2,index:task.targets.indexOf(target)});
+  huntHits.push({x:p.x,y:p.y-size/2,index:task.targets.indexOf(target),i:target.i,j:target.j});
  }
+ for(const c of huntCandidates().filter(c=>c.ambient)){const p=P(c.i+.5,c.j+.5);huntHits.push({...c,x:c.x??p.x,y:c.y??(p.y-SmallTasks.items[c.item].size*V.z/2)});}
 }
 function tapHunt(x,y){
  if(!huntAllowed())return false;
  const hit=huntHits.filter(h=>Math.hypot(x-h.x,y-h.y)<=28).sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
  const task=S.smallTask?.active;if(!hit||!task)return false;
- const target=task.targets[hit.index],result=SmallTasks.collect(S,hit.index);if(!result)return false;
+ const target={...task.targets[hit.index],i:hit.i,j:hit.j};
+ if(hit.ambient){task.seen ||= [];if(task.seen.includes(hit.key))return false;task.seen.push(hit.key);}
+ const result=SmallTasks.collect(S,hit.index);if(!result)return false;
  huntEffects.push({i:target.i,j:target.j,item:SmallTasks.items[target.item],start:performance.now()});
  huntHits=huntHits.filter(h=>h.index!==hit.index);changed();save();
  if(result.reward){popup(target.i,target.j,'+'+result.reward+' coins','#ffda78');toast('Job done! +'+result.reward.toLocaleString('en-AU')+' coins'+(result.bonus?' + '+result.bonus.label:'')+'. Another task is ready.');}
