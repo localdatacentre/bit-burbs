@@ -15528,7 +15528,7 @@ if(showMayorGift){
  dialog.append(close);dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
 }
 // New-player flow is backed by an account receipt; opening a popup never grants currency.
-function starterLocked(){return namedPlay&&starterEligible&&!S.starterWelcome?.done;}
+function starterLocked(){return namedPlay&&starterEligible&&!(S.starterWelcome?.version===2&&S.starterWelcome.done);}
 function starterGate(){if(!starterLocked())return false;toast('Look around and place your free Town Hall first.');return true;}
 function starterDialog(title,body,label,action){
  const dialog=document.createElement('dialog');dialog.className='starter-dialog';
@@ -15551,7 +15551,7 @@ function showStarterStep(){
   const labels={cash:'coins',stars:'dosh',deeds:'deeds',tickets:'wheel tickets',crateVouchers:'crate vouchers',restockVouchers:'restock vouchers'};
   const amounts=starterReceipt?.amounts||{cash:100000,stars:200,deeds:2,tickets:3,crateVouchers:10,restockVouchers:5};
   const grid=Object.entries(labels).map(([key,label])=>'<div><strong>+'+fmt(amounts[key]||0)+'</strong><span>'+label+'</span></div>').join('');
-  starterDialog('a gift for the mayor','<p>Welcome to Banksia Bay. Here’s a starter gift to help you build your city.</p><div class="starter-rewards">'+grid+'</div><p>Already added to your city · once per account.</p>','cheers',dialog=>advanceStarter(dialog,1));
+  starterDialog('a gift for the mayor','<p>Welcome to Banksia Bay. Here’s a gift for every player to help grow your city.</p><div class="starter-rewards">'+grid+'</div><p>Already added to your city · this gift goes to everyone once.</p>','cheers',dialog=>advanceStarter(dialog,1));
  }else if(step===1){
   starterDialog('help shape bit-burbs','<p>Bit-Burbs is still a concept, so there isn’t a complete tutorial yet. Things may change as we build the game.</p><p>Having dramas, unsure what to do, or got an idea? Open <strong>Settings → Feedback</strong> and let us know.</p><p>Your message goes to the game’s private feedback inbox for review.</p>','got it',dialog=>advanceStarter(dialog,2));
  }else if(step===2){
@@ -15579,13 +15579,13 @@ async function beginStarterWelcome(){
  if(!starterLocked()||starterBusy)return;
  starterBusy=true;document.body.classList.add('starter-locked');
  try{
-  if(!S.starterWelcome){
+  if(S.starterWelcome?.version!==2){
    save();if(!await pushCity(true)){if(cityConflict){location.reload();return;}throw Error('Connect to the internet to receive your starter gift.');}
    starterClaiming=true;
    const data=await cityApi({action:'starterGift',name:username,code:cityCode,baseRevision:cityRevision});
    acceptCity(SAVE_KEY,data);cityRevision=data.revision;S=data.city;starterReceipt=data.starterGift;
    // Resetting a city does not create a second gift.
-   S.starterWelcome??={version:1,step:1,explored:false,done:false};
+   if(S.starterWelcome?.version!==2)S.starterWelcome={version:2,step:1,explored:false,done:false};
    starterClaiming=false;save();derive();updateHUD();
   }
   $('#modal').classList.remove('show');closeSheet();closeMg();showStarterStep();
