@@ -911,34 +911,65 @@ function openCrate(count=1){
  render(false);
  showOpening(false);
 }
-// Begin the existing reel immediately; only the confirmed response chooses its landing.
+// One reel starts on the tap and keeps its position when the reward arrives.
 function showOpeningPending(tier,count=1){
- const started=performance.now();
+ const started=performance.now(),winnerIndex=42;
  const reduced=data.settings?.motion||matchMedia('(prefers-reduced-motion: reduce)').matches;
- const cards=Array.from({length:12},()=>pick(tier));
- const strip=cards.map(r=>`<div class="prize">${rewardArt(r)}<span>${rewardName(r)}</span></div>`).join('');
- const tracks=Array.from({length:count},()=>`<div class="reel-shell" aria-hidden="true"><div class="reel">${strip+strip}</div></div>`).join('');
+ const tracks=Array.from({length:count},()=>{
+  const cards=Array.from({length:winnerIndex+6},()=>pick(tier));
+  return `<div class="reel-shell" aria-hidden="true"><div class="reel">${cards.map(r=>`<div class="prize">${rewardArt(r)}<span>${rewardName(r)}</span></div>`).join('')}</div></div>`;
+ }).join('');
  document.body.style.setProperty('--opening-tier',tiers[tier][2]);
  modal(tiers[tier][0]+' × '+count,tracks,[['Opening…','pending-opening',false]]);
  const dialog=$('#modalRoot .dialog');
  dialog.classList.add('roll-dialog');dialog.dataset.lanes=String(count);
  dialog.querySelector('button').disabled=true;
- const runs=[];
- if(!reduced){
-  const reels=[...dialog.querySelectorAll('.reel')];
-  const positions=reels.map(reel=>({reel,start:reel.children[0].offsetLeft+reel.children[0].offsetWidth/2,
-    distance:reel.children[12].offsetLeft-reel.children[0].offsetLeft}));
-  for(const {reel,start,distance} of positions)runs.push(reel.animate([
-   {transform:'translateX('+(-start)+'px)'},{transform:'translateX('+(-start-distance)+'px)'}
-  ],{duration:1800,iterations:Infinity,easing:'linear'}));
+ const reels=[...dialog.querySelectorAll('.reel')],runs=[];
+ const positions=reels.map(reel=>({reel,start:reel.children[2].offsetLeft+reel.children[2].offsetWidth/2,
+  end:reel.children[winnerIndex].offsetLeft+reel.children[winnerIndex].offsetWidth/2}));
+ for(const [index,{reel,start,end}] of positions.entries()){
+  reel.style.transform='translateX('+(-start)+'px)';
+  if(!reduced)runs.push(reel.animate([
+   {transform:'translateX('+(-start)+'px)'},{transform:'translateX('+(-end)+'px)'}
+  ],{duration:7000+index*580,easing:'cubic-bezier(.12,.54,.2,1)',fill:'forwards'}));
  }
- return {finish(){runs.forEach(run=>run.cancel());if(dialog.isConnected)closeModal();return performance.now()-started;}};
+ // A slow request may hold before the landing, but must never loop or reveal a false winner.
+ const waiting=setTimeout(()=>runs.forEach(run=>run.pause()),2000);
+ let handedOff=false;
+ return {finish(handoff=false){
+  if(handedOff)return performance.now()-started;
+  clearTimeout(waiting);
+  if(handoff){handedOff=true;return {dialog,reels,runs,winnerIndex,elapsed:performance.now()-started};}
+  runs.forEach(run=>run.cancel());
+  if(dialog.isConnected)closeModal();
+  return performance.now()-started;
+ }};
 }
 function showOpening(resume, elapsed=0) {
  const opening=data.opening;
  if(!opening)return;
  if(resume || data.settings?.motion || matchMedia('(prefers-reduced-motion: reduce)').matches){reveal(true);return;}
  const winners=opening.winners||[opening.winner];
+ if(elapsed?.dialog?.isConnected){
+  const {dialog,reels,runs,winnerIndex}=elapsed;
+  const button=dialog.querySelector('button');
+  button.textContent='Skip animation';button.dataset.action='skip-opening';button.disabled=false;
+  const run={timer:null,runs};
+  animation=run;
+  let remaining=0;
+  reels.forEach((reel,index)=>{
+   const winner=winners[index];
+   reel.children[winnerIndex].innerHTML=rewardArt(winner)+'<span>'+rewardName(winner)+'</span>';
+   const motion=runs[index];
+   remaining=Math.max(remaining,Number(motion.effect.getTiming().duration)-Number(motion.currentTime||0));
+   motion.onfinish=()=>{if(animation===run)reel.children[winnerIndex].classList.add('landed');};
+   motion.play();
+  });
+  paint(dialog);
+  run.timer=setTimeout(reveal,remaining+850);
+  return;
+ }
+ elapsed=Number(elapsed)||0;
  const winnerIndex=42, rollMs=practiceCity ? (data.settings.reelSeconds || 7)*1000 : Math.max(1500,7000-elapsed), staggerMs=580, holdMs=850;
  const tracks=winners.map(winner=>{
   const cards=Array.from({length:winnerIndex+6},()=>pick(opening.tier));
@@ -974,7 +1005,7 @@ function showOpening(resume, elapsed=0) {
 }
 function reveal(instant = false) {
  if(!data.opening)return;
- clearTimeout(animation?.timer);animation=null;
+ clearTimeout(animation?.timer);animation?.runs?.forEach(run=>run.cancel());animation=null;
  const {tier}=data.opening, winners=data.opening.winners||[data.opening.winner];
  const body=`<div class="reward-display">${winners.map(r=>`<div class="reward-plinth">${rewardArt(r)}<strong>${rewardName(r)}</strong></div>`).join('')}</div>`;
  modal(winners.length===1?'Reward added':winners.length+' rewards added',`<p class="reward-origin">${tiers[tier][0]} crate</p>`+body,[['Continue','finish-opening',true]]);
@@ -1030,7 +1061,7 @@ else{
  if(globalThis.BBStage){bar.textContent=data.crateInventoryError||'';render(!embeddedCrates);}
  else bar.textContent='Loading your Exchange…';
  const accountScript=document.createElement('script');
- accountScript.src='./exchange-account.js?v=queued-buy1';
+ accountScript.src='./exchange-account.js?v=continuous-roll1';
  accountScript.onerror=()=>{bar.textContent='Exchange could not load. ';const retry=document.createElement('button');retry.textContent='Retry';retry.onclick=()=>location.reload();bar.append(retry);};
  document.body.append(accountScript);
 }

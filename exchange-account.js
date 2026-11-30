@@ -142,8 +142,8 @@ async function settle(command,button,pendingOpening){
   if(request.accountRef!==data.accountRef)throw Error('Pending command belongs to a different city.');
   if(!saved)sessionStorage.setItem(key,JSON.stringify(request));
   useShared(await sendSavedCommand(request));
-  const elapsed=pendingOpening?.finish()||0;pendingOpening=null;
-  if(request.action!=='crate')closeModal();
+  const elapsed=pendingOpening?.finish(request.action==='open'&&!saved)||0;pendingOpening=null;
+  if(request.action!=='crate'&&!elapsed?.dialog)closeModal();
   if(request.action==='open'&&!saved){render(false);showOpening(false,elapsed);}
   else render();
   return !saved;
@@ -297,7 +297,7 @@ function sleepCrates(){
  visit++;viewGeneration++;
  firstViewRead=null;waitingForView=false;marketBusy=false;refreshing=false;
  purchaseQueue.length=0;purchaseRun=null;waitingPurchaseAction=false;purchaseSucceeded=false;
- clearTimeout(animation?.timer);animation=null;
+ clearTimeout(animation?.timer);animation?.runs?.forEach(run=>run.cancel());animation=null;
  closeModal();
 }
 if(!embeddedCrates)loadExchange();

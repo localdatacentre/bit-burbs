@@ -617,7 +617,15 @@ def check_crate_start(browser, base):
         assert measurements['start']<500,measurements
         assert measurements['moving'],measurements
         assert page.get_by_role('dialog',name='Reward added',exact=True).count()==0
-        page.evaluate('window.confirmOpening()')
+        page.evaluate('window.originalReel=document.querySelector(".reel");window.originalMotion=originalReel.getAnimations()[0]')
+        if count==3:
+            page.wait_for_function('originalMotion.playState==="paused"')
+        page.evaluate('window.beforeConfirmation=originalMotion.currentTime;window.confirmOpening()')
+        page.get_by_role('button',name='Skip animation',exact=True).wait_for()
+        assert page.evaluate('document.querySelector(".reel")===originalReel'), 'confirmation replaced the reel'
+        assert page.evaluate('originalReel.getAnimations()[0]===originalMotion'), 'confirmation restarted the roll'
+        assert page.evaluate('originalMotion.currentTime>=beforeConfirmation'), 'roll moved backwards'
+        assert page.evaluate('originalMotion.effect.getTiming().iterations')==1, 'roll must never loop'
         page.get_by_role('button',name='Skip animation',exact=True).click()
         page.get_by_role('button',name='Continue',exact=True).wait_for()
         assert page.locator('.reward-plinth').count()==count
