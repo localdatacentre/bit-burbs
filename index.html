@@ -13773,6 +13773,12 @@ function openCityExchange(room='vault',historyTag){
   session.trigger=document.activeElement;
   session.closeRequested=false;
   cityRoom=session;
+  // Start saving on entry so a tap can join this save, and later actions reuse it.
+  // Recovery must read the server before uploading any uncertain local snapshot.
+  if(!session.needsRecovery&&!cityConflict){
+    localStorage.setItem(SAVE_KEY,saveJSON());
+    void pushCity(true,true);
+  }
   window.BBCityRoom=session.frame.bbCityRoom;
   if(!historyTag&&!returningToCity)pushRoomHistory(session);
   session.dialog.showModal();
@@ -15216,7 +15222,9 @@ function frame(t) {
   const dt = Math.min(.1, (t - last) / 1000); last = t;
   if (camAnim) { const e = Math.min(1, (t - camAnim.t0) / 450); const k = 1 - Math.pow(1 - e, 3); V.cx = camAnim.sx + (camAnim.tx - camAnim.sx) * k; V.cy = camAnim.sy + (camAnim.ty - camAnim.sy) * k; if (e >= 1) camAnim = null; }
   skyAcc += dt; if (skyAcc > 10) { skyAcc = 0; updateSky(); }
-  if (document.hidden||cityHandedToExchange) { serviceClock=null;requestAnimationFrame(frame); return; }
+  // Covered city work competes with the reels and changes the snapshot between purchases.
+  // The economy ledger catches up from real time when the city is visible again.
+  if (document.hidden||cityHandedToExchange||cityRoom) { serviceClock=null;requestAnimationFrame(frame); return; }
   simulationAcc += dt;
   if (simulationAcc >= .05) { tick(simulationAcc); simulationAcc = 0; }
   const elapsed=serviceClock===null?0:Math.max(0,(t-serviceClock)/1000);
