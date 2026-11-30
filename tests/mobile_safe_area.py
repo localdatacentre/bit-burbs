@@ -518,6 +518,63 @@ def check_local_reset_labels(browser, base):
         context.close()
 
 
+def check_crate_buy(browser, base):
+    context=browser.new_context(is_mobile=True,has_touch=True,viewport={'width':390,'height':844},service_workers='block')
+    page=context.new_page()
+    errors=[]
+    page.on('pageerror',lambda error:errors.append(str(error)))
+    page.route('https://**/*',lambda route:route.abort())
+    page.route('**/release-account.js*',lambda route:route.fulfill(content_type='text/javascript',body="""
+      const view={name:'fixture',accountRef:'fixture',crateRevision:1,wallet:{crateVouchers:10,dosh:50},
+        stock:[0,0,0,0,0],assets:[],listings:[],opening:null};
+      window.commands=[];
+      window.liveCityRelease=async (_action,command)=>{
+        if(command){
+          window.commands.push(command);
+          await new Promise(resolve=>window.confirmNext=resolve);
+          if(command.action==='crate'){view.wallet.crateVouchers-=2;view.stock[0]++;}
+          if(command.action==='open'){
+            view.stock[0]-=command.count;
+            view.opening={tier:0,receipt:'fixture',winners:[{kind:'dosh',amount:10}]};
+          }
+          view.crateRevision++;
+        }
+        return Response.json(view);
+      };
+    """))
+    page.goto(base+'/banksia-exchange.html?city=fixture',wait_until='domcontentloaded')
+    buy=page.locator('[data-action="buy-crate"]')
+    buy.wait_for()
+    buy.tap()
+    assert '1 saving' in page.locator('.crate-status').inner_text()
+    assert page.locator('#modalRoot').inner_text()==''
+    assert page.locator('#wallet').inner_text().strip().endswith('8')
+    buy.tap()
+    assert '2 saving' in page.locator('.crate-status').inner_text()
+    assert page.locator('#wallet').inner_text().strip().endswith('6')
+    assert page.evaluate('commands.length')==1
+    page.get_by_role('button',name='Opening room',exact=True).tap()
+    page.get_by_role('button',name='Open 1',exact=True).tap()
+    page.locator('.roll-dialog .reel').wait_for(state='visible',timeout=1000)
+    assert page.evaluate('commands.length')==1
+    page.evaluate('confirmNext()')
+    page.wait_for_function('commands.length===2')
+    assert page.locator('.roll-dialog .reel').count()==1
+    page.evaluate('confirmNext()')
+    page.wait_for_function('commands.length===3')
+    assert page.evaluate('commands.map(c=>c.action)')==['crate','crate','open']
+    assert page.evaluate('commands.map(c=>c.revision)')==[1,2,3]
+    assert len(set(page.evaluate('commands.map(c=>c.requestId)')))==3
+    page.evaluate('confirmNext()')
+    page.get_by_role('button',name='Skip animation',exact=True).wait_for()
+    page.get_by_role('button',name='Skip animation',exact=True).tap()
+    page.get_by_role('button',name='Continue',exact=True).wait_for()
+    assert errors==[],errors
+    assert page.locator('body').evaluate('el=>el.scrollWidth<=innerWidth')
+    context.close()
+    print('PASS: mobile queued crate purchases, immediate counters, and opening during slow confirmation')
+
+
 def check_crate_start(browser, base):
     context = browser.new_context(is_mobile=True, has_touch=True, viewport={"width":390,"height":844})
     page = context.new_page()
@@ -680,6 +737,7 @@ def main():
         check_single_taps(page, session, f"http://127.0.0.1:{server.server_port}")
         context.close()
         check_local_reset_labels(browser, f"http://127.0.0.1:{server.server_port}")
+        check_crate_buy(browser, f"http://127.0.0.1:{server.server_port}")
         check_crate_start(browser, f"http://127.0.0.1:{server.server_port}")
         browser.close()
 

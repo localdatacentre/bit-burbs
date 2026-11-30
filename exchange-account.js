@@ -125,7 +125,6 @@ async function loadExchange(background=false){
  }finally{if(startedIn===visit){if(passive)refreshing=false;else marketBusy=false;}}
 }
 async function settle(command,button,pendingOpening){
- let dismissPending;
  if(marketBusy||!shared||!roomActive())return;
  const startedIn=visit;
  ++viewGeneration;
@@ -142,12 +141,12 @@ async function settle(command,button,pendingOpening){
   };
   if(request.accountRef!==data.accountRef)throw Error('Pending command belongs to a different city.');
   if(!saved)sessionStorage.setItem(key,JSON.stringify(request));
-  if(request.action==='crate')dismissPending=showCratePending(request.tier);
   useShared(await sendSavedCommand(request));
   const elapsed=pendingOpening?.finish()||0;pendingOpening=null;
-  if(!dismissPending)closeModal();
+  if(request.action!=='crate')closeModal();
   if(request.action==='open'&&!saved){render(false);showOpening(false,elapsed);}
   else render();
+  return !saved;
  }catch(err){
   pendingOpening?.finish();pendingOpening=null;
   if(startedIn!==visit||!roomActive())return;
@@ -157,7 +156,7 @@ async function settle(command,button,pendingOpening){
   showExchangeControls(false);
   accountBar.textContent=(err.message||'Could not confirm your last action.')+' ';
   addRefreshButton();
- }finally{pendingOpening?.finish();dismissPending?.();if(startedIn===visit)marketBusy=false;}
+ }finally{pendingOpening?.finish();if(startedIn===visit)marketBusy=false;}
 }
 function sharedRoutes(b){
  const d=b.dataset,a=d.action||'';
@@ -177,10 +176,10 @@ function readFirstView(){
  }
  return firstViewRead;
 }
-async function settleEmbedded(command,button){
+async function settleEmbeddedNow(command,button,pendingOpening=null){
  if(waitingForView||(marketBusy&&!firstViewRead)||!roomActive())return;
  const startedIn=visit;
- const pendingOpening=command.action==='open'?showOpeningPending(command.tier,command.count):null;
+ pendingOpening ||= command.action==='open'?showOpeningPending(command.tier,command.count):null;
  try{
  if(!shared||firstViewRead){
   waitingForView=true;
@@ -192,8 +191,58 @@ async function settleEmbedded(command,button){
    if(command.action==='finish'&&!data.opening)return;
   }finally{if(startedIn===visit)waitingForView=false;}
  }
- await settle(command,button,pendingOpening);
+ return await settle(command,button,pendingOpening);
  }finally{pendingOpening?.finish();}
+}
+// Reserve the display immediately; only server replies change confirmed balances.
+const purchaseQueue=[];
+window.BBCratePurchases=purchaseQueue;
+let purchaseRun=null,waitingPurchaseAction=false,purchaseSucceeded=true;
+async function drainPurchases(){
+ const startedIn=visit;
+ purchaseSucceeded=true;
+ try{
+  while(purchaseQueue.length&&startedIn===visit&&roomActive()){
+   const item=purchaseQueue[0];
+   const button=document.createElement('button');
+   const confirmed=await settleEmbeddedNow({action:'crate',tier:item.tier},button);
+   if(startedIn!==visit||!roomActive())return;
+   purchaseQueue.shift();
+   if(!confirmed){purchaseSucceeded=false;purchaseQueue.length=0;return;}
+   render();
+  }
+ }finally{
+  if(startedIn===visit&&roomActive())render();
+ }
+}
+function queueCratePurchase(command){
+ if(!roomActive()||waitingPurchaseAction||data.opening||data.crateInventoryError||
+    (marketBusy&&!purchaseRun&&!firstViewRead))return;
+ const cost=tiers[command.tier]?.[1];
+ if(!cost||crateVoucherBalance()<cost)return;
+ purchaseQueue.push({tier:command.tier,cost});
+ render();
+ if(!purchaseRun){
+  const run=drainPurchases().finally(()=>{if(purchaseRun===run)purchaseRun=null;});
+  purchaseRun=run;
+ }
+ return purchaseRun;
+}
+async function settleEmbedded(command,button){
+ if(command.action==='crate')return queueCratePurchase(command);
+ if(!purchaseRun)return settleEmbeddedNow(command,button);
+ if(waitingPurchaseAction||!roomActive())return;
+ const startedIn=visit;
+ waitingPurchaseAction=true;
+ const pending=command.action==='open'?showOpeningPending(command.tier,command.count):null;
+ try{
+  await purchaseRun;
+  if(startedIn!==visit||!roomActive()||!purchaseSucceeded)return;
+  return await settleEmbeddedNow(command,button,pending);
+ }finally{
+  pending?.finish();
+  if(startedIn===visit)waitingPurchaseAction=false;
+ }
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||(!shared&&!embeddedCrates))return;
@@ -206,7 +255,7 @@ document.addEventListener('click',e=>{
   e.stopImmediatePropagation();
   if(cmd.action==='crate' && $('#modalRoot').children.length)return;
   if(!b.disabled){
-   if(embeddedCrates)void settleEmbedded(cmd,b);
+   if(embeddedCrates||cmd.action==='crate'||purchaseRun)void settleEmbedded(cmd,b);
    else if(!marketBusy)void settle(cmd,b);
   }
  }
@@ -247,6 +296,7 @@ function sleepCrates(){
  awake=false;
  visit++;viewGeneration++;
  firstViewRead=null;waitingForView=false;marketBusy=false;refreshing=false;
+ purchaseQueue.length=0;purchaseRun=null;waitingPurchaseAction=false;purchaseSucceeded=false;
  clearTimeout(animation?.timer);animation=null;
  closeModal();
 }

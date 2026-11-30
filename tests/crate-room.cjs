@@ -12,26 +12,29 @@ const fixture = {
   name:'fixture', accountRef:'fixture-account', crateRevision:2, stock:[1,0,0,0,0],
   wallet:{crateVouchers:10}, assets:[], listings:[], opening:null
 };
+const tierCosts=[2,6,14,30,80];
+const displayHelpers=roomHtml.slice(roomHtml.indexOf('function pendingCrates()'),roomHtml.indexOf('function crateDisplay('));
 const button = () => ({disabled:false, setAttribute() {}});
 
 function openRoom({knownAccount=false,pending=null,stock=fixture.stock,active=true,holdCommand=false,rejectCommand=false}={}) {
   const calls = [], actions = [];
+  const server=structuredClone(fixture);
   const events = {};
   const pendingRecords = new Map(pending ? [[pendingKey,JSON.stringify(pending)]] : []);
   const accountBar = {style:{},append() {}};
   const snapshot = {cityName:fixture.name, stock, wallet:fixture.wallet};
   if(knownAccount)Object.assign(snapshot,{accountRef:fixture.accountRef,crateRevision:2});
-  let respond,finishCommand;
+  let respond,finishCommand,requestNumber=0;
   const commandWait=new Promise(resolve=>{finishCommand=resolve;});
   const visuals=[];
   const firstRead = new Promise(resolve => { respond=resolve; });
   const context = {
-    embeddedCrates:snapshot, BBStage:{liveRelease:true},
+    embeddedCrates:snapshot, BBStage:{liveRelease:true}, tiers:tierCosts.map(cost=>['crate',cost]),fmt:String,
     data:{...fixture}, animation:null,page:'vault',tierIndex:0,
     BBCityRoom:{isActive:()=>active,snapshot:()=>snapshot},
     location:{search:'',hash:''},URLSearchParams,
     clearTimeout, setInterval() {}, addEventListener:(event,listener)=>{events[event]=listener;},
-    crypto:{randomUUID:()=> 'aaaaaaaa-aaaa-4aaa-baaa-aaaaaaaaaaaa'},
+    crypto:{randomUUID:()=> 'request-'+(++requestNumber)},
     sessionStorage:{
       ...(pending ? {[pendingKey]:JSON.stringify(pending)} : {}),
       getItem:key=>pendingRecords.get(key), setItem:(key,v)=>pendingRecords.set(key,v),
@@ -43,7 +46,10 @@ function openRoom({knownAccount=false,pending=null,stock=fixture.stock,active=tr
       calls.push(action);actions.push(command);
       if(holdCommand)await commandWait;
       if(rejectCommand)throw Error('Connection lost');
-      return {ok:true,json:async()=>({...fixture,crateRevision:3,opening:command.action==='open'?{tier:0,winners:[{kind:'dosh',amount:10}]}:null})};
+      server.crateRevision++;
+      if(command.action==='crate'){server.wallet.crateVouchers-=tierCosts[command.tier];server.stock[command.tier]++;}
+      server.opening=command.action==='open'?{tier:0,winners:[{kind:'dosh',amount:10}]}:null;
+      return {ok:true,json:async()=>structuredClone(server)};
     },
     render() {}, closeModal() {},showCratePending:()=>()=>{},
     showOpeningPending:()=>{visuals.push('moving');return {finish:()=>{visuals.push('stop');return 120;}};},
@@ -51,7 +57,7 @@ function openRoom({knownAccount=false,pending=null,stock=fixture.stock,active=tr
   };
   context.window=context;
   vm.createContext(context);
-  vm.runInContext(hydrate+'\n'+source,context);
+  vm.runInContext(hydrate+'\n'+displayHelpers+'\n'+source,context);
   return {calls,actions,pendingRecords,context,snapshot,visuals,finishCommand,settle:b=>context.settleEmbedded({action:'crate',tier:1},b),
     open:()=>{active=true;events['bb-room-open']();},close:()=>{active=false;events['bb-room-close']();},
     respond:(view=fixture)=>respond({ok:true,json:async()=>view})};
@@ -98,6 +104,43 @@ async function run(){
   const earlyOpen=coldOpen.context.settleEmbedded({action:'open',tier:0,count:1},button());
   assert.deepEqual(coldOpen.visuals,['moving'],'cold account lookup cannot delay animation');
   coldOpen.respond();await earlyOpen;
+
+  const buying=openRoom({knownAccount:true,holdCommand:true});
+  const firstBuy=buying.context.settleEmbedded({action:'crate',tier:0},button());
+  assert.equal(buying.context.crateVoucherBalance(),8,'vouchers are reserved on the tap');
+  assert.equal(buying.context.crateStock(0),2,'pending crate is visible immediately');
+  assert.equal(buying.context.data.wallet.crateVouchers,10,'confirmed balance stays untouched');
+  const nextBuy=buying.context.settleEmbedded({action:'crate',tier:0},button());
+  assert.equal(buying.context.crateVoucherBalance(),6,'a second tap queues without a server wait');
+  assert.equal(buying.actions.length,1,'requests are serialized');
+  buying.finishCommand();await Promise.all([firstBuy,nextBuy]);
+  assert.equal(buying.actions.length,2);
+  assert.deepEqual(buying.actions.map(action=>action.revision),[2,3]);
+  assert.equal(buying.context.crateStock(0),3);
+  assert.equal(buying.context.crateVoucherBalance(),6);
+  assert.equal(buying.context.BBCratePurchases.length,0);
+  assert.notEqual(buying.actions[0].requestId,buying.actions[1].requestId,'each intended purchase has its own retry ID');
+
+  const failedBuy=openRoom({knownAccount:true,rejectCommand:true});
+  await failedBuy.context.settleEmbedded({action:'crate',tier:0},button());
+  assert.equal(failedBuy.context.crateVoucherBalance(),10,'failed reservations are released');
+  assert.equal(failedBuy.context.crateStock(0),1,'no unconfirmed crate is kept');
+  assert.equal(failedBuy.pendingRecords.size,1,'lost responses keep their original retry ID');
+
+  const buyThenOpen=openRoom({knownAccount:true,holdCommand:true});
+  const queuedBuy=buyThenOpen.context.settleEmbedded({action:'crate',tier:0},button());
+  const queuedOpen=buyThenOpen.context.settleEmbedded({action:'open',tier:0,count:1},button());
+  assert.deepEqual(buyThenOpen.visuals,['moving'],'opening animates while the purchase is still saving');
+  assert.equal(buyThenOpen.actions.length,1,'open cannot overtake its purchase');
+  buyThenOpen.finishCommand();await Promise.all([queuedBuy,queuedOpen]);
+  assert.deepEqual(buyThenOpen.actions.map(action=>action.action),['crate','open']);
+  assert.equal(buyThenOpen.actions[1].revision,3);
+
+  const budget=openRoom({knownAccount:true,holdCommand:true});
+  const budgetBuy=budget.context.settleEmbedded({action:'crate',tier:1},button());
+  await budget.context.settleEmbedded({action:'crate',tier:1},button());
+  assert.equal(budget.context.BBCratePurchases.length,1,'queued purchases cannot overspend vouchers');
+  budget.finishCommand();await budgetBuy;
 
   const unknown=openRoom({stock:null});
   const join=unknown.settle(button());
