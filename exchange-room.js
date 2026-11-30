@@ -1866,9 +1866,14 @@ function openCrate(count=1){
  render(false);
  showOpening(false);
 }
+// Visual variation never changes the server-selected reward or drop odds.
+function crateRollStyle(lane=0){
+ return {startIndex:1+Math.floor(Math.random()*4),duration:6800+Math.floor(Math.random()*1600)+lane*(250+Math.floor(Math.random()*400)),
+  offset:(Math.random()-.5)*.6,easing:'cubic-bezier('+(0.1+Math.random()*.08).toFixed(3)+','+(0.48+Math.random()*.12).toFixed(3)+','+(0.18+Math.random()*.08).toFixed(3)+',1)'};
+}
 // One reel starts on the tap and keeps its position when the reward arrives.
 function showOpeningPending(tier,count=1){
- const started=performance.now(),winnerIndex=42;
+ const started=performance.now(),winnerIndex=36+Math.floor(Math.random()*20);
  const reduced=data.settings?.motion||matchMedia('(prefers-reduced-motion: reduce)').matches;
  const tracks=Array.from({length:count},()=>{
   const cards=Array.from({length:winnerIndex+6},()=>pick(tier));
@@ -1880,13 +1885,15 @@ function showOpeningPending(tier,count=1){
  dialog.classList.add('roll-dialog');dialog.dataset.lanes=String(count);
  dialog.querySelector('button').disabled=true;
  const reels=[...dialog.querySelectorAll('.reel')],runs=[];
- const positions=reels.map(reel=>({reel,start:reel.children[2].offsetLeft+reel.children[2].offsetWidth/2,
-  end:reel.children[winnerIndex].offsetLeft+reel.children[winnerIndex].offsetWidth/2}));
- for(const [index,{reel,start,end}] of positions.entries()){
+ const positions=reels.map((reel,index)=>{
+  const plan=crateRollStyle(index),start=reel.children[plan.startIndex],end=reel.children[winnerIndex];
+  return {reel,plan,start:start.offsetLeft+start.offsetWidth/2,end:end.offsetLeft+end.offsetWidth*(.5+plan.offset)};
+ });
+ for(const {reel,plan,start,end} of positions){
   reel.style.transform='translateX('+(-start)+'px)';
   if(!reduced)runs.push(reel.animate([
    {transform:'translateX('+(-start)+'px)'},{transform:'translateX('+(-end)+'px)'}
-  ],{duration:7000+index*580,easing:'cubic-bezier(.12,.54,.2,1)',fill:'forwards'}));
+  ],{duration:plan.duration,easing:plan.easing,fill:'forwards'}));
  }
  // A slow request may hold before the landing, but must never loop or reveal a false winner.
  const waiting=setTimeout(()=>runs.forEach(run=>run.pause()),2000);
@@ -1925,7 +1932,9 @@ function showOpening(resume, elapsed=0) {
   return;
  }
  elapsed=Number(elapsed)||0;
- const winnerIndex=42, rollMs=practiceCity ? (data.settings.reelSeconds || 7)*1000 : Math.max(1500,7000-elapsed), staggerMs=580, holdMs=850;
+ const winnerIndex=36+Math.floor(Math.random()*20),holdMs=850;
+ const plans=winners.map((_,index)=>{const plan=crateRollStyle(index);
+  plan.duration=practiceCity?(data.settings.reelSeconds||7)*1000+index*400:Math.max(1500,plan.duration-elapsed);return plan;});
  const tracks=winners.map(winner=>{
   const cards=Array.from({length:winnerIndex+6},()=>pick(opening.tier));
   cards[winnerIndex]=winner;
@@ -1939,11 +1948,11 @@ function showOpening(resume, elapsed=0) {
  const run={timer:null};
  animation=run;
  const reels=[...dialog.querySelectorAll('.reel')];
- function align(reel,index){
+ function align(reel,index,offset=0){
   const card=reel.children[index];
-  reel.style.transform='translateX('+(-(card.offsetLeft+card.offsetWidth/2))+'px)';
+  reel.style.transform='translateX('+(-(card.offsetLeft+card.offsetWidth*(.5+offset)))+'px)';
  }
- reels.forEach(reel=>align(reel,2));
+ reels.forEach((reel,index)=>align(reel,plans[index].startIndex));
  // Flush the starting positions once so the first movement begins on the next frame.
  dialog.getBoundingClientRect();
  requestAnimationFrame(()=>{
@@ -1952,10 +1961,10 @@ function showOpening(resume, elapsed=0) {
    reel.addEventListener('transitionend',event=>{
     if(event.propertyName==='transform' && animation===run)reel.children[winnerIndex].classList.add('landed');
    },{once:true});
-   reel.style.transition='transform '+(rollMs+index*staggerMs)+'ms cubic-bezier(.12,.54,.2,1)';
-   align(reel,winnerIndex);
+   reel.style.transition='transform '+plans[index].duration+'ms '+plans[index].easing;
+   align(reel,winnerIndex,plans[index].offset);
   });
-  run.timer=setTimeout(reveal,rollMs+(winners.length-1)*staggerMs+holdMs);
+  run.timer=setTimeout(reveal,Math.max(...plans.map(plan=>plan.duration))+holdMs);
  });
 }
 function reveal(instant = false) {

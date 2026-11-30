@@ -64,6 +64,17 @@ function openRoom({knownAccount=false,pending=null,stock=fixture.stock,active=tr
 }
 
 async function run(){
+  const styleContext=vm.createContext({Math});
+  vm.runInContext(roomHtml.slice(roomHtml.indexOf('function crateRollStyle('),roomHtml.indexOf('// One reel starts')),styleContext);
+  const styles=Array.from({length:100},()=>styleContext.crateRollStyle(0));
+  assert(new Set(styles.map(style=>style.duration)).size>1,'roll duration varies');
+  assert(new Set(styles.map(style=>style.startIndex)).size>1,'roll start varies');
+  for(const style of styles){
+   assert(style.duration>=6800&&style.duration<8400);
+   assert(style.offset>=-.3&&style.offset<.3,'pointer always lands inside the actual winning card');
+   assert(style.startIndex>=1&&style.startIndex<=4);
+  }
+
   const legacy={v:2,crateVouchers:4,crates:{silver:2,steel:1,wood:1,gold:1,diamond:1,premium:1},
     keys:{steel:4,gold:3,diamond:1}};
   const original=structuredClone(legacy);
