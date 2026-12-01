@@ -9887,7 +9887,17 @@ function fpOf(id,turned=false,compactHall=false){
   const d=DEFS[id],w=d?.fx||1,h=d?.fy||1;return turned%2?[h,w]:[w,h];
 }
 const anchorOf = (i, j) => { const t = tileAt(i, j); return t && t.id === '_occ' ? { i: t.ref[0], j: t.ref[1] } : { i, j }; };
-function roadNearFP(i, j, id, turned=tileAt(i,j)?.turned) { if(id==="warehouse")return !missingGateRoad(i,j,id,turned); if(id==='space'&&DEFS.space.fx===10)return facilityGateConnected(i,j,turned); const [fx, fy] = fpOf(id,turned); for (let a = 0; a < fx; a++) { if (isRoad(i + a, j - 1) || isRoad(i + a, j + fy)) return true; } for (let b = 0; b < fy; b++) { if (isRoad(i - 1, j + b) || isRoad(i + fx, j + b)) return true; } return false; }
+function roadRequired(id){return DEFS[id].type!=='hall'&&(DEFS[id].type!=='decor'||id==='space'&&DEFS[id].fx===10);}
+function roadNearFP(i,j,id,turned=tileAt(i,j)?.turned){
+  if(isDriveShop(id))return placementConnections(i,j,id,turned).every(({road})=>isRoad(road.i,road.j));
+  if(id==='warehouse')return !missingGateRoad(i,j,id,turned);
+  if(id==='space'&&DEFS.space.fx===10)return facilityGateConnected(i,j,turned);
+  if(isStop(id))return !!stopKerb(i,j);
+  const [w,h]=fpOf(id,turned);
+  for(let x=0;x<w;x++)if(isRoad(i+x,j-1)||isRoad(i+x,j+h))return true;
+  for(let y=0;y<h;y++)if(isRoad(i-1,j+y)||isRoad(i+w,j+y))return true;
+  return false;
+}
 const roadWidthMessage = 'Keep roads one tile wide and leave a road tile between junctions.';
 function completesRoadSquare(i, j, source = null, planned = null) {
   const road = (x,y) => !(source && x === source.i && y === source.j) && (isRoad(x,y) || (x>=0 && y>=0 && x<N && y<N && planned?.has(y*N+x)));
@@ -9927,10 +9937,8 @@ function gateUsesRoad(i,j){
   return false;
 }
 function fpFree(i,j,id,turned=false,source=null){
-  if(missingGateRoad(i,j,id,turned))return false;
-  if(id==='road'&&source&&(source.i!==i||source.j!==j)&&gateUsesRoad(source.i,source.j))return false;
   if(id==='road' && completesRoadSquare(i,j,source))return false;
-  if(!Number.isInteger(i)||!Number.isInteger(j)||isStop(id)&&!stopKerb(i,j))return false;
+  if(!Number.isInteger(i)||!Number.isInteger(j)||!source&&isStop(id)&&!stopKerb(i,j))return false;
   const [w,h]=fpOf(id,turned);
   for(let dx=0;dx<w;dx++)for(let dy=0;dy<h;dy++){
     const x=i+dx,y=j+dy;
@@ -9957,7 +9965,6 @@ function vacate(i,j,t){
 }
 function commitMove(edit,i,j){
   const {source,object,turned}=edit;
-  if(object.id==='road'&&(source.i!==i||source.j!==j)&&gateUsesRoad(source.i,source.j)){toast('Move the gated facility before moving its entrance road.');return false;}
   if(object.id==='road' && completesRoadSquare(i,j,source)){toast(roadWidthMessage);return false;}
   if(tileAt(source.i,source.j)!==object||!fpFree(i,j,object.id,turned,source))return false;
   vacate(source.i,source.j,object);
@@ -10002,7 +10009,7 @@ function derive(taskTime=null) {
   const list = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const t = S.tiles[j * N + i]; if (!t || t.id === 'road' || t.id === '_occ') continue;
-    const d = DEFS[t.id]; if (!d) continue; list.push({ i, j, t, d, ok: (d.type === 'decor' && !(t.id==='space'&&d.fx===10)) || d.type === 'hall' || roadNearFP(i, j, t.id) });
+    const d = DEFS[t.id]; if (!d) continue; list.push({ i, j, t, d, ok: !roadRequired(t.id) || roadNearFP(i, j, t.id) });
   }
   let supP = 0, supW = 0;
   list.forEach(b => { if (b.d.type === 'util' && b.ok) { supP += Math.round((b.d.supP || 0) * upMul(b.t)); supW += Math.round((b.d.supW || 0) * upMul(b.t)); } });
@@ -10560,12 +10567,10 @@ function blockedPlacementHint(g){
   const {id,source,turned}=placing;
   if(!inB(g.i,g.j))return 'Choose clear land on the island.';
   if(id==='road'){
-    if(source&&(source.i!==g.i||source.j!==g.j)&&gateUsesRoad(source.i,source.j))return 'Move the facility before moving its entrance road.';
     if(isRoad(g.i,g.j))return 'There is already a road here.';
     if(completesRoadSquare(g.i,g.j,source))return roadWidthMessage;
   }
-  if(isStop(id)&&!stopKerb(g.i,g.j))return 'Choose a free plot beside a straight road.';
-  if(missingGateRoad(g.i,g.j,id,turned))return 'Connect the entrance to a road, or rotate the building.';
+  if(!source&&isStop(id)&&!stopKerb(g.i,g.j))return 'Choose a free plot beside a straight road.';
   const [w,h]=fpOf(id,turned);
   return w*h>1?'This footprint needs '+w+' × '+h+' clear tiles.':'This tile is occupied.';
 }
@@ -12285,7 +12290,7 @@ function render() {
   drawTutArrow();
   badgeHits = []; const tnow = now(); const hideBadges = !!placing||pickingMove||fadedBuildings();
   D.list.forEach(b => {
-    const d = b.d, t = b.t; if (hideBadges || d.type === 'decor' || d.type === 'hall' || d.type === 'transport') return;
+    const d = b.d, t = b.t; if (hideBadges || !roadRequired(t.id)) return;
     const a = up(P(b.i + .5, b.j + .5), (d.h || 20) * hFac(t) * V.z + 10); let hit = null;
     const detailed = V.z >= 1.45;
     if (detailed && canUp(d) && lvlOf(t) > 1) {
@@ -12921,7 +12926,7 @@ function renderCard(force) {
         `<div class="row"><button class="pixel-btn pb" data-act="chooseMove">Move ${road?'road':'building'}</button>${rotateButton}</div>`+
         (road||placing.id==='hall'?'':'<button class="pixel-btn pb" data-act="pickUpBuilding">Pick up</button>');
     }else if(placing.source){
-      const message=!g?'Tap a tile to preview the new spot.':!ok?blockedPlacementHint(g):placing.id==='road'?'Tap another tile or confirm this spot.':'Drag the preview or tap a new spot.';
+      const message=!g?'Tap a tile to preview the new spot.':!ok?blockedPlacementHint(g):placing.id==='road'?'Tap another tile or confirm this spot.':roadRequired(placing.id)&&!roadNearFP(g.i,g.j,placing.id,placing.turned)?'Needs road · you can connect it after moving.':'Drag the preview or tap a new spot.';
       html=head('Move '+d.name,message)+
         `<div class="row"><button class="pixel-btn pb cream" data-act="cancelPlace">Cancel</button><button class="pixel-btn pb green" data-act="confirmPlace" ${ok?'':'disabled'}>Confirm</button>${rotateButton}</div>`;
     }else if(layingRoads()){
@@ -12962,9 +12967,10 @@ function renderCard(force) {
         const e = EXPAND[expIdx()];
         html = head('Town Hall', stage(S.level) + ' · Lv ' + S.level) + `<button class="pixel-btn pb purple sm" data-act="info" data-k="hall">How it works</button><div class="tags"><span class="tag">Residents ${S.pop}/${D.cap}</span><span class="tag">Jobs ${D.employed}/${D.jobs}</span><span class="tag ${D.useP <= D.supP ? 'ok' : 'bad'}">Power ${D.useP}/${D.supP}</span><span class="tag ${D.useW <= D.supW ? 'ok' : 'bad'}">Water ${D.useW}/${D.supW}</span></div>` + (e ? `<div class="row"><button class="pixel-btn pb" data-act="expand" ${S.level >= e.lvl && S.cash >= e.cost && (S.deeds || 0) >= e.deeds ? '' : 'disabled'}>Expand land · ${fmt(e.cost)} + ${e.deeds} Deed${e.deeds > 1 ? 's' : ''}${S.level < e.lvl ? ' (Lv ' + e.lvl + ')' : ''}</button></div>` : '<p class="note">Your city has all the land there is!</p>');
       } else if (d.type === 'decor') {
-        html = head(d.name, 'Decoration that makes your city look great.') + `<div class="row">${demoBtn(null)}</div>`;
+        html = head(d.name, 'Decoration that makes your city look great.') + (roadRequired(t.id)?statusTags(b):'') + `<div class="row">${demoBtn(null)}</div>`;
       }
     }
+    if(t&&t.id!=='road'&&!html.includes('data-act="businessMove"'))html+='<div class="row"><button class="pixel-btn pb" data-act="businessMove">Move</button></div>';
     if (t && t.id === 'road') html = head('Road', 'Shops, homes and services need a road next to them.') + `<div class="row"><button class="pixel-btn pb red" data-act="demolish">Remove road</button></div>`;
   }
   if (force && !placing) card.innerHTML = html;
