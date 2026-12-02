@@ -263,7 +263,7 @@ function sessionGoals(snapshot,at,events,player='',previous=[]) {
   return best;
 }
 // Daily tasks use local wall time. Economy and shop cycles keep their own clock.
-const LIVE_VERSION=5;
+const LIVE_VERSION=6;
 function localDay(at){
   const day=new Date(at);
   if(day.getHours()<18)day.setDate(day.getDate()-1);
@@ -290,7 +290,10 @@ const liveGroups=[
   ['sales','cityCoins',[100,250,500,1000,2000],n=>'Earn '+n.toLocaleString('en-AU')+' coins from sales while playing'],
   ['sales','sellingStores',[1,2,3,4],n=>n===1?'Make a sale at a business':'Make sales at '+n+' different businesses'],
   ['restore','restoreAny',[1,2],n=>n===1?'Place a building from My Items':'Place '+n+' buildings from My Items'],
-  ['bonus','freeSpin',[1],()=>'Use your free Lucky Wheel spin']
+  ['bonus','freeSpin',[1],()=>'Use your free Lucky Wheel spin'],
+  ['search','smallTasks',[1,2,3,4],n=>'Complete '+n+' small '+(n===1?'task':'tasks')],
+  ['housing','buildHome',[1,2,3],n=>'Build '+n+' residential '+(n===1?'building':'buildings')],
+  ['business','buildBusiness',[1,2,3],n=>'Build '+n+' '+(n===1?'business':'businesses')]
 ];
 const LIVE_TEMPLATES=liveGroups.flatMap(([family,metric,targets,label])=>targets.map((target,i)=>{
   const rank=Math.min(2,i);
@@ -311,23 +314,65 @@ function applyLivePayouts(board){
   return board;
 }
 
-function liveBoard(saved,at,player){
+// A daily profile is captured once; city growth cannot move today's targets.
+function adaptiveTemplates(profile){
+  if(!profile)return LIVE_TEMPLATES;
+  const count=key=>Math.max(0,Math.floor(Number(profile[key])||0));
+  const stage=Math.min(3,Math.floor(Math.max(0,count('level')-1)/15));
+  return LIVE_TEMPLATES.flatMap(template=>{
+    const t=clone(template), metric=t.metric;
+    const cap={cityOrder:count('businesses'),cityDelivery:count('businesses'),sellingStores:count('businesses'),
+      rentHomes:count('homes'),restoreAny:count('stored'),newResidents:count('housingRoom'),
+      newJobs:count('openJobs'),upgradeAny:count('upgradable')}[metric];
+    if(cap!==undefined&&(cap===0||t.target>cap))return [];
+    if(['rentCoins'].includes(metric)&&!count('homes'))return [];
+    if(metric==='cityCoins'){
+      if(!count('businesses')||!(profile.cpm>0))return [];
+      t.target=Math.max(25,Math.round(profile.cpm*[5,10,15,20,25][LIVE_TEMPLATES.filter(x=>x.metric===metric).findIndex(x=>x.id===t.id)]/25)*25);
+      t.text='Earn '+t.target.toLocaleString('en-AU')+' coins from sales while playing';
+    }
+    if(metric==='rentCoins'){
+      t.target=Math.max(25,Math.round(count('homes')*[5,10,15,20][LIVE_TEMPLATES.filter(x=>x.metric===metric).findIndex(x=>x.id===t.id)]/25)*25);
+      t.text='Collect '+t.target.toLocaleString('en-AU')+' coins in rent';
+    }
+    const max={buildAny:2+stage,buildRoad:3+stage,buildDecor:1+Math.min(2,stage),
+      buildHome:1+Math.min(2,stage),buildBusiness:1+Math.min(2,stage),smallTasks:2+stage}[metric];
+    if(max!==undefined&&t.target>max)return [];
+    return [t];
+  });
+}
+function liveBoard(saved,at,player,profile){
   const day=localDay(at);
-  if(saved?.version===LIVE_VERSION&&saved.day===day)return applyLivePayouts(saved);
-  const oldCycle=saved&&saved.version<LIVE_VERSION&&saved.day===Core.cycle(at);
+  if(saved?.version===LIVE_VERSION&&saved.day===day&&saved.status==='ready'&&saved.tasks?.filter(t=>!t.archived).length===10)return applyLivePayouts(saved);
+  // Preserve today's existing progress and claims when upgrading from fixed tasks.
+  if(saved?.version===5&&saved.day===day&&saved.tasks?.filter(t=>!t.archived).length===10)
+    return applyLivePayouts({...saved,version:LIVE_VERSION});
+  const oldCycle=saved&&saved.version<5&&saved.day===Core.cycle(at);
   const carried=oldCycle?(saved.tasks||[]).filter(t=>t.claimed||t.progress>=t.target)
     .map(t=>({...t,archived:true})):[];
   const rng=random(player+':'+day);
-  const ranked=LIVE_TEMPLATES.map(t=>({t,score:rng()})).sort((a,b)=>a.score-b.score);
-  const picked=[...carried];
-  const families=new Set();
+  const previous=new Map((saved?.tasks||[]).filter(t=>!t.archived).map(t=>[t.family,t.id]));
+  const pool=adaptiveTemplates(profile);
+  // Prefer a different variant to yesterday whenever that family has a choice.
+  const alternatives=pool.filter(t=>t.id!==previous.get(t.family)||!pool.some(other=>other.family===t.family&&other.id!==t.id));
+  const ranked=alternatives.map(t=>({t,score:rng()})).sort((a,b)=>a.score-b.score);
+  const picked=[...carried],families=new Set();
   for(const {t} of ranked){
     if(families.has(t.family))continue;
     families.add(t.family);
     picked.push({...clone(t),key:day+':fixed:'+t.family,assignedAt:at,progress:0,claimed:false});
     if(families.size===10)break;
   }
-  return applyLivePayouts({version:LIVE_VERSION,day,status:'ready',assignedAt:at,tasks:picked,
+  // Very young cities may lack ten eligible families. Growth objectives stay
+  // achievable by building a first home/business, then using it that same day.
+  for(const metric of ['cityOrder','cityDelivery','rentHomes','sellingStores']){
+    if(families.size===10)break;
+    const t=LIVE_TEMPLATES.find(t=>t.metric===metric&&t.target===1);
+    if(families.has(t.family))continue;
+    families.add(t.family);
+    picked.push({...clone(t),key:day+':fixed:'+t.family,assignedAt:at,progress:0,claimed:false});
+  }
+  return applyLivePayouts({version:LIVE_VERSION,day,status:'ready',assignedAt:at,tasks:picked,profile:profile?clone(profile):null,
     receipts:oldCycle?saved.receipts||{}:{},revision:oldCycle?saved.revision||0:0});
 }
 
@@ -344,7 +389,8 @@ function liveProgress(board,type,at,amount=1,subject=null){
     board.revision++;
   }
 }
-const dailyTaskAPI={LIVE_VERSION,LIVE_TEMPLATES,localDay,nextLocalReset,liveBoard,liveProgress,sessionGoals,TEMPLATES,DIFFICULTIES,QUOTAS,snapshot,candidates,compatible,select,assign,progress,claim};
+const dailyTaskAPI={LIVE_VERSION,LIVE_TEMPLATES,adaptiveTemplates,localDay,nextLocalReset,liveBoard,liveProgress,sessionGoals,TEMPLATES,DIFFICULTIES,QUOTAS,snapshot,candidates,compatible,select,assign,progress,claim};
 if(typeof module==='undefined')globalThis.DailyTasks=dailyTaskAPI;
 else module.exports=dailyTaskAPI;
 })();
+
