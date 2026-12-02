@@ -17,7 +17,7 @@
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
 <link rel="preload" as="script" href="./economy-core.js?v=jobs1">
-<link rel="preload" as="script" href="./daily-task-core.js?v=adaptive6">
+<link rel="preload" as="script" href="./daily-task-core.js?v=adaptive6-rewards34">
 <link rel="preload" as="script" href="./daily-task-session.js">
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
 <style>
@@ -8645,7 +8645,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=random-roll1"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./economy-core.js?v=jobs1"></script><script src="./daily-task-core.js?v=adaptive6"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=random-roll1"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./economy-core.js?v=jobs1"></script><script src="./daily-task-core.js?v=adaptive6-rewards34"></script>
 <script>
 (async () => {
 'use strict';
@@ -14842,7 +14842,7 @@ const INFO = {
   crates: ['Banksia Exchange', ['Spend crate vouchers on Silver, Gold, Emerald, Ruby or Diamond crates.', 'Purchased crates go into storage. Open one or three of the same tier for one reward per crate.', 'Diamond crates have a 2% chance of a 1,000 Dosh jackpot.', 'The Exchange saves each reward before the reel starts. You can skip the reel or return after a reload.']],
   get market() { return ['Dosh Shop', [`Four offers refresh daily at ${localDailyResetTime()}.`, 'Each offer can be claimed once per day.', 'Rewards go straight to your city.']]; },
   build: ['Building', ['Everything needs a road next to it.', 'Most buildings need power and water too: build a Wind Turbine and a Water Tower.', 'Shops need workers, so build homes to bring people in.', 'Tap any building to upgrade it. Levels 4 and 5 need Deeds.']],
-  get tasks() { return ['Tasks', [`Targets match your city when assigned and stay fixed for the day. New tasks refresh at ${cityClockFormat.format(Daily.nextLocalReset(now()))}.`, 'Each task pays 2 crate vouchers, 3 Dosh and XP. Two tasks also award a wheel ticket.', 'Claim a login reward each day to keep your streak.']]; },
+  get tasks() { return ['Tasks', [`Targets match your city when assigned and stay fixed for the day. New tasks refresh at ${cityClockFormat.format(Daily.nextLocalReset(now()))}.`, 'Each task pays 3 crate vouchers, 4 Dosh and XP. Two tasks also award a wheel ticket.', 'Claim a login reward each day to keep your streak.']]; },
   hall: ['Town Hall', ['Expand your land here once you reach the right level.', 'Expanding costs Coins and Deeds.', 'Power and water show how much your city makes and uses.', 'Workers come from homes, and businesses need them to run.']]
 };
 function showFoundingPrompt() {
