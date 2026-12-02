@@ -23,8 +23,8 @@ One resident supplies one job. Jobs stay fixed through business upgrades. Higher
 | Ironbark Hardware | 55 | 259200 | 360.00 |
 | Starquacks Coffee | 60 | 352800 | 420.00 |
 | Mick's Burgers | 70 | 489600 | 510.00 |
-| Vertex Offices | 90 | 972200 | 900.19 |
-| Sundrop Pineapple Farm | 110 | 1087400 | 906.19 |
+| Vertex Offices | 120 | 972200 | 900.19 |
+| Sundrop Pineapple Farm | 100 | 1087400 | 906.19 |
 | Space Ex Rocket Facility | 180 | 2160000 | 1500.00 |
 | Parcel Prime | 220 | 3024000 | 1800.00 |
 
@@ -55,7 +55,7 @@ Business purchase targets progress from roughly 1.5 to 28 hours of full-staff gr
 
 Version 4 retains earlier housing, jobs, supply, demand and earnings rules until historical time has been settled. Then new rules apply. Balances, building levels and paid purchase records are retained. Excess residents stay in the existing returning-resident count. Larger workplaces can require additional housing before reaching full earnings.
 
-Tests cover starter, mid-game, industrial and mixed cities; all five business and housing levels; finite prices and net earnings; partial staffing; offline timing and replay; and idempotent save migration. The mixed simulation supports 1087 jobs with 1410 residents and uses 280 power and 216 water. This checks workforce and utility budgets with valid connections, not pedestrian or road-layout behavior.
+Tests cover starter, mid-game, industrial and mixed cities; all five business and housing levels; finite prices and net earnings; partial staffing; offline timing and replay; and idempotent save migration. The mixed simulation supports 1107 jobs with 1410 residents and uses 281 power and 216 water. This checks workforce and utility budgets with valid connections, not pedestrian or road-layout behavior.
 
 Real-player cohort calibration remains pending an owner-authenticated data read. No iOS payment or new shop items are included in this balance change.
 
