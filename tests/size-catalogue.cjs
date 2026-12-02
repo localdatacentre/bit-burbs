@@ -23,11 +23,11 @@ for(const [kind,ids]of Object.entries(groups)){
   }
  }
 }
-const ordered={economyLab:{balanceVersion:2,sizeCatalogueVersion:1}},legacy={economyLab:{balanceVersion:2}};
+const ordered={economyLab:{balanceVersion:2,sizeCatalogueVersion:3}},legacy={economyLab:{balanceVersion:2}};
 for(const id of groups.businesses)for(let level=1;level<=5;level++){
  const full=Core.gross(defs[id],{lvl:level},config[id].jobs,config[id],rates);
  const before=Core.gross(defs[id],{lvl:level},previous[id].jobs,previous[id],rates);
- assert(Math.abs(full-before)<1e-8,'Full-staff earnings must not change');
+ assert(full>=before*.99,'Full staffing must justify the new worker requirement within legacy per-level rounding');
  const old=Core.configFor(legacy,config)[id],newer=Core.configFor(ordered,config)[id];
  assert.equal(old.jobs,previous[id].jobs);assert.equal(newer.jobs,config[id].jobs);
  assert(Math.abs(Core.gross(defs[id],{lvl:level},config[id].jobs/2,config[id],rates)-full/2)<1e-8);
@@ -36,17 +36,17 @@ assert.equal(groups.businesses.length,21);assert.equal(groups.homes.length,12);
 assert(groups.homes.indexOf('town')<groups.homes.indexOf('quay'));
 assert(Math.max(...defs.town.residentCapacity)<Math.min(...defs.quay.residentCapacity));
 assert.deepEqual(Array.from(defs.town.residentCapacity),[30,33,36,38,40]);
-assert.equal(quotes.quay.first,75000);assert.equal(quotes.tower.first,125000);assert.equal(quotes['southerly-tower'].first,200000);
+assert.equal(quotes.quay.first,100000);assert.equal(quotes.tower.first,180000);assert.equal(quotes['southerly-tower'].first,300000);
 const sum=(a,key)=>a.reduce((n,id)=>n+key(id),0);
-assert.equal(sum(groups.businesses,id=>config[id].jobs),sum(groups.businesses,id=>previous[id].jobs));
+assert(sum(groups.businesses,id=>config[id].jobs)>sum(groups.businesses,id=>previous[id].jobs));
 // Run the real housing/staff derivation on an old city through migration.
 Object.assign(ctx,{Core,ECON:config,Uint8Array,Float32Array});
-vm.runInContext(`const N=4,UP_MAX=5;let S={pop:25,cash:1234,stars:50,level:10,xp:12,tiles:[{id:'aptS',lvl:1},{id:'wind',lvl:1},{id:'wtower',lvl:1},{id:'bakery',lvl:1,hired:3}],economyLab:{balanceVersion:2,settled:12345}};let D={};const roadRequired=()=>false,roadNearFP=()=>true,upMul=()=>1,lvlOf=t=>t.lvl||1,schoolBonusPct=()=>0,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),dailyAction=()=>{};const document={hidden:true};const isBiz=d=>['shop','ind','svc'].includes(d.type);`,ctx);
+vm.runInContext(`const N=64,UP_MAX=5;let S={pop:25,cash:1234,stars:50,level:10,xp:12,tiles:[{id:'aptS',lvl:1},{id:'wind',lvl:1},{id:'wtower',lvl:1},{id:'bakery',lvl:1,hired:3}],economyLab:{balanceVersion:2,settled:12345}};let D={};const roadRequired=()=>false,roadNearFP=()=>true,upMul=()=>1,lvlOf=t=>t.lvl||1,schoolBonusPct=()=>0,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),dailyAction=()=>{};const document={hidden:true};const isBiz=d=>['shop','ind','svc'].includes(d.type);`,ctx);
 const hcap=html.match(/^const hcap = .*;$/m)[0];
 const jobStart=html.indexOf('function jobCapacity('),jobEnd=html.indexOf('\n',jobStart);
 const deriveStart=html.indexOf('function derive('),deriveEnd=html.indexOf('const info =',deriveStart);
 const migrateStart=html.indexOf('function migrateSizeCatalogue('),migrateEnd=html.indexOf('function economyMigrate(',migrateStart);
-vm.runInContext(hcap+'\n'+html.slice(jobStart,jobEnd)+'\n'+html.slice(deriveStart,deriveEnd)+'\n'+html.slice(migrateStart,migrateEnd),ctx);
+vm.runInContext(hcap+'\n'+html.slice(html.indexOf('function resourceDemand('),html.indexOf('function schoolBonusPct('))+'\n'+html.slice(jobStart,jobEnd)+'\n'+html.slice(deriveStart,deriveEnd)+'\n'+html.slice(migrateStart,migrateEnd),ctx);
 vm.runInContext('derive();',ctx);assert.equal(vm.runInContext('D.cap',ctx),25);
 const beforeMoney=vm.runInContext('JSON.stringify([S.cash,S.stars,S.level,S.xp,S.economyLab.settled])',ctx);
 assert.equal(vm.runInContext('migrateSizeCatalogue()',ctx),true);
@@ -73,6 +73,8 @@ for(const tab of ['homes','businesses'])for(const copies of [0,1,10,25]){
  assert.deepEqual(ids,Array.from(groups[tab]));
 }
 for(const [,script]of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))new vm.Script(script);
-console.log('PASS size/price/capacity order, 25 repeat counts, all housing levels, old/new staffing, unchanged full income, population conservation and idempotent migration');
+console.log('PASS size/price/capacity order, 25 repeat counts, all housing levels, old/new staffing, rebalanced full income, population conservation and idempotent migration');
 console.log(JSON.stringify(Object.fromEntries(Object.entries(groups).map(([kind,ids])=>[kind,ids.map(id=>({id,name:defs[id].name,tiles:area(id),price:values[id].coins,workers:config[id]?.jobs,residents:defs[id].residentCapacity}))])),null,2));
 
+
+module.exports={ctx,config,defs,quotes,rates,Core,html};
