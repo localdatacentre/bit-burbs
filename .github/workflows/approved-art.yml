@@ -11,3 +11,6 @@ jobs:
       - run: node tests/approved-art.cjs
       - run: node tests/gym-replacement.cjs
       - run: node tests/binlink-free.cjs
+      - run: node tests/size-catalogue.cjs
+      - run: node tests/workforce-cities.cjs
+      - run: node tests/economy-balance.cjs
