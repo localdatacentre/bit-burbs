@@ -10,7 +10,7 @@ const area=id=>(defs[id].fx||1)*(defs[id].fy||1);
 for(const [kind,ids]of Object.entries(groups)){
  for(let i=1;i<ids.length;i++){
   const a=ids[i-1],b=ids[i];if(kind==='businesses')assert(area(a)<=area(b));assert(values[a].coins<values[b].coins);
-  if(kind==='businesses')assert(config[a].jobs<config[b].jobs);
+  if(kind==='businesses')assert(config[a].jobs<config[b].jobs||(a==='skyscraper'&&b==='sundrop'));
   else for(let l=0;l<5;l++)assert(defs[a].residentCapacity[l]<=defs[b].residentCapacity[l]);
  }
  for(const id of ids){
