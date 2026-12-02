@@ -16,7 +16,7 @@
 <link rel="preload" as="font" type="font/woff2" href="./fonts/vt323-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
-<link rel="preload" as="script" href="./economy-core.js?v=size-order1">
+<link rel="preload" as="script" href="./economy-core.js?v=workforce3">
 <link rel="preload" as="script" href="./daily-task-core.js?v=adaptive6-rewards34">
 <link rel="preload" as="script" href="./daily-task-session.js">
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
@@ -8645,7 +8645,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=random-roll1"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./economy-core.js?v=size-order1"></script><script src="./daily-task-core.js?v=adaptive6-rewards34"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=random-roll1"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./economy-core.js?v=workforce3"></script><script src="./daily-task-core.js?v=adaptive6-rewards34"></script>
 <script>
 (async () => {
 'use strict';
@@ -8775,10 +8775,10 @@ function labDailyClaim(key){
  changed();save();renderSheet(true);
 }
 function migrateSizeCatalogue(){
- if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=2)return false;
+ if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=3)return false;
  // Historical time was settled with the previous staffing and housing rules.
  // Existing levels, money, purchases and residents are never re-created.
- S.economyLab.sizeCatalogueVersion=2;
+ S.economyLab.sizeCatalogueVersion=3;
  derive(); // Excess population is retained by derive() as returningResidents.
  return true;
 }
@@ -9212,8 +9212,34 @@ function arrangeSizeCatalogue(definitions,values,businesses){
  for(const id of homes)definitions[id].beforeTowerResidents=[...values[id].residents];
  values.town.residents=[30,33,36,38,40];values.town.coins=25000;
  values.quay.coins=75000;values.tower.coins=125000;values['southerly-tower'].coins=200000;
+ // Workforce economy v3: one resident supplies one job, with explicit capacity bands.
+ const staffing=[3,4,5,8,10,12,16,20,24,30,35,40,45,50,60,70,85,120,150,250,300];
+ const paybackHours=[1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,8,9,10,11,12,14,16,18,20,24,28];
+ let priorGross=0,priorPrice=0;
+ shops.forEach((id,index)=>{
+  const d=definitions[id],p=businesses[id];
+  p.beforeWorkforce={jobs:p.jobs,earningStaff:p.earningStaff,factor:p.factor};
+  const oldGross=Math.round(p.grossL1*1.05*10)/10*1.2075;
+  const gross=Math.max(oldGross,staffing[index]*6,priorGross+6);
+  p.jobs=staffing[index];p.earningStaff=p.jobs;d.legacyIncomeJobs=d.jobs;d.jobs=p.jobs;p.baseGross=gross/1.2075;values[id].jobs=p.jobs;
+  values[id].coins=Math.max(values[id].coins,Math.round(gross*paybackHours[index]*60/100)*100,priorPrice+100);
+  values[id].upgrades=[.65,1.05,1.65,2.5].map(f=>Math.round(values[id].coins*f/10)*10);
+  d.beforeWorkforceDemand={pw:d.pw||0,wa:d.wa||0};d.pw=Math.max(d.pw||0,Math.ceil(p.jobs/8));d.wa=Math.max(d.wa||0,Math.ceil(p.jobs/12));
+  priorGross=gross;priorPrice=values[id].coins;
+ });
+ const housing={house:[900,[2,3,4,5,6]],house2:[2120,[3,4,5,6,7]],m3:[3670,[3,4,5,6,7]],q1:[4880,[4,5,6,7,8]],'dune-keeper-cottage':[6970,[5,6,7,8,9]],banksiaDuplex:[10000,[10,12,14,16,18]],town:[25000,[30,33,36,38,40]],aptS:[40000,[45,52,60,68,75]],aptP:[60000,[70,82,95,108,120]],quay:[100000,[120,145,170,195,220]],tower:[180000,[200,240,280,320,360]],'southerly-tower':[300000,[300,360,420,480,540]]};
+ const housingOrder=Object.keys(housing);
+ for(const [id,[coins,residents]]of Object.entries(housing)){
+  const d=definitions[id];d.beforeWorkforceResidents=[...values[id].residents];d.beforeWorkforceDemand={pw:d.pw||0,wa:d.wa||0};values[id].coins=coins;values[id].residents=residents;
+ }
+ const utilities={wind:[5000,60,0],wtower:[4500,0,60],pump:[20000,0,250],solar:[25000,150,0],solar2:[60000,400,0],nuclear:[350000,2000,0]};
+ for(const [id,[coins,power,water]]of Object.entries(utilities)){
+  const d=definitions[id];d.beforeWorkforceSupply={supP:d.supP||0,supW:d.supW||0};d.supP=power;d.supW=water;values[id].coins=coins;
+ }
+ // Preserve the existing unique-quote contract across every category.
+ const seen=new Set();for(const row of Object.values(values)){while(seen.has(row.coins))row.coins++;seen.add(row.coins);}
  const towers=['quay','tower','southerly-tower'];
- return {homes:[...homes.filter(id=>!towers.includes(id)),...towers],businesses:shops};
+ return {homes:housingOrder,businesses:shops};
 }
 const SIZE_CATALOGUE=arrangeSizeCatalogue(DEFS,BUILDING_VALUES,ECON);
 const BUILDING_QUOTES=prepareCatalogue(DEFS,BUILDING_VALUES,ECON);
@@ -10041,7 +10067,7 @@ function upCost(d, level) {
   return {coins: BUILDING_QUOTES[id].upgrades[level] ?? 0, deeds: level >= 3 ? level - 2 : 0};
 }
 const stime = (t, d) => (S && S.tut ? 5000 : d.time * 1000 * (1 - .08 * (lvlOf(t) - 1)));
-const hcap = (t, d) => ((S.economyLab?.sizeCatalogueVersion||0)<1?d.beforeSizeResidents||d.residentCapacity:(S.economyLab?.sizeCatalogueVersion||0)<2?d.beforeTowerResidents||d.residentCapacity:d.residentCapacity)[Math.min(lvlOf(t), UP_MAX) - 1];
+const hcap = (t, d) => ((S.economyLab?.sizeCatalogueVersion||0)<1?d.beforeSizeResidents||d.residentCapacity:(S.economyLab?.sizeCatalogueVersion||0)<2?d.beforeTowerResidents||d.residentCapacity:(S.economyLab?.sizeCatalogueVersion||0)<3?d.beforeWorkforceResidents||d.residentCapacity:d.residentCapacity)[Math.min(lvlOf(t), UP_MAX) - 1];
 function upgrade(i, j) {
   const t = tileAt(i, j); if (!t) return; const d = DEFS[t.id]; if (!canUp(d)) return;
   const L = lvlOf(t); if (L >= UP_MAX) { snd('error'); toast('Already at max level.'); return; }
@@ -10059,6 +10085,12 @@ function upBenefit(d) { return d.type === 'shop' || d.type === 'ind' ? 'Earnings
 /* ================= simulation ================= */
 let D = { list: [], homes: [], shops: [], ind: [], happy: 50, cap: 0, jobs: 0, employed: 0, supP: 0, supW: 0, useP: 0, useW: 0, demand: [0, 0, 0], val: new Float32Array(N * N), svc: new Uint8Array(N * N), poll: new Float32Array(N * N) };
 function jobCapacity(t,d){const id=t?.id||Object.keys(DEFS).find(k=>DEFS[k]===d);return Core.configFor(S,ECON)[id]?.jobs||d.jobs||0;}
+function resourceDemand(t,d){
+ if((S.economyLab?.sizeCatalogueVersion||0)<3)return d.beforeWorkforceDemand||{pw:d.pw||0,wa:d.wa||0};
+ if(d.type==='home')return {pw:Math.max(d.pw||0,Math.ceil(hcap(t,d)/12)),wa:Math.max(d.wa||0,Math.ceil(hcap(t,d)/16))};
+ return {pw:d.pw||0,wa:d.wa||0};
+}
+function resourceSupply(t,d){const source=(S.economyLab?.sizeCatalogueVersion||0)<3?d.beforeWorkforceSupply||d:d;return {power:Math.round((source.supP||0)*upMul(t)),water:Math.round((source.supW||0)*upMul(t))};}
 function schoolBonusPct(list){return list.reduce((pct,b)=>b.t.id==='school'&&b.ok&&b.pow&&b.wat?Math.max(pct,Math.min(5,lvlOf(b.t))):pct,0);}
 function derive(taskTime=null) {
   const populationBefore=S.pop;
@@ -10068,11 +10100,11 @@ function derive(taskTime=null) {
     const d = DEFS[t.id]; if (!d) continue; list.push({ i, j, t, d, ok: !roadRequired(t.id) || roadNearFP(i, j, t.id) });
   }
   let supP = 0, supW = 0;
-  list.forEach(b => { if (b.d.type === 'util' && b.ok) { supP += Math.round((b.d.supP || 0) * upMul(b.t)); supW += Math.round((b.d.supW || 0) * upMul(b.t)); } });
+  list.forEach(b => { if (b.d.type === 'util' && b.ok) { const supply=resourceSupply(b.t,b.d);supP+=supply.power;supW+=supply.water; } });
   let remP = supP, remW = supW;
   const homes = list.filter(b => b.d.type === 'home');
   function supplyBuilding(b) {
-    const pw = b.d.pw || 0, wa = b.d.wa || 0;
+    const {pw,wa}=resourceDemand(b.t,b.d);b.powerDemand=pw;b.waterDemand=wa;
     if (!pw && !wa) { b.pow = b.wat = true; return; }
     b.pow = b.ok && remP >= pw;
     b.wat = b.ok && remW >= wa;
@@ -12840,8 +12872,8 @@ function menuNotifications(city, context) {
 }
 function utilityNotices(derived){
   const connected=derived.list.filter(b=>b.ok);
-  const powerDemand=connected.reduce((n,b)=>n+(b.d.pw||0),0);
-  const waterDemand=connected.reduce((n,b)=>n+(b.d.wa||0),0);
+  const powerDemand=connected.reduce((n,b)=>n+(b.powerDemand??b.d.pw??0),0);
+  const waterDemand=connected.reduce((n,b)=>n+(b.waterDemand??b.d.wa??0),0);
   return {powerDemand,waterDemand,power:powerDemand>derived.supP,water:waterDemand>derived.supW};
 }
 let noticeShopSchedule=null;
@@ -12950,9 +12982,9 @@ function cardState() {
 function statusTags(b) {
   const tags = [];
   if (b.d.type !== 'decor' && b.d.type !== 'hall') tags.push(`<span class="tag ${b.ok ? 'ok' : 'bad'}">Road</span>`);
-  if (b.d.pw) tags.push(`<span class="tag ${b.pow ? 'ok' : 'bad'}">Power ${b.d.pw}</span>`);
-  if (b.d.wa) tags.push(`<span class="tag ${b.wat ? 'ok' : 'bad'}">Water ${b.d.wa}</span>`);
-  if (isBiz(b.d)) tags.push(`<span class="tag ${b.workers >= 3 ? 'ok' : 'bad'}">Workers ${b.employees || 0}/${b.jobCapacity}</span>`); else if (b.d.staff) tags.push(`<span class="tag ${b.staffed ? 'ok' : 'bad'}">Staff ${b.d.staff}</span>`);
+  if (b.powerDemand??b.d.pw) tags.push(`<span class="tag ${b.pow ? 'ok' : 'bad'}">Power ${b.powerDemand??b.d.pw}</span>`);
+  if (b.waterDemand??b.d.wa) tags.push(`<span class="tag ${b.wat ? 'ok' : 'bad'}">Water ${b.waterDemand??b.d.wa}</span>`);
+  if (isBiz(b.d)) tags.push(`<span class="tag ${b.employees >= b.jobCapacity ? 'ok' : 'bad'}">Workers ${b.employees || 0}/${b.jobCapacity}</span>`); else if (b.d.staff) tags.push(`<span class="tag ${b.staffed ? 'ok' : 'bad'}">Staff ${b.d.staff}</span>`);
   return `<div class="tags">${tags.join('')}</div>`;
 }
 function coverageTags(i, j) { const m = D.svc[j * N + i]; return `<div class="tags">${SVC_NAMES.map((n, k) => `<span class="tag ${m & (1 << k) ? 'ok' : ''}">${n}</span>`).join('')}${D.poll[j * N + i] > 0 ? '<span class="tag bad">Pollution</span>' : ''}</div>`; }
@@ -13405,7 +13437,7 @@ function buildHTML() {
     let sub = '';
     if(d.type==='transport') sub='Free · Unlimited stops';
     else if (isBiz(d)) sub = `${d.type==='svc'?SVC_NAMES[d.svc]+' · ':''}Up to ${fmt(catalogueIncome(d))} coins/min`;
-    else if (d.type === 'home') sub = `${d.cap} residents`;
+    else if (d.type === 'home') {const needs=resourceDemand({lvl:1},d);sub=`${d.cap} residents · ${needs.pw} power · ${needs.wa} water`;}
     else if (d.type === 'util') sub = (d.supP ? `+${d.supP} power` : `+${d.supW} water`);
     else if(parkSizes[id])sub=parkSlots(parkSpec(id)).length+' bays · one per city · road required at gate';
     else if (d.type === 'decor') sub = buildTab==='parks'?'Parks & Greenery':'Landmark';
