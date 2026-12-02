@@ -27,16 +27,17 @@ function migrate(city,defs,config,ms){
  for(const t of city.tiles||[])visit(t);for(const b of city.storedBuildings||[])visit(b.building||b);
  return {city,changed:true,summary:before};
 }
-function originalGross(d,t,rates){return [1,1.5,2.2].reduce((s,m)=>s+Math.max(1,Math.round((rates[d.jobs]||0)*m*(LEVELS[t?.lvl||1]||1))),0);}
-function baseGross(d,t,employees,p,rates){const full=Math.round(originalGross(d,t,rates)*p.factor*1.05*10)/10;const earningStaff=p.earningStaff??p.jobs;return full*clamp(employees,0,earningStaff)/earningStaff;}
+function originalGross(d,t,rates){return [1,1.5,2.2].reduce((s,m)=>s+Math.max(1,Math.round((rates[d.legacyIncomeJobs??d.jobs]||0)*m*(LEVELS[t?.lvl||1]||1))),0);}
+function baseGross(d,t,employees,p,rates){const full=Number.isFinite(p.baseGross)?p.baseGross*(LEVELS[t?.lvl||1]||1):Math.round(originalGross(d,t,rates)*p.factor*1.05*10)/10;const earningStaff=p.earningStaff??p.jobs;return full*clamp(employees,0,earningStaff)/earningStaff;}
 const BUSINESS_EARNINGS_MULTIPLIER=1.2075;
 function gross(d,t,employees,p,rates){return baseGross(d,t,employees,p,rates)*BUSINESS_EARNINGS_MULTIPLIER;}
 function fee(d,t,employees,p,rates){return Math.round(baseGross(d,t,employees,p,rates)*(p.feeStock??p.stock)*p.fee);}
 function configFor(city,config){
  const balanced=city.economyLab?.balanceVersion>=BALANCE_VERSION;
  const ordered=city.economyLab?.sizeCatalogueVersion>=1;
- if(balanced&&ordered)return config;
- return Object.fromEntries(Object.entries(config).map(([id,p])=>[id,{...p,...(!balanced?p.previous:{}),...(!ordered?p.beforeSizeCatalogue:{})}]));
+ const workforce=city.economyLab?.sizeCatalogueVersion>=3;
+ if(balanced&&ordered&&workforce)return config;
+ return Object.fromEntries(Object.entries(config).map(([id,p])=>[id,{...p,...(!workforce&&p.beforeWorkforce?{...p.beforeWorkforce,baseGross:undefined}:{}),...(!balanced?p.previous:{}),...(!ordered?p.beforeSizeCatalogue:{})}]));
 }
 function rebalance(city,config,at=city.economyLab?.settled){
  const e=city.economyLab;if(!e||e.balanceVersion>=BALANCE_VERSION)return false;
@@ -75,5 +76,6 @@ function development(city,key,n,ms){const e=ensure(city,ms);if(e.claims[key])ret
 function operation(city,minutes,onlineCoins,ms,services=true){const e=ensure(city,ms),before=e.minutes,after=before+minutes;const first=Math.max(0,Math.min(120,after)-Math.min(120,before));const extra=Math.max(0,Math.min(240,after)-Math.max(120,before));e.minutes=after;e.weekMinutes+=minutes;if(services){e.serviceMinutes=(e.serviceMinutes||0)+minutes;e.weekServiceMinutes=(e.weekServiceMinutes||0)+minutes;}e.onlineCoins+=onlineCoins;const xp=first*6+extra;award(city,xp);return xp;}
 const API={VERSION,BALANCE_VERSION,AWAY_RATE,need,legacyNeed,cycle,week,ensure,migrate,originalGross,gross,fee,configFor,rebalance,intervals,unionMs,settle,award,development,operation};root.LabCore=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof globalThis!=='undefined'?globalThis:this);
+
 
 
