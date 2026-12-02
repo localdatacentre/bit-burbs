@@ -307,8 +307,8 @@ function applyLivePayouts(board){
     if(task.archived)continue;
     slot++;
     if(task.claimed)continue;
-    task.reward.crateVouchers=2;
-    task.reward.dosh=3;
+    task.reward.crateVouchers=3;
+    task.reward.dosh=4;
     if(slot===3||slot===8)task.reward.wheelTickets=1;
   }
   return board;
