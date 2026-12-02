@@ -16,7 +16,7 @@
 <link rel="preload" as="font" type="font/woff2" href="./fonts/vt323-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
-<link rel="preload" as="script" href="./economy-core.js?v=jobs1">
+<link rel="preload" as="script" href="./economy-core.js?v=size-order1">
 <link rel="preload" as="script" href="./daily-task-core.js?v=adaptive6-rewards34">
 <link rel="preload" as="script" href="./daily-task-session.js">
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
@@ -8645,7 +8645,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=random-roll1"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./economy-core.js?v=jobs1"></script><script src="./daily-task-core.js?v=adaptive6-rewards34"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=random-roll1"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./economy-core.js?v=size-order1"></script><script src="./daily-task-core.js?v=adaptive6-rewards34"></script>
 <script>
 (async () => {
 'use strict';
@@ -8773,6 +8773,14 @@ function labDailyClaim(key){
  S.tickets=(S.tickets||0)+(reward.wheelTickets||0);
  labAward(reward.xp);
  changed();save();renderSheet(true);
+}
+function migrateSizeCatalogue(){
+ if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=1)return false;
+ // Historical time was settled with the previous staffing and housing rules.
+ // Existing levels, money, purchases and residents are never re-created.
+ S.economyLab.sizeCatalogueVersion=1;
+ derive(); // Excess population is retained by derive() as returningResidents.
+ return true;
 }
 function economyMigrate(){
  if(S.economyLab?.version!==Core.VERSION){
@@ -9177,13 +9185,38 @@ for(const [id,def]of Object.entries(DEFS)){
   BUILDING_VALUES[id]={coins};
  }
 }
+// Size is the number of map tiles occupied, independent of camera rotation.
+// Reuse each category's price/capacity ranges while assigning them consistently.
+function arrangeSizeCatalogue(definitions,values,businesses){
+ const size=id=>(definitions[id].fx||1)*(definitions[id].fy||1);
+ const compare=(a,b)=>size(a)-size(b)||(values[a].coins-values[b].coins)||a.localeCompare(b);
+ const homes=Object.keys(definitions).filter(id=>definitions[id].type==='home').sort(compare);
+ const shops=Object.keys(businesses).filter(id=>id!=='gym').sort(compare);
+ for(const ids of [homes,shops]){
+  const prices=ids.map(id=>values[id].coins).sort((a,b)=>a-b);
+  ids.forEach((id,index)=>{values[id].coins=prices[index];});
+ }
+ const slots=shops.map(id=>businesses[id].jobs).sort((a,b)=>a-b);
+ shops.forEach((id,index)=>{
+  const p=businesses[id];
+  p.beforeSizeCatalogue={jobs:p.jobs,earningStaff:p.earningStaff??p.jobs};
+  p.jobs=slots[index];p.earningStaff=slots[index];values[id].jobs=slots[index];
+ });
+ const capacities=Array.from({length:5},(_,level)=>homes.map(id=>values[id].residents[level]).sort((a,b)=>a-b));
+ homes.forEach((id,index)=>{
+  definitions[id].beforeSizeResidents=[...values[id].residents];
+  values[id].residents=capacities.map(column=>column[index]);
+ });
+ return {homes,businesses:shops};
+}
+const SIZE_CATALOGUE=arrangeSizeCatalogue(DEFS,BUILDING_VALUES,ECON);
 const BUILDING_QUOTES=prepareCatalogue(DEFS,BUILDING_VALUES,ECON);
 const SVC_NAMES = ['Police', 'Fire', 'Health'];
 const cityDecorationIds = new Set(['statue','fountain','sakura','sunhouse','pelicanLight','tidalBaths','civicClock','needle']);
 const parkAndGreeneryIds = ['park','tree','flowers','sakura'];
 const BUILD_TABS = [
-  ['homes', 'Homes', ['house', 'house2', 'dune-keeper-cottage', 'm3', 'banksiaDuplex', 'q1', 'aptS', 'aptP', 'tower', 'quay', 'southerly-tower', 'town']],
-  ['businesses', 'Businesses', ['bakery', 'red-ibis', 'workshop', 'coffee', 'books', 'fishchips', 'record', 'grocery', 'sundrop', 'spindleCycles', 'orbital-gym', 'hardware', 'factory', 'gas', 'cinema', 'warehouse', 'skyscraper', 'space', 'clinic', 'police', 'fire']],
+  ['homes', 'Homes', SIZE_CATALOGUE.homes],
+  ['businesses', 'Businesses', SIZE_CATALOGUE.businesses],
   ['util', 'Utilities', ['wind', 'wtower', 'pump', 'solar', 'solar2', 'nuclear']],
   ['services', 'City Services', ['hall', 'school']],
   ['transport', 'Roads & Transport', ['road', 'hailStop','busShelter']],
@@ -10002,7 +10035,7 @@ function upCost(d, level) {
   return {coins: BUILDING_QUOTES[id].upgrades[level] ?? 0, deeds: level >= 3 ? level - 2 : 0};
 }
 const stime = (t, d) => (S && S.tut ? 5000 : d.time * 1000 * (1 - .08 * (lvlOf(t) - 1)));
-const hcap = (t, d) => d.residentCapacity[Math.min(lvlOf(t), UP_MAX) - 1];
+const hcap = (t, d) => ((S.economyLab?.sizeCatalogueVersion||0)<1?d.beforeSizeResidents||d.residentCapacity:d.residentCapacity)[Math.min(lvlOf(t), UP_MAX) - 1];
 function upgrade(i, j) {
   const t = tileAt(i, j); if (!t) return; const d = DEFS[t.id]; if (!canUp(d)) return;
   const L = lvlOf(t); if (L >= UP_MAX) { snd('error'); toast('Already at max level.'); return; }
@@ -10019,7 +10052,7 @@ function upBenefit(d) { return d.type === 'shop' || d.type === 'ind' ? 'Earnings
 
 /* ================= simulation ================= */
 let D = { list: [], homes: [], shops: [], ind: [], happy: 50, cap: 0, jobs: 0, employed: 0, supP: 0, supW: 0, useP: 0, useW: 0, demand: [0, 0, 0], val: new Float32Array(N * N), svc: new Uint8Array(N * N), poll: new Float32Array(N * N) };
-function jobCapacity(t,d){const id=t?.id||Object.keys(DEFS).find(k=>DEFS[k]===d);return ECON[id]?.jobs||d.jobs||0;}
+function jobCapacity(t,d){const id=t?.id||Object.keys(DEFS).find(k=>DEFS[k]===d);return Core.configFor(S,ECON)[id]?.jobs||d.jobs||0;}
 function schoolBonusPct(list){return list.reduce((pct,b)=>b.t.id==='school'&&b.ok&&b.pow&&b.wat?Math.max(pct,Math.min(5,lvlOf(b.t))):pct,0);}
 function derive(taskTime=null) {
   const populationBefore=S.pop;
@@ -13156,7 +13189,10 @@ function closeSheet() { snd('close'); document.body.classList.remove('sheet-open
 scrim.addEventListener('click', closeSheet);
 function sheetKey() {
   if(sheet==='depot')return depotHTML();
-  if (sheet === 'build') return buildTab + '|' + S.level + '|' + Object.keys(DEFS).map(k => S.cash >= (DEFS[k].cost || 0) ? 1 : 0).join('') + '|' + JSON.stringify(S.items);
+  if (sheet === 'build') {
+    const ids=(BUILD_TABS.find(tab=>tab[0]===buildTab)||BUILD_TABS[0])[2];
+    return JSON.stringify([buildTab,S.level,ids.map(id=>{const cost=costOf(id);return [id,cost,S.cash>=cost,buildingLimitMessage(id)];}),S.items]);
+  }
   if (sheet === 'bag') return (S.storedBuildings?.length || 0) + '|' + JSON.stringify([S.shopItems,S.coinBoostTokens,S.restockVouchers,choosingVoucher?voucherChoicesHTML():'']);
   if(sheet==='tasks'){
     labSyncTasks();
@@ -13335,6 +13371,10 @@ function buildHTML() {
   const cards = visibleIds.filter(modelReady).map(id => ({id, cost: item ? 0 : costOf(id)}));
   cards.sort((a,b)=>{
     if(buildTab==='services'&&(a.id==='hall'||b.id==='hall'))return Number(b.id==='hall')-Number(a.id==='hall');
+    if(buildTab==='businesses'||buildTab==='homes'){
+      const size=id=>(DEFS[id].fx||1)*(DEFS[id].fy||1);
+      return size(a.id)-size(b.id)||BUILDING_QUOTES[a.id].first-BUILDING_QUOTES[b.id].first||a.id.localeCompare(b.id);
+    }
     if(a.cost!==b.cost)return a.cost-b.cost;
     const first=DEFS[a.id], second=DEFS[b.id];
     if(buildTab==='businesses')return catalogueIncome(first)-catalogueIncome(second) || first.jobs-second.jobs || a.cost-b.cost;
@@ -13367,6 +13407,7 @@ function buildHTML() {
     else sub = 'Connects everything';
     if (id==='school') sub = 'Citywide business income +1% per level (up to +5%) with road access, power and water · one per city';
     if (isBiz(d)) sub += ` · ${jobCapacity(null, d)} jobs · ${d.pw} power · ${d.wa} water`;
+    if(buildTab==='homes'||buildTab==='businesses')sub=`${d.fx||1}×${d.fy||1} · `+sub;
     if (locked) sub += ` · Unlocks at Lv ${d.lvl}`;
     const price = placedService ? 'Already placed' : isStop(id) ? (limit ? 'Owned' : 'Place beside a straight road') : limit || (item ? `You have ${count}` : coinSvg() + cost.toLocaleString('en-AU'));
     h += `<button class="pixel-btn bcard" data-act="choose" data-id="${id}" aria-disabled="${cant}"><canvas data-prev="${id}" width="220" height="184" aria-hidden="true"></canvas><b>${d.name}</b>${placedService?'':`<span>${sub}</span>`}<span class="price">${price}</span></button>`;
@@ -13602,7 +13643,7 @@ sheetEl.addEventListener('click', e => {
     claimDaily(key);
   }
   else if (a === 'eclaim') claimEvent(+b.dataset.k);
-  else if (a === 'reset') { if(starterGate())return; if (!resetArm) { resetArm = true; renderSheet(true); return; } N=BAY_SIZE; MID=N/2; ISL=makeIsland(); S = newGame();economyMigrate();Core.rebalance(S,ECON,S.economyLab.settled); if(testCity)seedFullTestCity(); streetNetwork=null;traffic=[];buses=[];serviceClock=null;walkingGraph=null; walkers.length=0; nextWalkerIn=.3; S.welcomeBonus = true; S.firstRun = false; sel = null; placing = null; save(); closeSheet(); derive(); centerOn(MID, MID); toast('A fresh city awaits.'); if(starterEligible)void beginStarterWelcome(); }
+  else if (a === 'reset') { if(starterGate())return; if (!resetArm) { resetArm = true; renderSheet(true); return; } N=BAY_SIZE; MID=N/2; ISL=makeIsland(); S = newGame();economyMigrate();Core.rebalance(S,ECON,S.economyLab.settled);migrateSizeCatalogue(); if(testCity)seedFullTestCity(); streetNetwork=null;traffic=[];buses=[];serviceClock=null;walkingGraph=null; walkers.length=0; nextWalkerIn=.3; S.welcomeBonus = true; S.firstRun = false; sel = null; placing = null; save(); closeSheet(); derive(); centerOn(MID, MID); toast('A fresh city awaits.'); if(starterEligible)void beginStarterWelcome(); }
 });
 
 /* ================= mini-games ================= */
@@ -15590,6 +15631,7 @@ for(const tile of S.tiles){
 })();
 // Catch up old sales first, then preserve the fraction of each remaining batch.
 if(Core.rebalance(S,ECON,S.economyLab.settled))save();
+if(migrateSizeCatalogue())save();
 updateSky(true);
 if (LOC.src !== 'gps') askLocation(false);
 addEventListener('resize',queueViewportResize);
