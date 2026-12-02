@@ -9,7 +9,7 @@ const rates=vm.runInNewContext('('+html.match(/const businessRates = (\{[\s\S]*?
 const area=id=>(defs[id].fx||1)*(defs[id].fy||1);
 for(const [kind,ids]of Object.entries(groups)){
  for(let i=1;i<ids.length;i++){
-  const a=ids[i-1],b=ids[i];assert(area(a)<=area(b));assert(values[a].coins<values[b].coins);
+  const a=ids[i-1],b=ids[i];if(kind==='businesses')assert(area(a)<=area(b));assert(values[a].coins<values[b].coins);
   if(kind==='businesses')assert(config[a].jobs<config[b].jobs);
   else for(let l=0;l<5;l++)assert(defs[a].residentCapacity[l]<=defs[b].residentCapacity[l]);
  }
@@ -33,6 +33,10 @@ for(const id of groups.businesses)for(let level=1;level<=5;level++){
  assert(Math.abs(Core.gross(defs[id],{lvl:level},config[id].jobs/2,config[id],rates)-full/2)<1e-8);
 }
 assert.equal(groups.businesses.length,21);assert.equal(groups.homes.length,12);
+assert(groups.homes.indexOf('town')<groups.homes.indexOf('quay'));
+assert(Math.max(...defs.town.residentCapacity)<Math.min(...defs.quay.residentCapacity));
+assert.deepEqual(Array.from(defs.town.residentCapacity),[30,33,36,38,40]);
+assert.equal(quotes.quay.first,75000);assert.equal(quotes.tower.first,125000);assert.equal(quotes['southerly-tower'].first,200000);
 const sum=(a,key)=>a.reduce((n,id)=>n+key(id),0);
 assert.equal(sum(groups.businesses,id=>config[id].jobs),sum(groups.businesses,id=>previous[id].jobs));
 // Run the real housing/staff derivation on an old city through migration.
@@ -51,6 +55,14 @@ assert.equal(vm.runInContext('D.cap',ctx),defs.aptS.residentCapacity[0]);
 assert.equal(vm.runInContext('JSON.stringify([S.cash,S.stars,S.level,S.xp,S.economyLab.settled])',ctx),beforeMoney);
 assert.equal(vm.runInContext('migrateSizeCatalogue()',ctx),false);
 assert.equal(vm.runInContext('S.pop+(S.returningResidents||0)',ctx),25);
+// Cities already migrated to the footprint-only catalogue retain historical capacity
+// until catch-up completes, then conserve all 81 residents through the correction.
+vm.runInContext("S.tiles=[{id:'town',lvl:1},{id:'wind',lvl:1},{id:'wtower',lvl:1}];S.pop=81;S.returningResidents=0;S.economyLab.sizeCatalogueVersion=1;derive();",ctx);
+assert.equal(vm.runInContext('D.cap',ctx),81);
+assert.equal(vm.runInContext('migrateSizeCatalogue()',ctx),true);
+assert.equal(vm.runInContext('D.cap',ctx),30);
+assert.equal(vm.runInContext('S.pop+(S.returningResidents||0)',ctx),81);
+assert.equal(vm.runInContext('migrateSizeCatalogue()',ctx),false);
 // Exercise the real rendered Build menu, including repeat purchase prices.
 const gameFunction=name=>{const start=html.indexOf('function '+name+'(');return html.slice(start,html.indexOf('\n}',start)+2);};
 vm.runInContext(`let buildTab='businesses',buildTarget=null;let copies=0;S.level=100;S.cash=1e12;const modelReady=()=>true,buildingLimitMessage=()=>'',isStop=()=>false,parkSizes={},stopCount=id=>(id.length*copies)%26,fmt=String,coinSvg=()=>'',catalogueIncome=()=>1,hasB=()=>false;`,ctx);
@@ -63,3 +75,4 @@ for(const tab of ['homes','businesses'])for(const copies of [0,1,10,25]){
 for(const [,script]of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))new vm.Script(script);
 console.log('PASS size/price/capacity order, 25 repeat counts, all housing levels, old/new staffing, unchanged full income, population conservation and idempotent migration');
 console.log(JSON.stringify(Object.fromEntries(Object.entries(groups).map(([kind,ids])=>[kind,ids.map(id=>({id,name:defs[id].name,tiles:area(id),price:values[id].coins,workers:config[id]?.jobs,residents:defs[id].residentCapacity}))])),null,2));
+
