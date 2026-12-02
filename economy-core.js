@@ -33,8 +33,10 @@ const BUSINESS_EARNINGS_MULTIPLIER=1.2075;
 function gross(d,t,employees,p,rates){return baseGross(d,t,employees,p,rates)*BUSINESS_EARNINGS_MULTIPLIER;}
 function fee(d,t,employees,p,rates){return Math.round(baseGross(d,t,employees,p,rates)*(p.feeStock??p.stock)*p.fee);}
 function configFor(city,config){
- if(city.economyLab?.balanceVersion>=BALANCE_VERSION)return config;
- return Object.fromEntries(Object.entries(config).map(([id,p])=>[id,p.previous?{...p,...p.previous}:p]));
+ const balanced=city.economyLab?.balanceVersion>=BALANCE_VERSION;
+ const ordered=city.economyLab?.sizeCatalogueVersion>=1;
+ if(balanced&&ordered)return config;
+ return Object.fromEntries(Object.entries(config).map(([id,p])=>[id,{...p,...(!balanced?p.previous:{}),...(!ordered?p.beforeSizeCatalogue:{})}]));
 }
 function rebalance(city,config,at=city.economyLab?.settled){
  const e=city.economyLab;if(!e||e.balanceVersion>=BALANCE_VERSION)return false;
@@ -73,4 +75,5 @@ function development(city,key,n,ms){const e=ensure(city,ms);if(e.claims[key])ret
 function operation(city,minutes,onlineCoins,ms,services=true){const e=ensure(city,ms),before=e.minutes,after=before+minutes;const first=Math.max(0,Math.min(120,after)-Math.min(120,before));const extra=Math.max(0,Math.min(240,after)-Math.max(120,before));e.minutes=after;e.weekMinutes+=minutes;if(services){e.serviceMinutes=(e.serviceMinutes||0)+minutes;e.weekServiceMinutes=(e.weekServiceMinutes||0)+minutes;}e.onlineCoins+=onlineCoins;const xp=first*6+extra;award(city,xp);return xp;}
 const API={VERSION,BALANCE_VERSION,AWAY_RATE,need,legacyNeed,cycle,week,ensure,migrate,originalGross,gross,fee,configFor,rebalance,intervals,unionMs,settle,award,development,operation};root.LabCore=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof globalThis!=='undefined'?globalThis:this);
+
 
