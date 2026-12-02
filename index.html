@@ -9222,7 +9222,7 @@ function arrangeSizeCatalogue(definitions,values,businesses){
   const oldGross=Math.round(p.grossL1*1.05*10)/10*1.2075;
   const gross=Math.max(oldGross,staffing[index]*6,priorGross+6);
   p.beforeStaffReduction={jobs:staffing[index],earningStaff:staffing[index]};
-  p.jobs=index>=14?[55,60,70,90,110,180,220][index-14]:staffing[index];p.earningStaff=p.jobs;d.legacyIncomeJobs=d.jobs;d.jobs=p.jobs;p.baseGross=gross/1.2075;values[id].jobs=p.jobs;
+  p.jobs=index>=14?[55,60,70,120,100,180,220][index-14]:staffing[index];p.earningStaff=p.jobs;d.legacyIncomeJobs=d.jobs;d.jobs=p.jobs;p.baseGross=gross/1.2075;values[id].jobs=p.jobs;
   values[id].coins=Math.max(values[id].coins,Math.round(gross*paybackHours[index]*60/100)*100,priorPrice+100);
   values[id].upgrades=[.65,1.05,1.65,2.5].map(f=>Math.round(values[id].coins*f/10)*10);
   d.beforeWorkforceDemand={pw:d.pw||0,wa:d.wa||0};d.beforeStaffReductionDemand={pw:Math.max(d.pw||0,Math.ceil(staffing[index]/8)),wa:Math.max(d.wa||0,Math.ceil(staffing[index]/12))};d.pw=Math.max(d.pw||0,Math.ceil(p.jobs/8));d.wa=Math.max(d.wa||0,Math.ceil(p.jobs/12));
