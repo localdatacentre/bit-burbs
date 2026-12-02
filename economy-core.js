@@ -36,8 +36,9 @@ function configFor(city,config){
  const balanced=city.economyLab?.balanceVersion>=BALANCE_VERSION;
  const ordered=city.economyLab?.sizeCatalogueVersion>=1;
  const workforce=city.economyLab?.sizeCatalogueVersion>=3;
- if(balanced&&ordered&&workforce)return config;
- return Object.fromEntries(Object.entries(config).map(([id,p])=>[id,{...p,...(!workforce&&p.beforeWorkforce?{...p.beforeWorkforce,baseGross:undefined}:{}),...(!balanced?p.previous:{}),...(!ordered?p.beforeSizeCatalogue:{})}]));
+ const eased=city.economyLab?.sizeCatalogueVersion>=4;
+ if(balanced&&ordered&&workforce&&eased)return config;
+ return Object.fromEntries(Object.entries(config).map(([id,p])=>[id,{...p,...(!eased&&workforce?p.beforeStaffReduction:{}),...(!workforce&&p.beforeWorkforce?{...p.beforeWorkforce,baseGross:undefined}:{}),...(!balanced?p.previous:{}),...(!ordered?p.beforeSizeCatalogue:{})}]));
 }
 function rebalance(city,config,at=city.economyLab?.settled){
  const e=city.economyLab;if(!e||e.balanceVersion>=BALANCE_VERSION)return false;
