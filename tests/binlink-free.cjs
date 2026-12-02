@@ -54,14 +54,16 @@ const renderShop=gameFunction('buildHTML',{S,BUILD_TABS:[['transport','Transport
 for(const id of ids) {
   const other=ids.find(key=>key!==id);
   const card=()=>renderShop().match(new RegExp('data-id="'+id+'"[^>]*>[\\s\\S]*?</button>'))[0];
-  assert(card().includes('Free · One per city') && card().includes('aria-disabled="false"'));
+  assert(card().includes('Free · Unlimited stops') && card().includes('aria-disabled="false"'));
   S.storedBuildings=[{building:{id}}];
-  assert(card().includes('Free · One per city') && card().includes('aria-disabled="true"'));
+  assert(card().includes('Free · Unlimited stops') && card().includes('aria-disabled="false"'));
   assert.equal(buildingLimitMessage(other),'');
   assert.equal(buildingLimitMessage(id,true),'');
   S.tiles=[{id}];
   S.storedBuildings=[];
-  assert(buildingLimitMessage(id,true));
+  assert.equal(buildingLimitMessage(id,true),'');
+  S.tiles=Array.from({length:100},()=>({id}));
+  assert.equal(buildingLimitMessage(id),'');
   S.tiles=[];
 }
 
@@ -77,3 +79,4 @@ for(const length of [1,5]) {
   assert.equal(buses.length,legacyStops.length);
   assert(buses.every(bus=>bus.base===64 && bus.half===.72));
 }
+
