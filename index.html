@@ -8775,10 +8775,10 @@ function labDailyClaim(key){
  changed();save();renderSheet(true);
 }
 function migrateSizeCatalogue(){
- if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=1)return false;
+ if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=2)return false;
  // Historical time was settled with the previous staffing and housing rules.
  // Existing levels, money, purchases and residents are never re-created.
- S.economyLab.sizeCatalogueVersion=1;
+ S.economyLab.sizeCatalogueVersion=2;
  derive(); // Excess population is retained by derive() as returningResidents.
  return true;
 }
@@ -9207,7 +9207,13 @@ function arrangeSizeCatalogue(definitions,values,businesses){
   definitions[id].beforeSizeResidents=[...values[id].residents];
   values[id].residents=capacities.map(column=>column[index]);
  });
- return {homes,businesses:shops};
+ // Low-rise townhouses precede the three high-rise towers in housing progression.
+ // Retain the previous size-only capacities to settle existing saves correctly.
+ for(const id of homes)definitions[id].beforeTowerResidents=[...values[id].residents];
+ values.town.residents=[30,33,36,38,40];values.town.coins=25000;
+ values.quay.coins=75000;values.tower.coins=125000;values['southerly-tower'].coins=200000;
+ const towers=['quay','tower','southerly-tower'];
+ return {homes:[...homes.filter(id=>!towers.includes(id)),...towers],businesses:shops};
 }
 const SIZE_CATALOGUE=arrangeSizeCatalogue(DEFS,BUILDING_VALUES,ECON);
 const BUILDING_QUOTES=prepareCatalogue(DEFS,BUILDING_VALUES,ECON);
@@ -10035,7 +10041,7 @@ function upCost(d, level) {
   return {coins: BUILDING_QUOTES[id].upgrades[level] ?? 0, deeds: level >= 3 ? level - 2 : 0};
 }
 const stime = (t, d) => (S && S.tut ? 5000 : d.time * 1000 * (1 - .08 * (lvlOf(t) - 1)));
-const hcap = (t, d) => ((S.economyLab?.sizeCatalogueVersion||0)<1?d.beforeSizeResidents||d.residentCapacity:d.residentCapacity)[Math.min(lvlOf(t), UP_MAX) - 1];
+const hcap = (t, d) => ((S.economyLab?.sizeCatalogueVersion||0)<1?d.beforeSizeResidents||d.residentCapacity:(S.economyLab?.sizeCatalogueVersion||0)<2?d.beforeTowerResidents||d.residentCapacity:d.residentCapacity)[Math.min(lvlOf(t), UP_MAX) - 1];
 function upgrade(i, j) {
   const t = tileAt(i, j); if (!t) return; const d = DEFS[t.id]; if (!canUp(d)) return;
   const L = lvlOf(t); if (L >= UP_MAX) { snd('error'); toast('Already at max level.'); return; }
@@ -13373,6 +13379,7 @@ function buildHTML() {
     if(buildTab==='services'&&(a.id==='hall'||b.id==='hall'))return Number(b.id==='hall')-Number(a.id==='hall');
     if(buildTab==='businesses'||buildTab==='homes'){
       const size=id=>(DEFS[id].fx||1)*(DEFS[id].fy||1);
+      if(buildTab==='homes')return SIZE_CATALOGUE.homes.indexOf(a.id)-SIZE_CATALOGUE.homes.indexOf(b.id);
       return size(a.id)-size(b.id)||BUILDING_QUOTES[a.id].first-BUILDING_QUOTES[b.id].first||a.id.localeCompare(b.id);
     }
     if(a.cost!==b.cost)return a.cost-b.cost;
