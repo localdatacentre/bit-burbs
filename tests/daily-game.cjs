@@ -21,6 +21,7 @@ const D={list:[{t:tile,d:DEFS.bakery,employees:3,ok:true,pow:true,wat:true}]};
 const now=()=>time, labState=()=>S.economyLab, username='fixture';
 const WHEEL_CD=43200000, BUILD_TABS=[], cityDecorationIds=new Set();
 const nextDailyReset=at=>Date.parse(Core.cycle(at)+'T08:00:00Z')+86400000;
+const bizCpm=()=>10;
 const canUp=()=>false, modelReady=()=>false, costOf=()=>1, isStop=()=>false; DEFS.hall={lvl:1};
 
 const labAward=n=>Core.award(S,n),changed=()=>{},renderSheet=()=>{};
@@ -28,7 +29,7 @@ const save=()=>{saved=JSON.stringify(S)};
 `+html.slice(html.indexOf('const Daily = window.DailyTasks;'),html.indexOf('function economyMigrate')),context);
 const run = code => vm.runInContext(code,context);
 run('labSyncTasks()');
-assert.equal(run('S.dailyGenerated.version'),5);
+assert.equal(run('S.dailyGenerated.version'),6);
 assert.equal(run('S.dailyGenerated.tasks.length'),10);
 assert(run("S.dailyGenerated.tasks.every(t=>t.id.startsWith('city-')&&!t.ids.length)"));
 const keys = run('JSON.stringify(S.dailyGenerated.tasks.map(t=>t.key))');
@@ -88,3 +89,4 @@ assert.equal(Daily.claim({daily:migrated,wallet:{},revision:0},'completed',at,0)
 const task=fresh.tasks[0];
 Daily.liveProgress(fresh,task.metric,reset,1);
 assert.equal(task.progress,0);
+
