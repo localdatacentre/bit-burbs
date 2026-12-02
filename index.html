@@ -16,7 +16,7 @@
 <link rel="preload" as="font" type="font/woff2" href="./fonts/vt323-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
-<link rel="preload" as="script" href="./economy-core.js?v=workforce3">
+<link rel="preload" as="script" href="./economy-core.js?v=workforce4">
 <link rel="preload" as="script" href="./daily-task-core.js?v=adaptive6-rewards34">
 <link rel="preload" as="script" href="./daily-task-session.js">
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
@@ -8645,7 +8645,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=random-roll1"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./economy-core.js?v=workforce3"></script><script src="./daily-task-core.js?v=adaptive6-rewards34"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=random-roll1"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./economy-core.js?v=workforce4"></script><script src="./daily-task-core.js?v=adaptive6-rewards34"></script>
 <script>
 (async () => {
 'use strict';
@@ -8775,10 +8775,10 @@ function labDailyClaim(key){
  changed();save();renderSheet(true);
 }
 function migrateSizeCatalogue(){
- if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=3)return false;
+ if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=4)return false;
  // Historical time was settled with the previous staffing and housing rules.
  // Existing levels, money, purchases and residents are never re-created.
- S.economyLab.sizeCatalogueVersion=3;
+ S.economyLab.sizeCatalogueVersion=4;
  derive(); // Excess population is retained by derive() as returningResidents.
  return true;
 }
@@ -9221,10 +9221,11 @@ function arrangeSizeCatalogue(definitions,values,businesses){
   p.beforeWorkforce={jobs:p.jobs,earningStaff:p.earningStaff,factor:p.factor};
   const oldGross=Math.round(p.grossL1*1.05*10)/10*1.2075;
   const gross=Math.max(oldGross,staffing[index]*6,priorGross+6);
-  p.jobs=staffing[index];p.earningStaff=p.jobs;d.legacyIncomeJobs=d.jobs;d.jobs=p.jobs;p.baseGross=gross/1.2075;values[id].jobs=p.jobs;
+  p.beforeStaffReduction={jobs:staffing[index],earningStaff:staffing[index]};
+  p.jobs=index>=14?[55,60,70,90,110,180,220][index-14]:staffing[index];p.earningStaff=p.jobs;d.legacyIncomeJobs=d.jobs;d.jobs=p.jobs;p.baseGross=gross/1.2075;values[id].jobs=p.jobs;
   values[id].coins=Math.max(values[id].coins,Math.round(gross*paybackHours[index]*60/100)*100,priorPrice+100);
   values[id].upgrades=[.65,1.05,1.65,2.5].map(f=>Math.round(values[id].coins*f/10)*10);
-  d.beforeWorkforceDemand={pw:d.pw||0,wa:d.wa||0};d.pw=Math.max(d.pw||0,Math.ceil(p.jobs/8));d.wa=Math.max(d.wa||0,Math.ceil(p.jobs/12));
+  d.beforeWorkforceDemand={pw:d.pw||0,wa:d.wa||0};d.beforeStaffReductionDemand={pw:Math.max(d.pw||0,Math.ceil(staffing[index]/8)),wa:Math.max(d.wa||0,Math.ceil(staffing[index]/12))};d.pw=Math.max(d.pw||0,Math.ceil(p.jobs/8));d.wa=Math.max(d.wa||0,Math.ceil(p.jobs/12));
   priorGross=gross;priorPrice=values[id].coins;
  });
  const housing={house:[900,[2,3,4,5,6]],house2:[2120,[3,4,5,6,7]],m3:[3670,[3,4,5,6,7]],q1:[4880,[4,5,6,7,8]],'dune-keeper-cottage':[6970,[5,6,7,8,9]],banksiaDuplex:[10000,[10,12,14,16,18]],town:[25000,[30,33,36,38,40]],aptS:[40000,[45,52,60,68,75]],aptP:[60000,[70,82,95,108,120]],quay:[100000,[120,145,170,195,220]],tower:[180000,[200,240,280,320,360]],'southerly-tower':[300000,[300,360,420,480,540]]};
@@ -10087,6 +10088,7 @@ let D = { list: [], homes: [], shops: [], ind: [], happy: 50, cap: 0, jobs: 0, e
 function jobCapacity(t,d){const id=t?.id||Object.keys(DEFS).find(k=>DEFS[k]===d);return Core.configFor(S,ECON)[id]?.jobs||d.jobs||0;}
 function resourceDemand(t,d){
  if((S.economyLab?.sizeCatalogueVersion||0)<3)return d.beforeWorkforceDemand||{pw:d.pw||0,wa:d.wa||0};
+ if(d.type!=='home'&&(S.economyLab?.sizeCatalogueVersion||0)<4)return d.beforeStaffReductionDemand||{pw:d.pw||0,wa:d.wa||0};
  if(d.type==='home')return {pw:Math.max(d.pw||0,Math.ceil(hcap(t,d)/12)),wa:Math.max(d.wa||0,Math.ceil(hcap(t,d)/16))};
  return {pw:d.pw||0,wa:d.wa||0};
 }
