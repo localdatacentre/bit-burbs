@@ -8,7 +8,7 @@ const scenarios=[
 ];
 for(const [name,tiles,pop]of scenarios){
  ctx.fixture=JSON.parse(JSON.stringify(tiles));ctx.population=pop;
- run('S.tiles=fixture;S.pop=population;S.returningResidents=0;S.economyLab.sizeCatalogueVersion=3;derive();');
+ run('S.tiles=fixture;S.pop=population;S.returningResidents=0;S.economyLab.sizeCatalogueVersion=4;derive();');
  assert.equal(run('D.cap'),pop,name+' housing');
  assert(run('D.list.every(b=>b.pow&&b.wat)'),name+' utilities');
  assert.equal(run('D.employed'),tiles.reduce((n,t)=>n+(config[t.id]?.jobs||0),0),name+' staffing');
@@ -19,16 +19,16 @@ const homes=Object.keys(defs).filter(id=>defs[id].type==='home');
 const businesses=Object.keys(config).filter(id=>id!=='gym');
 ctx.fixture=[...homes.map(id=>({id,lvl:5})),...businesses.map(id=>({id,lvl:1})),{id:'nuclear',lvl:1},{id:'pump',lvl:1}];
 ctx.population=homes.reduce((n,id)=>n+defs[id].residentCapacity[4],0);
-run('S.tiles=fixture;S.pop=population;S.returningResidents=0;S.economyLab.sizeCatalogueVersion=3;derive();');
+run('S.tiles=fixture;S.pop=population;S.returningResidents=0;S.economyLab.sizeCatalogueVersion=4;derive();');
 assert(run('D.cap>=D.jobs'),'One upgraded home of each type must support every business once');
 assert(run('D.list.every(b=>b.pow&&b.wat)'),'Mixed catalogue utility support');
 assert.equal(run('D.employed'),run('D.jobs'));
 console.log('MIXED CITY',JSON.stringify({population:run('D.cap'),jobs:run('D.jobs'),power:run('D.useP'),water:run('D.useW')}));
-assert.equal(config.space.jobs,250);assert.equal(config.warehouse.jobs,300);
+assert.equal(config.space.jobs,180);assert.equal(config.warehouse.jobs,220);
 for(const id of Object.keys(config))for(let level=1;level<=5;level++){
  const p=config[id],d=defs[id],at=1000000000,rate=Core.gross(d,{lvl:level},p.jobs,p,rates);
  if(!p.baseGross)continue;
- const city={economyLab:{balanceVersion:2,sizeCatalogueVersion:3,settled:at,lastAction:at}};
+ const city={economyLab:{balanceVersion:2,sizeCatalogueVersion:4,settled:at,lastAction:at}};
  const b={d,t:{id,lvl:level,pr:[{s:at+p.stock*60000,o:0}]},employees:p.jobs,ok:true,pow:true,wat:true};
  assert(Math.abs(Core.settle(city,[b],at+p.stock*60000,config,rates).coins-rate*p.stock)<1e-6);
  assert.equal(Core.settle(city,[b],at+p.stock*60000,config,rates).coins,0);
@@ -36,3 +36,6 @@ for(const id of Object.keys(config))for(let level=1;level<=5;level++){
 // Higher demand is visible to the simulation at each home upgrade level.
 assert(run("resourceDemand({lvl:5},DEFS['southerly-tower']).pw")>run("resourceDemand({lvl:1},DEFS['southerly-tower']).pw"));
 console.log('PASS starter, midgame and industrial workforce/utility budgets; all business levels, replay protection and scaling home demand');
+
+assert.equal(Core.configFor({economyLab:{balanceVersion:2,sizeCatalogueVersion:3}},config).space.jobs,250);
+assert.equal(Core.configFor({economyLab:{balanceVersion:2,sizeCatalogueVersion:4}},config).space.jobs,180);
