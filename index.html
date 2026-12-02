@@ -8837,8 +8837,12 @@ async function cityApi(body,signal){
  const controller=signal?null:new AbortController();
  const timeout=controller?setTimeout(()=>controller.abort(),18000):null;
  try{
+  let deviceId=localStorage.getItem('bb:browser-id');
+  if(!deviceId){deviceId=crypto.randomUUID();localStorage.setItem('bb:browser-id',deviceId);}
+  body.deviceId=deviceId;
   const response=await fetch('https://bit-burbs-banksia-playtest.enchantingdish1.chatgpt.site/api/live-city',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:signal||controller.signal});
   const data=await response.json();
+  if(data.banned===true){location.replace('https://bit-burbs-banksia-playtest.enchantingdish1.chatgpt.site/banned');throw new Error(data.error);}
   if(!response.ok){const e=new Error(data.error||'Cloud save unavailable.');e.status=response.status;e.responseData=data;throw e}
   return data;
  }finally{clearTimeout(timeout);}
