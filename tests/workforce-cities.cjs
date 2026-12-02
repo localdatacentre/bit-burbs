@@ -39,3 +39,7 @@ console.log('PASS starter, midgame and industrial workforce/utility budgets; all
 
 assert.equal(Core.configFor({economyLab:{balanceVersion:2,sizeCatalogueVersion:3}},config).space.jobs,250);
 assert.equal(Core.configFor({economyLab:{balanceVersion:2,sizeCatalogueVersion:4}},config).space.jobs,180);
+
+assert.equal(config.skyscraper.jobs,120);
+
+assert.equal(config.sundrop.jobs,100);
