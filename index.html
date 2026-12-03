@@ -16,7 +16,7 @@
 <link rel="preload" as="font" type="font/woff2" href="./fonts/vt323-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
-<link rel="preload" as="script" href="./economy-core.js?v=workforce5">
+<link rel="preload" as="script" href="./economy-core.js?v=workforce6">
 <link rel="preload" as="script" href="./daily-task-core.js?v=adaptive6-rewards34">
 <link rel="preload" as="script" href="./daily-task-session.js">
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
@@ -8645,7 +8645,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=workforce5"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=workforce5"></script><script src="./economy-core.js?v=workforce5"></script><script src="./daily-task-core.js?v=adaptive6-rewards34"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=workforce6"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=workforce6"></script><script src="./economy-core.js?v=workforce6"></script><script src="./daily-task-core.js?v=adaptive6-rewards34"></script>
 <script>
 (async () => {
 'use strict';
@@ -8775,10 +8775,10 @@ function labDailyClaim(key){
  changed();save();renderSheet(true);
 }
 function migrateSizeCatalogue(){
- if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=5)return false;
+ if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=6)return false;
  // Historical time was settled with the previous staffing and housing rules.
  // Existing levels, money, purchases and residents are never re-created.
- S.economyLab.sizeCatalogueVersion=5;
+ S.economyLab.sizeCatalogueVersion=6;
  derive(); // Excess population is retained by derive() as returningResidents.
  return true;
 }
@@ -9224,7 +9224,9 @@ function arrangeSizeCatalogue(definitions,values,businesses){
   p.beforeStaffReduction={jobs:staffing[index],earningStaff:staffing[index]};
   const previousJobs=index>=14?[55,60,70,120,100,180,220][index-14]:staffing[index];
   p.beforeJobIncrease={jobs:previousJobs,earningStaff:previousJobs};
-  p.jobs=id==='bakery'?previousJobs:Math.round(previousJobs*1.2);
+  const expandedJobs=id==='bakery'?previousJobs:Math.round(previousJobs*1.2);
+  p.beforeLatestJobIncrease={jobs:expandedJobs,earningStaff:expandedJobs};
+  p.jobs=id==='bakery'?expandedJobs:expandedJobs+Math.max(1,Math.round(expandedJobs*.05));
   p.earningStaff=p.jobs;d.legacyIncomeJobs=d.jobs;d.jobs=p.jobs;p.baseGross=gross/1.2075;values[id].jobs=p.jobs;
   values[id].coins=Math.max(values[id].coins,Math.round(gross*paybackHours[index]*60/100)*100,priorPrice+100);
   values[id].upgrades=[.65,1.05,1.65,2.5].map(f=>Math.round(values[id].coins*f/10)*10);
