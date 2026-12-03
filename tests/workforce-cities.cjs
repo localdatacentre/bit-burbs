@@ -8,7 +8,7 @@ const scenarios=[
 ];
 for(const [name,tiles,pop]of scenarios){
  ctx.fixture=JSON.parse(JSON.stringify(tiles));ctx.population=pop;
- run('S.tiles=fixture;S.pop=population;S.returningResidents=0;S.economyLab.sizeCatalogueVersion=6;derive();');
+ run('S.tiles=fixture;S.pop=population;S.returningResidents=0;S.economyLab.sizeCatalogueVersion=8;derive();');
  assert.equal(run('D.cap'),pop,name+' housing');
  assert(run('D.list.every(b=>b.pow&&b.wat)'),name+' utilities');
  assert.equal(run('D.employed'),Math.min(pop,tiles.reduce((n,t)=>n+(config[t.id]?.jobs||0),0)),name+' staffing');
@@ -19,7 +19,7 @@ const homes=Object.keys(defs).filter(id=>defs[id].type==='home');
 const businesses=Object.keys(config).filter(id=>id!=='gym');
 ctx.fixture=[...homes.map(id=>({id,lvl:5})),...businesses.map(id=>({id,lvl:1})),{id:'nuclear',lvl:1},{id:'pump',lvl:1}];
 ctx.population=homes.reduce((n,id)=>n+defs[id].residentCapacity[4],0);
-run('S.tiles=fixture;S.pop=population;S.returningResidents=0;S.economyLab.sizeCatalogueVersion=6;derive();');
+run('S.tiles=fixture;S.pop=population;S.returningResidents=0;S.economyLab.sizeCatalogueVersion=8;derive();');
 assert(run('D.cap>=D.jobs'),'One upgraded home of each type must support every business once');
 assert(run('D.list.every(b=>b.pow&&b.wat)'),'Mixed catalogue utility support');
 assert.equal(run('D.employed'),run('D.jobs'));
@@ -63,3 +63,24 @@ for(const id of businesses){
  }
 }
 console.log('Migration employed',run('D.employed')-employedBefore,'additional existing residents');
+
+// Existing cities settle against the old grid before the new load is applied.
+ctx.fixture=scenarios[1][1].map(t=>t.id==='nuclear'?{...t,id:'wind'}:{...t});
+run('S.tiles=fixture;S.pop=360;S.returningResidents=0;S.economyLab.sizeCatalogueVersion=7;derive();');
+assert.equal(run('D.useP'),60);
+assert(run('D.list.every(b=>b.pow&&b.wat)'));
+const waterDemand=run('D.list.reduce((n,b)=>n+b.waterDemand,0)');
+const money=run('S.cash');
+assert.equal(run('migrateSizeCatalogue()'),true);
+assert.equal(run('D.list.reduce((n,b)=>n+b.powerDemand,0)'),165);
+assert.equal(run('D.list.reduce((n,b)=>n+b.waterDemand,0)'),waterDemand);
+assert(run('D.list.some(b=>!b.pow)'));
+assert.equal(run('S.pop+S.returningResidents'),360);
+assert.equal(run('S.cash'),money);
+run("S.tiles.push({id:'solar',lvl:1});derive();");
+assert(run('D.list.every(b=>b.pow&&b.wat)'));
+assert.equal(run('S.pop'),360);
+assert.equal(run('D.employed'),run('D.jobs'));
+assert.equal(run('migrateSizeCatalogue()'),false);
+assert(run("resourceDemand({lvl:5},DEFS.space).pw>resourceDemand({lvl:1},DEFS.space).pw"));
+console.log('PASS old grid migration, power shortages, and recovery after adding generation');

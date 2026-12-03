@@ -16,7 +16,7 @@
 <link rel="preload" as="font" type="font/woff2" href="./fonts/vt323-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
-<link rel="preload" as="script" href="./economy-core.js?v=business-balance7">
+<link rel="preload" as="script" href="./economy-core.js?v=power-demand8">
 <link rel="preload" as="script" href="./daily-task-core.js?v=utility-tasks">
 <link rel="preload" as="script" href="./daily-task-session.js">
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
@@ -8647,7 +8647,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=business-balance7"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=power-demand8"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
 <script>
 (async () => {
 'use strict';
@@ -8747,10 +8747,10 @@ function labDailyClaim(key){
  changed();save();renderSheet(true);
 }
 function migrateSizeCatalogue(){
- if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=Core.EARNINGS_CATALOGUE_VERSION)return false;
+ if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=Core.POWER_CATALOGUE_VERSION)return false;
  // Historical time was settled with the previous staffing and housing rules.
  // Existing levels, money, purchases and residents are never re-created.
- S.economyLab.sizeCatalogueVersion=Core.EARNINGS_CATALOGUE_VERSION;
+ S.economyLab.sizeCatalogueVersion=Core.POWER_CATALOGUE_VERSION;
  derive(); // Excess population is retained by derive() as returningResidents.
  return true;
 }
@@ -10079,10 +10079,19 @@ function upBenefit(d) { return d.type === 'shop' || d.type === 'ind' ? 'Earnings
 let D = { list: [], homes: [], shops: [], ind: [], happy: 50, cap: 0, jobs: 0, employed: 0, supP: 0, supW: 0, useP: 0, useW: 0, demand: [0, 0, 0], val: new Float32Array(N * N), svc: new Uint8Array(N * N), poll: new Float32Array(N * N) };
 function jobCapacity(t,d){const id=t?.id||Object.keys(DEFS).find(k=>DEFS[k]===d);return Core.configFor(S,ECON)[id]?.jobs||d.jobs||0;}
 function resourceDemand(t,d){
- if((S.economyLab?.sizeCatalogueVersion||0)<3)return d.beforeWorkforceDemand||{pw:d.pw||0,wa:d.wa||0};
- if(d.type!=='home'&&(S.economyLab?.sizeCatalogueVersion||0)<4)return d.beforeStaffReductionDemand||{pw:d.pw||0,wa:d.wa||0};
- if(d.type==='home')return {pw:Math.max(d.pw||0,Math.ceil(hcap(t,d)/12)),wa:Math.max(d.wa||0,Math.ceil(hcap(t,d)/16))};
- return {pw:d.pw||0,wa:d.wa||0};
+ const version=S.economyLab?.sizeCatalogueVersion||0;
+ if(version<3)return d.beforeWorkforceDemand||{pw:d.pw||0,wa:d.wa||0};
+ if(d.type!=='home'&&version<4)return d.beforeStaffReductionDemand||{pw:d.pw||0,wa:d.wa||0};
+ let pw=d.pw||0,wa=d.wa||0;
+ if(d.type==='home'){
+  pw=Math.max(pw,Math.ceil(hcap(t,d)/12));
+  wa=Math.max(wa,Math.ceil(hcap(t,d)/16));
+ }
+ if(version>=Core.POWER_CATALOGUE_VERSION){
+  const scale=isBiz(d)?3+.375*(lvlOf(t)-1):2.5;
+  pw=Math.ceil(pw*scale);
+ }
+ return {pw,wa};
 }
 function resourceSupply(t,d){const source=(S.economyLab?.sizeCatalogueVersion||0)<3?d.beforeWorkforceSupply||d:d;return {power:Math.round((source.supP||0)*upMul(t)),water:Math.round((source.supW||0)*upMul(t))};}
 function schoolBonusPct(list){return list.reduce((pct,b)=>b.t.id==='school'&&b.ok&&b.pow&&b.wat?Math.max(pct,Math.min(5,lvlOf(b.t))):pct,0);}
