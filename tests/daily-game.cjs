@@ -29,7 +29,7 @@ const save=()=>{saved=JSON.stringify(S)};
 `+html.slice(html.indexOf('const Daily = window.DailyTasks;'),html.indexOf('function economyMigrate')),context);
 const run = code => vm.runInContext(code,context);
 run('labSyncTasks()');
-assert.equal(run('S.dailyGenerated.version'),6);
+assert.equal(run('S.dailyGenerated.version'),7);
 assert.equal(run('S.dailyGenerated.tasks.length'),10);
 assert(run("S.dailyGenerated.tasks.every(t=>t.id.startsWith('city-')&&!t.ids.length)"));
 const keys = run('JSON.stringify(S.dailyGenerated.tasks.map(t=>t.key))');
@@ -40,9 +40,8 @@ for (let tick=1;tick<=120;tick++) {
   run(`S.economyLab.lastAction=time;
   if(tile.pr[0].s<=time&&!tile.pr[0].o){
     tile.pr[0].o=time+3*60000;
-    dailyEvent({type:'order',subject:tile.labId,id:'order:'+time,at:time});
+    dailyAction('cityOrder',1,tile.labId,time);
   }
-  dailySettlement(time-60000,time,false);
   Core.settle(S,D.list,time,ECON,businessRates);`);
 }
 run('labSyncTasks()');
@@ -90,24 +89,35 @@ const task=fresh.tasks[0];
 Daily.liveProgress(fresh,task.metric,reset,1);
 assert.equal(task.progress,0);
 
-assert(Daily.LIVE_TEMPLATES.every(t=>t.family!=='rent'));
-const empty=Daily.liveBoard(null,at,'empty',{level:1,businesses:0,homes:0});
-assert.equal(active(empty).length,10);
-
-const rentBoard=structuredClone(fresh);
-const [rentCoins,rentHomes,completedRent]=rentBoard.tasks;
-Object.assign(rentCoins,{family:'rent',metric:'rentCoins',target:300,progress:25});
-Object.assign(rentHomes,{family:'rent',metric:'rentHomes',target:2,progress:0});
-Object.assign(completedRent,{family:'rent',metric:'rentCoins',target:50,progress:50});
-const updated=Daily.liveBoard(rentBoard,at+minute,'fixture');
-const [sales,singleSale]=updated.tasks;
-assert.equal(sales.key,rentCoins.key);
-assert.deepEqual(sales.reward,rentCoins.reward);
-assert.equal(sales.text,'Earn 300 coins from sales while playing');
-assert.equal(singleSale.metric,'sellingStores');
-assert.equal(updated.tasks[2],completedRent);
-assert.deepEqual(updated.tasks.slice(2),rentBoard.tasks.slice(2));
-assert.equal(Daily.liveBoard(updated,at+minute,'fixture'),updated);
-Daily.liveProgress(updated,'cityCoins',at+minute,300);
-assert.equal(sales.progress,300);
-console.log('PASS: rent objectives replaced on existing boards and excluded from new boards');
+const retired=['rentCoins','rentHomes','cityCoins','sellingStores','cityDelivery','newResidents','newJobs'];
+assert(Daily.LIVE_TEMPLATES.every(t=>!retired.includes(t.metric)));
+for(const profile of [{level:1,freeSpinAvailable:false},{level:40,businesses:12,editable:20,stored:5,upgradable:10}]){
+  for(let player=0;player<100;player++){
+    const board=Daily.liveBoard(null,at,String(player),profile);
+    assert.equal(active(board).length,10);
+    assert.equal(new Set(board.tasks.map(t=>t.family)).size,10);
+    if(profile.freeSpinAvailable===false)assert(!board.tasks.some(t=>t.metric==='freeSpin'));
+  }
+}
+const previous=structuredClone(fresh);
+previous.version=6;
+const [automatic,completedTask]=previous.tasks;
+Object.assign(automatic,{family:'sales',metric:'cityCoins',target:300,progress:25});
+Object.assign(completedTask,{family:'rent',metric:'rentCoins',target:50,progress:50});
+const revised=Daily.liveBoard(previous,at+minute,'fixture');
+const replacement=revised.tasks[0];
+assert(!retired.includes(replacement.metric));
+assert.equal(replacement.key,automatic.key);
+assert.deepEqual(replacement.reward,automatic.reward);
+assert.deepEqual(revised.tasks.slice(1),previous.tasks.slice(1));
+assert.equal(Daily.liveBoard(revised,at+minute,'fixture'),revised);
+Daily.liveProgress(revised,replacement.metric,at+minute,replacement.target);
+assert.equal(replacement.progress,replacement.target);
+const move=Daily.LIVE_TEMPLATES.find(t=>t.metric==='moveBuilding'&&t.target===2);
+const board={...fresh,revision:0,tasks:[{...move,progress:0,assignedAt:at}]};
+Daily.liveProgress(board,'moveBuilding',at,1,'same');
+Daily.liveProgress(board,'moveBuilding',at,1,'same');
+assert.equal(board.tasks[0].progress,1);
+Daily.liveProgress(board,'moveBuilding',at,1,'other');
+assert.equal(board.tasks[0].progress,2);
+console.log('PASS: active objectives, ten unique families, saved-board migration and distinct buildings');

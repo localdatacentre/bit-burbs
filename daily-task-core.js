@@ -263,7 +263,7 @@ function sessionGoals(snapshot,at,events,player='',previous=[]) {
   return best;
 }
 // Daily tasks use local wall time. Economy and shop cycles keep their own clock.
-const LIVE_VERSION=6;
+const LIVE_VERSION=7;
 function localDay(at){
   const day=new Date(at);
   if(day.getHours()<18)day.setDate(day.getDate()-1);
@@ -277,21 +277,19 @@ function nextLocalReset(at){
 }
 
 const liveGroups=[
-  ['project','buildAny',[1,2,3,4],n=>n===1?'Build a building of your choice':'Build '+n+' buildings of your choice'],
-  ['roadwork','buildRoad',[1,2,3,4,5,6],n=>'Place '+n+' road '+(n===1?'tile':'tiles')],
-  ['decoration','buildDecor',[1,2,3],n=>'Place '+n+' from Parks & Greenery'],
-  ['upgrade','upgradeAny',[1,2,3,4],n=>'Upgrade '+n+' '+(n===1?'building':'buildings')],
-  ['supplies','cityOrder',[1,2,3,4],n=>n===1?'Order a restock':'Restock '+n+' different businesses'],
-  ['deliveries','cityDelivery',[1,2,3,4],n=>n===1?'Receive a delivery':'Receive deliveries at '+n+' different businesses'],
-  ['residents','newResidents',[1,2,3,6],n=>'Welcome '+n+' new '+(n===1?'resident':'residents')],
-  ['jobs','newJobs',[1,2,3,6],n=>'Fill '+n+' open '+(n===1?'job':'jobs')],
-  ['sales','cityCoins',[100,250,500,1000,2000],n=>'Earn '+n.toLocaleString('en-AU')+' coins from sales while playing'],
-  ['sales','sellingStores',[1,2,3,4],n=>n===1?'Make a sale at a business':'Make sales at '+n+' different businesses'],
-  ['restore','restoreAny',[1,2],n=>n===1?'Place a building from My Items':'Place '+n+' buildings from My Items'],
-  ['bonus','freeSpin',[1],()=>'Use your free Lucky Wheel spin'],
+  ['project','buildAny',[1,2,3],n=>n===1?'Place a building from the Build menu':'Place '+n+' buildings from the Build menu'],
+  ['roadwork','buildRoad',[1,2,3,4,5],n=>'Lay '+n+' road '+(n===1?'tile':'tiles')],
+  ['decoration','buildDecor',[1,2,3],n=>n===1?'Place something from Parks & Greenery':'Place '+n+' items from Parks & Greenery'],
+  ['upgrade','upgradeAny',[1,2,3],n=>n===1?'Upgrade a building':'Upgrade '+n+' different buildings'],
+  ['supplies','cityOrder',[1,2,3,4],n=>n===1?'Order stock for a business':'Order stock for '+n+' different businesses'],
+  ['restore','restoreAny',[1,2,3],n=>n===1?'Place something from My Items':'Place '+n+' items from My Items'],
+  ['bonus','freeSpin',[1],()=>'Use a free Lucky Wheel spin'],
   ['search','smallTasks',[1,2,3,4],n=>'Complete '+n+' small '+(n===1?'task':'tasks')],
-  ['housing','buildHome',[1,2,3],n=>'Build '+n+' residential '+(n===1?'building':'buildings')],
-  ['business','buildBusiness',[1,2,3],n=>'Build '+n+' '+(n===1?'business':'businesses')]
+  ['housing','buildHome',[1,2,3],n=>n===1?'Build a home':'Build '+n+' homes'],
+  ['business','buildBusiness',[1,2,3],n=>n===1?'Build a business':'Build '+n+' businesses'],
+  ['utilities','buildUtility',[1,2,3],n=>n===1?'Build a power or water utility':'Build '+n+' power or water utilities'],
+  ['move','moveBuilding',[1,2,3],n=>n===1?'Move a building to a new spot':'Move '+n+' different buildings'],
+  ['rotate','rotateBuilding',[1,2,3],n=>n===1?'Rotate an existing building':'Rotate '+n+' different buildings']
 ];
 const LIVE_TEMPLATES=liveGroups.flatMap(([family,metric,targets,label])=>targets.map((target,i)=>{
   const rank=Math.min(2,i);
@@ -319,44 +317,41 @@ function adaptiveTemplates(profile){
   const stage=Math.min(3,Math.floor(Math.max(0,count('level')-1)/15));
   return LIVE_TEMPLATES.flatMap(template=>{
     const t=clone(template), metric=t.metric;
-    const cap={cityOrder:count('businesses'),cityDelivery:count('businesses'),sellingStores:count('businesses'),
-      restoreAny:count('stored'),newResidents:count('housingRoom'),
-      newJobs:count('openJobs'),upgradeAny:count('upgradable')}[metric];
-    if(cap!==undefined&&(cap===0||t.target>cap))return [];
-    if(metric==='cityCoins'){
-      if(!count('businesses')||!(profile.cpm>0))return [];
-      t.target=Math.max(25,Math.round(profile.cpm*[5,10,15,20,25][LIVE_TEMPLATES.filter(x=>x.metric===metric).findIndex(x=>x.id===t.id)]/25)*25);
-      t.text='Earn '+t.target.toLocaleString('en-AU')+' coins from sales while playing';
-    }
+    const cap={cityOrder:count('businesses'),restoreAny:count('stored'),
+      upgradeAny:count('upgradable'),moveBuilding:count('editable'),rotateBuilding:count('editable')}[metric];
+    if(cap!==undefined&&t.target>cap)return [];
+    if(metric==='freeSpin'&&profile.freeSpinAvailable===false)return [];
     const max={buildAny:2+stage,buildRoad:3+stage,buildDecor:1+Math.min(2,stage),
-      buildHome:1+Math.min(2,stage),buildBusiness:1+Math.min(2,stage),smallTasks:2+stage}[metric];
+      buildHome:1+Math.min(2,stage),buildBusiness:1+Math.min(2,stage),
+      buildUtility:1+Math.min(2,stage),smallTasks:2+stage}[metric];
     if(max!==undefined&&t.target>max)return [];
     return [t];
   });
 }
-function replaceRentTasks(board,at){
-  let changed=false;
+// Single-step fallbacks assume the player can build or edit after founding the city.
+const fallbackMetrics=['moveBuilding','rotateBuilding','upgradeAny','cityOrder'];
+function reviseLiveBoard(board,at,profile){
+  const valid=new Set(LIVE_TEMPLATES.map(t=>t.metric));
+  const keep=task=>task.archived||task.claimed||task.progress>=task.target||valid.has(task.metric);
+  const used=new Set(board.tasks.filter(keep).map(t=>t.family));
+  const firstSteps=adaptiveTemplates(profile).filter(t=>t.target===1);
+  const fallbacks=LIVE_TEMPLATES.filter(t=>t.target===1&&fallbackMetrics.includes(t.metric));
+  const ordered=[...firstSteps.filter(t=>t.metric==='smallTasks'),...firstSteps,...fallbacks];
   const tasks=board.tasks.map(task=>{
-    if(task.archived||task.claimed||task.progress>=task.target)return task;
-    const {metric,target}=task;
-    if(metric!=='rentCoins'&&metric!=='rentHomes')return task;
-    changed=true;
-    const earnCoins=metric==='rentCoins';
-    return {...task,
-      id:earnCoins?'city-cityCoins-'+target:'city-sellingStores-1',
-      family:'sales',metric:earnCoins?'cityCoins':'sellingStores',
-      target:earnCoins?target:1,
-      text:earnCoins?'Earn '+target.toLocaleString('en-AU')+' coins from sales while playing':'Make a sale at a business',
-      assignedAt:at,progress:0,seen:[],reward:{...task.reward}};
+    if(keep(task))return task;
+    const replacement=ordered.find(t=>!used.has(t.family))||ordered[0];
+    used.add(replacement.family);
+    return {...task,id:replacement.id,family:replacement.family,metric:replacement.metric,
+      target:replacement.target,text:replacement.text,assignedAt:at,progress:0,seen:[]};
   });
-  return changed?{...board,tasks,revision:(board.revision||0)+1}:board;
+  return {...board,version:LIVE_VERSION,tasks,revision:(board.revision||0)+1};
 }
 function liveBoard(saved,at,player,profile){
   const day=localDay(at);
-  if(saved?.version===LIVE_VERSION&&saved.day===day&&saved.status==='ready'&&saved.tasks?.filter(t=>!t.archived).length===10)return applyLivePayouts(replaceRentTasks(saved,at));
-  // Preserve today's existing progress and claims when upgrading from fixed tasks.
-  if(saved?.version===5&&saved.day===day&&saved.tasks?.filter(t=>!t.archived).length===10)
-    return applyLivePayouts(replaceRentTasks({...saved,version:LIVE_VERSION},at));
+  if(saved?.day===day&&saved.tasks?.filter(t=>!t.archived).length===10){
+    if(saved.version===LIVE_VERSION&&saved.status==='ready')return applyLivePayouts(saved);
+    if(saved.version===5||saved.version===6)return applyLivePayouts(reviseLiveBoard(saved,at,profile));
+  }
   const oldCycle=saved&&saved.version<5&&saved.day===Core.cycle(at);
   const carried=oldCycle?(saved.tasks||[]).filter(t=>t.claimed||t.progress>=t.target)
     .map(t=>({...t,archived:true})):[];
@@ -373,9 +368,7 @@ function liveBoard(saved,at,player,profile){
     picked.push({...clone(t),key:day+':fixed:'+t.family,assignedAt:at,progress:0,claimed:false});
     if(families.size===10)break;
   }
-  // Very young cities may lack ten eligible families. Growth objectives stay
-  // achievable by building a first home/business, then using it that same day.
-  for(const metric of ['cityOrder','cityDelivery','sellingStores']){
+  for(const metric of fallbackMetrics){
     if(families.size===10)break;
     const t=LIVE_TEMPLATES.find(t=>t.metric===metric&&t.target===1);
     if(families.has(t.family))continue;

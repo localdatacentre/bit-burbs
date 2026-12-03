@@ -17,7 +17,7 @@
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
 <link rel="preload" as="script" href="./economy-core.js?v=business-balance7">
-<link rel="preload" as="script" href="./daily-task-core.js?v=sales-no-rent">
+<link rel="preload" as="script" href="./daily-task-core.js?v=hands-on7">
 <link rel="preload" as="script" href="./daily-task-session.js">
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
 <style>
@@ -8647,7 +8647,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=business-balance7"></script><script src="./daily-task-core.js?v=sales-no-rent"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=business-balance7"></script><script src="./daily-task-core.js?v=hands-on7"></script>
 <script>
 (async () => {
 'use strict';
@@ -8675,19 +8675,14 @@ function labAccrue(to=now(),offline=false){
   const room=Math.max(0,D.cap-S.pop);
   const hiring=room>0 && D.list.some(b=>b.works && b.employees<b.jobCapacity);
   const nextArrival=(Math.floor(from/interval)+1)*interval;
-  const taskBoundary=Daily.nextLocalReset(from);
-  const end=Math.min(to,boundary,taskBoundary,hiring?nextArrival:Infinity);
-  dailySettlement(from,Math.min(end,boundary-1,taskBoundary-1),offline);
+  const end=Math.min(to,boundary,hiring?nextArrival:Infinity);
   const result=Core.settle(S,D.list,end,ECON,businessRates,{offline,school:D.schoolMultiplier||1});
   total+=result.coins;
   if(result.minutes>0){Core.operation(S,result.minutes,result.onlineCoins,end-1,labServicesOK());}
   const ticks=Math.floor(end/interval)-Math.floor(from/interval);
   const arrivals=Math.min(room,ticks*3);
   if(arrivals>0){
-   S.pop+=arrivals;derive(offline?null:end);
-   if(!offline&&!document.hidden&&end<=to){
-    dailyAction('newResidents',arrivals,null,end);
-   }
+   S.pop+=arrivals;derive();
   }
  }
  S.cash+=total;return total;
@@ -8699,17 +8694,15 @@ function labTouch(kind){
 function labAward(n){const gained=Core.award(S,n);if(gained.length)pendingLevel={level:S.level,labels:['2 Dosh per level','Milestones: deed and ticket'],unlocks:[]};}
 function labDevelopment(key,n){const paid=Core.development(S,key,n,now());return paid;}
 function labRestock(tile){const e=labState();e.restocks++;
- dailyEvent({type:'order',id:'order:'+tile.labId+':'+now(),subject:tile.labId,at:now()});
+ if(!tile.labId)tile.labId='existing-'+(++e.nextId);
+ dailyAction('cityOrder',1,tile.labId);
  if(tile.labSold>0&&e.restockAwards<2){e.restockAwards++;labAward(7);tile.labSold=0;}labSyncTasks();}
 function labServicesOK(){const relevant=D?.list?.filter(b=>b.d.type==='home'||ECON[b.t.id])||[];return relevant.length>0&&relevant.every(b=>b.ok&&b.pow&&b.wat);}
 const Daily = window.DailyTasks;
 function dailyCityProfile(){
- const businesses=D.list.filter(b=>ECON[b.t.id]);
- const homes=D.list.filter(b=>b.d.type==='home');
- const config=Core.configFor(S,ECON);
- return {level:S.level||1,population:S.pop||0,businesses:businesses.length,homes:homes.length,
-  cpm:businesses.reduce((n,b)=>n+Math.max(0,Core.gross(b.d,b.t,b.employees??b.workers??0,config[b.t.id],businessRates))*(D.schoolMultiplier||1),0),
-  housingRoom:Math.max(0,(D.cap||0)-(S.pop||0)),openJobs:D.availableJobs||0,
+ const editable=D.list.filter(b=>b.t.id!=='road'&&!isStop(b.t.id)).length;
+ return {level:S.level||1,businesses:D.list.filter(b=>ECON[b.t.id]).length,editable,
+  freeSpinAvailable:(S.wheelT||0)+WHEEL_CD<Daily.nextLocalReset(now()),
   stored:(S.storedBuildings||[]).length+Object.values(S.shopItems||{}).reduce((n,v)=>n+(Number(v)||0),0),
   upgradable:D.list.filter(b=>canUp(b.d)&&(b.t.lvl||1)<5).length};
 }
@@ -8725,40 +8718,8 @@ function labSyncTasks(){
  Promise.resolve().then(()=>{if(S===city&&S.dailyGenerated===board)save();});
 }
 function dailyAction(type,amount=1,subject=null,at=now()){
- if(Daily.localDay(at)===Daily.localDay(now())&&S.dailyGenerated?.day!==Daily.localDay(at))labSyncTasks();
+ if(Daily.localDay(at)===Daily.localDay(now())&&(S.dailyGenerated?.version!==Daily.LIVE_VERSION||S.dailyGenerated.day!==Daily.localDay(at)))labSyncTasks();
  Daily.liveProgress(S.dailyGenerated,type,at,amount,subject);
-}
-function dailyEvent(event){
- if(event.type==='order')dailyAction('cityOrder',1,event.subject,event.at);
-}
-function dailySettlement(from,to,offline){
- const daily=S.dailyGenerated;
- if(daily?.version!==Daily.LIVE_VERSION||daily.status!=='ready')return;
- from=Math.max(from,daily.assignedAt);
- if(to<=from||daily.day!==Daily.localDay(to))return;
- const open=metric=>daily.tasks.some(t=>!t.archived&&t.metric===metric&&!t.claimed&&t.progress<t.target);
- const delivery=open('cityDelivery');
- const trading=!offline&&!document.hidden&&(open('cityCoins')||open('sellingStores'));
- if(!delivery&&!trading)return;
- const config=Core.configFor(S,ECON);
- const activeUntil=Math.min(to,(S.economyLab.lastAction||0)+600000);
- let coins=0;
- for(const b of D.list){
-  const p=config[b.t.id],product=b.t.pr?.[0];
-  if(!p||!product)continue;
-  if(!b.t.labId)b.t.labId='existing-'+(++labState().nextId);
-  if(delivery&&product.o>from&&product.o<=to)dailyAction('cityDelivery',1,b.t.labId,product.o);
-  const employees=b.employees??b.workers??0;
-  if(!trading||activeUntil<=from||!employees||!b.ok||!b.pow||!b.wat)continue;
-  const ranges=Core.intervals({...product},p.stock*60000,from,activeUntil);
-  if(!ranges.length)continue;
-  const rate=Core.gross(b.d,b.t,employees,p,businessRates)*(D.schoolMultiplier||1);
-  for(const [lo,hi] of ranges){
-   coins+=rate*(hi-lo+Math.max(0,Math.min(hi,S.boostUntil||0)-lo))/60000;
-  }
-  dailyAction('sellingStores',1,b.t.labId,to);
- }
- dailyAction('cityCoins',coins,null,to);
 }
 function labDailyClaim(key){
  labSyncTasks();
@@ -10061,8 +10022,15 @@ function commitMove(edit,i,j){
   const {source,object,turned}=edit;
   if(object.id==='road' && completesRoadSquare(i,j,source)){toast(roadWidthMessage);return false;}
   if(tileAt(source.i,source.j)!==object||!fpFree(i,j,object.id,turned,source))return false;
+  const direction=Number(turned)||0;
+  const rotated=direction!==(Number(object.turned)||0);
   vacate(source.i,source.j,object);
-  object.turned=Number(turned)||0;occupy(i,j,object);
+  object.turned=direction;occupy(i,j,object);
+  if(object.id!=='road'&&!isStop(object.id)){
+    if(!object.labId)object.labId='existing-'+(++labState().nextId);
+    if(i!==source.i||j!==source.j)dailyAction('moveBuilding',1,object.labId);
+    if(rotated)dailyAction('rotateBuilding',1,object.labId);
+  }
   changed();refreshCityStats();save();snd('build');return true;
 }
 const boostOn = () => S.boostUntil > now();
@@ -10086,8 +10054,8 @@ function upgrade(i, j) {
   const c = upCost(d, L);
   if (S.cash < c.coins) { snd('error'); toast('Upgrading costs ' + fmt(c.coins) + ' Coins.'); return; }
   if ((S.deeds || 0) < c.deeds) { snd('error'); toast('You need ' + c.deeds + ' Deed' + (c.deeds > 1 ? 's' : '') + ' for this upgrade.'); return; }
-  S.cash -= c.coins; S.deeds = (S.deeds || 0) - c.deeds; t.lvl = L + 1; dailyAction('upgradeAny');
-  track('upgrade');if(!t.labId)t.labId='new-'+(++labState().nextId);labDevelopment('upgrade:'+t.labId+':'+t.lvl,30*L); popup(i, j, 'LEVEL ' + t.lvl + '!', '#FFE066');
+  S.cash -= c.coins; S.deeds = (S.deeds || 0) - c.deeds; t.lvl = L + 1;
+  track('upgrade');if(!t.labId)t.labId='new-'+(++labState().nextId);dailyAction('upgradeAny',1,t.labId);labDevelopment('upgrade:'+t.labId+':'+t.lvl,30*L); popup(i, j, 'LEVEL ' + t.lvl + '!', '#FFE066');
   if (typeof confetti === 'function') { const p = P(i + .5, j + .5); confetti(t.lvl >= UP_MAX ? 120 : 40, p.x, p.y - 40); }
   if (typeof snd === 'function') snd(t.lvl >= UP_MAX ? 'maxup' : 'upgrade');
   changed();
@@ -10105,8 +10073,7 @@ function resourceDemand(t,d){
 }
 function resourceSupply(t,d){const source=(S.economyLab?.sizeCatalogueVersion||0)<3?d.beforeWorkforceSupply||d:d;return {power:Math.round((source.supP||0)*upMul(t)),water:Math.round((source.supW||0)*upMul(t))};}
 function schoolBonusPct(list){return list.reduce((pct,b)=>b.t.id==='school'&&b.ok&&b.pow&&b.wat?Math.max(pct,Math.min(5,lvlOf(b.t))):pct,0);}
-function derive(taskTime=null) {
-  const populationBefore=S.pop;
+function derive() {
   const list = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const t = S.tiles[j * N + i]; if (!t || t.id === 'road' || t.id === '_occ') continue;
@@ -10147,12 +10114,11 @@ function derive(taskTime=null) {
     free-=b.employees;
     workplaces.push(b);
   }
-  let hires=0;
   function hireUpTo(b,target){
     if(!b.works || free<=0)return;
     const vacancies=Math.max(0,Math.min(target,b.jobCapacity)-b.employees);
     const count=Math.min(vacancies,free);
-    b.employees+=count;free-=count;hires+=count;
+    b.employees+=count;free-=count;
   }
   // Fill operating positions with unemployed residents before filling extra jobs.
   // This also seeds older saves using their original staffing order.
@@ -10192,10 +10158,6 @@ function derive(taskTime=null) {
   const availableJobs = workplaces.reduce((total,b)=>total+(b.works?b.jobCapacity-b.employees:0),0);
   D = { list, occupiedHomes: homes.filter(h=>h.res>0), schoolMultiplier: 1 + schoolBonusPct(list) / 100, homes, shops, ind, happy, cap, jobs, availableJobs, employed, supP, supW, useP: supP - remP, useW: supW - remW, demand, val, svc, poll };
   list.forEach(b => { b.t._ = b; });
-  if(taskTime!==null && !document.hidden){
-    if(S.pop>populationBefore)dailyAction('newResidents',S.pop-populationBefore,null,taskTime);
-    if(hires)dailyAction('newJobs',hires,null,taskTime);
-  }
 }
 const info = (i, j) => { const t = tileAt(i, j); return t && t._ ? t._ : null; };
 
@@ -10510,6 +10472,7 @@ function placeAt(i, j, id, fromItem, turned=false) {
     dailyAction('buildAny');
     if(d.type==='home')dailyAction('buildHome');
     if(ECON[id])dailyAction('buildBusiness');
+    if(d.type==='util')dailyAction('buildUtility');
   }
   if(parkAndGreeneryIds.includes(id))dailyAction('buildDecor');
   if (fromItem) { S.items[id] = Math.max(0, (S.items[id] || 0) - 1); S.shopItems[id] = Math.max(0, (S.shopItems[id] || 0) - 1); }
@@ -10559,7 +10522,6 @@ function busArrive() {
   derive();
   if (S.pop >= D.cap) return;
   S.pop += 1;
-  if(!document.hidden)dailyAction('newResidents',1);
   track('rent', 1);
   toast('A new resident moved in.');
 }
@@ -10569,7 +10531,7 @@ function busArrive() {
 let simulationDirty=true,lastPopulation=-1;
 function refreshCityStats(){
   if(simulationDirty || lastPopulation!==S.pop){
-    derive(now());simulationDirty=false;lastPopulation=S.pop;
+    derive();simulationDirty=false;lastPopulation=S.pop;
   }
 }
 function tick(dt) {
@@ -11792,7 +11754,6 @@ function serviceBuses(dt){
       const visits=Math.floor(elapsed/stopInterval);
       elapsed%=stopInterval;t.visits=(t.visits||0)+visits;
       for(let visit=0;visit<visits;visit++){
-        dailyEvent({type:'busVisit',id:'bus:'+t.labId+':'+(t.visits-visit),subject:t.labId,at:now(),active:!document.hidden&&now()-labState().lastAction<600000,foreground:!document.hidden});
       }
       dropPassengers(stop);changed();
     }
@@ -13218,7 +13179,7 @@ card.addEventListener('click', e => {
   else if (a === 'gotoHall') { const h = findHall(); if (h) { animateTo(h.i + .5, h.j + .5); select(h.i, h.j); } return; }
   else if (a === 'buildHere') { buildTarget = { i: sel.i, j: sel.j }; openSheet('build'); return; }
   else if (a === 'demolish') { if (!demoArm) { demoArm = true; renderCard(true); return; } demolish(sel.i, sel.j); }
-  derive(now()); renderCard(true);
+  derive(); renderCard(true);
 });
 function storedHall(){return S.storedBuildings?.find(entry=>entry.building?.id==='hall');}
 function findHall() { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const t = tileAt(i, j); if (t && t.id === 'hall') return { i, j }; } return null; }
@@ -13557,7 +13518,7 @@ function tasksHTML() {
   const resetTime=cityClockFormat.format(Daily.nextLocalReset(now()));
   const previousRewards=rewards.length?'<section class="sect"><h3>Previous task rewards</h3>'+rewards.map(t=>
     `<div>${t.reward.xp} XP ${collectButton('dclaim',true,false,t.key)}</div>`).join(' ')+'</section>':'';
-  const title=t=>(t.metric==='buildDecor'?'Place '+t.target+' from Parks & Greenery':String(t.text||'City task')).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+  const title=t=>String(t.text||'City task').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
   const rows=tasks.map(t=>`
     <article class="mission-row" data-task="${t.key}">
       <div class="mission-objective"><b>${title(t)}</b><small>${fmt(t.progress)} / ${fmt(t.target)}</small>${dailyTaskProgress({p:t.progress,n:t.target})}</div>
@@ -14770,7 +14731,7 @@ function depotPlan(tn, onlyKey=null, voucherOnly=false) {
   return {queue,selected,fee,stocked,arriving};
 }
 function manualRestock(quoted,onlyKey=null,voucherOnly=false){
-  derive(now());
+  derive();
   const tn=now(),plan=depotPlan(tn,onlyKey,voucherOnly);
   if(voucherOnly && (!plan.selected.length || !plan.selected[0].free)){
     toast('No voucher used. Check which businesses need stock.');return false;
