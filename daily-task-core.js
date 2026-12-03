@@ -263,7 +263,7 @@ function sessionGoals(snapshot,at,events,player='',previous=[]) {
   return best;
 }
 // Daily tasks use local wall time. Economy and shop cycles keep their own clock.
-const LIVE_VERSION=7;
+const LIVE_VERSION=8;
 function localDay(at){
   const day=new Date(at);
   if(day.getHours()<18)day.setDate(day.getDate()-1);
@@ -289,9 +289,9 @@ const liveGroups=[
   ['search','smallTasks',[1,2,3,4],n=>'Complete '+n+' small '+(n===1?'task':'tasks')],
   ['housing','buildHome',[1,2,3],n=>n===1?'Build a home':'Build '+n+' homes'],
   ['business','buildBusiness',[1,2,3],n=>n===1?'Build a business':'Build '+n+' businesses'],
-  ['utilities','buildUtility',[1,2,3],n=>n===1?'Build a power or water utility':'Build '+n+' power or water utilities'],
-  ['move','moveBuilding',[1,2,3],n=>n===1?'Move a building to a new spot':'Move '+n+' different buildings'],
-  ['rotate','rotateBuilding',[1,2,3],n=>n===1?'Rotate an existing building':'Rotate '+n+' different buildings']
+  ['power','expandPower',[1,2],n=>n===1?'Build or upgrade a power source':'Build or upgrade 2 different power sources'],
+  ['water','expandWater',[1,2],n=>n===1?'Build or upgrade a water source':'Build or upgrade 2 different water sources'],
+  ['utilities','expandUtilities',[2],()=>'Build or upgrade both a power source and a water source']
 ];
 const LIVE_TEMPLATES=liveGroups.flatMap(([family,metric,targets,label])=>targets.map((target,i)=>{
   const rank=Math.min(2,i);
@@ -320,23 +320,24 @@ function adaptiveTemplates(profile){
   return LIVE_TEMPLATES.flatMap(template=>{
     const t=clone(template), metric=t.metric;
     const cap={cityOrder:count('businesses'),rushDelivery:count('affordableRushes'),restoreAny:count('stored'),
-      upgradeAny:count('upgradable'),moveBuilding:count('editable'),rotateBuilding:count('editable')}[metric];
+      upgradeAny:count('upgradable')}[metric];
     if(cap!==undefined&&t.target>cap)return [];
     if(metric==='activeSales'){
       if(!Number.isFinite(profile.cpm)||profile.cpm<=0)return [];
       t.target=Math.max(25,Math.round(profile.cpm*t.target/25)*25);
       t.text='Earn '+t.target.toLocaleString('en-AU')+' coins from business sales while playing';
     }
+    if(metric==='expandUtilities'&&count('level')<5)return [];
     if(metric==='freeSpin'&&profile.freeSpinAvailable===false)return [];
     const max={buildAny:2+stage,buildRoad:3+stage,buildDecor:1+Math.min(2,stage),
       buildHome:1+Math.min(2,stage),buildBusiness:1+Math.min(2,stage),
-      buildUtility:1+Math.min(2,stage),smallTasks:2+stage}[metric];
+      expandPower:1+Math.min(1,stage),expandWater:1+Math.min(1,stage),smallTasks:2+stage}[metric];
     if(max!==undefined&&t.target>max)return [];
     return [t];
   });
 }
 // Single-step fallbacks assume the player can build or edit after founding the city.
-const fallbackMetrics=['moveBuilding','rotateBuilding','upgradeAny','cityOrder'];
+const fallbackMetrics=['upgradeAny','cityOrder'];
 function reviseLiveBoard(board,at,profile){
   const valid=new Set(LIVE_TEMPLATES.map(t=>t.metric));
   const keep=task=>task.archived||task.claimed||task.progress>=task.target||valid.has(task.metric);
@@ -357,7 +358,7 @@ function liveBoard(saved,at,player,profile){
   const day=localDay(at);
   if(saved?.day===day&&saved.tasks?.filter(t=>!t.archived).length===10){
     if(saved.version===LIVE_VERSION&&saved.status==='ready')return applyLivePayouts(saved);
-    if(saved.version===5||saved.version===6)return applyLivePayouts(reviseLiveBoard(saved,at,profile));
+    if(saved.version>=5&&saved.version<LIVE_VERSION)return applyLivePayouts(reviseLiveBoard(saved,at,profile));
   }
   const oldCycle=saved&&saved.version<5&&saved.day===Core.cycle(at);
   const carried=oldCycle?(saved.tasks||[]).filter(t=>t.claimed||t.progress>=t.target)

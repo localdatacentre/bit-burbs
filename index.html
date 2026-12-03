@@ -17,7 +17,7 @@
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
 <link rel="preload" as="script" href="./economy-core.js?v=business-balance7">
-<link rel="preload" as="script" href="./daily-task-core.js?v=trading-tasks">
+<link rel="preload" as="script" href="./daily-task-core.js?v=utility-tasks">
 <link rel="preload" as="script" href="./daily-task-session.js">
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
 <style>
@@ -8647,7 +8647,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=business-balance7"></script><script src="./daily-task-core.js?v=trading-tasks"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=business-balance7"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
 <script>
 (async () => {
 'use strict';
@@ -8701,7 +8701,6 @@ function labRestock(tile){const e=labState();e.restocks++;
 function labServicesOK(){const relevant=D?.list?.filter(b=>b.d.type==='home'||ECON[b.t.id])||[];return relevant.length>0&&relevant.every(b=>b.ok&&b.pow&&b.wat);}
 const Daily = window.DailyTasks;
 function dailyCityProfile(){
- const editable=D.list.filter(b=>b.t.id!=='road'&&!isStop(b.t.id)).length;
  const businesses=D.list.filter(b=>ECON[b.t.id]);
  const cpm=businesses.reduce((sum,b)=>sum+(b.ok&&b.pow&&b.wat
    ?Core.gross(b.d,b.t,b.employees??b.workers??0,ECON[b.t.id],businessRates):0),0)*(D.schoolMultiplier||1);
@@ -8711,7 +8710,7 @@ function dailyCityProfile(){
   if(remainingDosh<cost)break;
   remainingDosh-=cost;affordableRushes++;
  }
- return {level:S.level||1,businesses:businesses.length,editable,cpm,affordableRushes,
+ return {level:S.level||1,businesses:businesses.length,cpm,affordableRushes,
   freeSpinAvailable:(S.wheelT||0)+WHEEL_CD<Daily.nextLocalReset(now()),
   stored:(S.storedBuildings||[]).length+Object.values(S.shopItems||{}).reduce((n,v)=>n+(Number(v)||0),0),
   upgradable:D.list.filter(b=>canUp(b.d)&&(b.t.lvl||1)<5).length};
@@ -10032,15 +10031,8 @@ function commitMove(edit,i,j){
   const {source,object,turned}=edit;
   if(object.id==='road' && completesRoadSquare(i,j,source)){toast(roadWidthMessage);return false;}
   if(tileAt(source.i,source.j)!==object||!fpFree(i,j,object.id,turned,source))return false;
-  const direction=Number(turned)||0;
-  const rotated=direction!==(Number(object.turned)||0);
   vacate(source.i,source.j,object);
-  object.turned=direction;occupy(i,j,object);
-  if(object.id!=='road'&&!isStop(object.id)){
-    if(!object.labId)object.labId='existing-'+(++labState().nextId);
-    if(i!==source.i||j!==source.j)dailyAction('moveBuilding',1,object.labId);
-    if(rotated)dailyAction('rotateBuilding',1,object.labId);
-  }
+  object.turned=Number(turned)||0;occupy(i,j,object);
   changed();refreshCityStats();save();snd('build');return true;
 }
 const boostOn = () => S.boostUntil > now();
@@ -10058,6 +10050,17 @@ function upCost(d, level) {
 }
 const stime = (t, d) => (S && S.tut ? 5000 : d.time * 1000 * (1 - .08 * (lvlOf(t) - 1)));
 const hcap = (t, d) => ((S.economyLab?.sizeCatalogueVersion||0)<1?d.beforeSizeResidents||d.residentCapacity:(S.economyLab?.sizeCatalogueVersion||0)<2?d.beforeTowerResidents||d.residentCapacity:(S.economyLab?.sizeCatalogueVersion||0)<3?d.beforeWorkforceResidents||d.residentCapacity:d.residentCapacity)[Math.min(lvlOf(t), UP_MAX) - 1];
+function dailyUtilityExpansion(tile,d){
+  if(d.type!=='util')return;
+  if(d.supP){
+    dailyAction('expandPower',1,tile.labId);
+    dailyAction('expandUtilities',1,'power');
+  }
+  if(d.supW){
+    dailyAction('expandWater',1,tile.labId);
+    dailyAction('expandUtilities',1,'water');
+  }
+}
 function upgrade(i, j) {
   const t = tileAt(i, j); if (!t) return; const d = DEFS[t.id]; if (!canUp(d)) return;
   const L = lvlOf(t); if (L >= UP_MAX) { snd('error'); toast('Already at max level.'); return; }
@@ -10065,7 +10068,7 @@ function upgrade(i, j) {
   if (S.cash < c.coins) { snd('error'); toast('Upgrading costs ' + fmt(c.coins) + ' Coins.'); return; }
   if ((S.deeds || 0) < c.deeds) { snd('error'); toast('You need ' + c.deeds + ' Deed' + (c.deeds > 1 ? 's' : '') + ' for this upgrade.'); return; }
   S.cash -= c.coins; S.deeds = (S.deeds || 0) - c.deeds; t.lvl = L + 1;
-  track('upgrade');if(!t.labId)t.labId='new-'+(++labState().nextId);dailyAction('upgradeAny',1,t.labId);labDevelopment('upgrade:'+t.labId+':'+t.lvl,30*L); popup(i, j, 'LEVEL ' + t.lvl + '!', '#FFE066');
+  track('upgrade');if(!t.labId)t.labId='new-'+(++labState().nextId);dailyAction('upgradeAny',1,t.labId);dailyUtilityExpansion(t,d);labDevelopment('upgrade:'+t.labId+':'+t.lvl,30*L); popup(i, j, 'LEVEL ' + t.lvl + '!', '#FFE066');
   if (typeof confetti === 'function') { const p = P(i + .5, j + .5); confetti(t.lvl >= UP_MAX ? 120 : 40, p.x, p.y - 40); }
   if (typeof snd === 'function') snd(t.lvl >= UP_MAX ? 'maxup' : 'upgrade');
   changed();
@@ -10482,7 +10485,7 @@ function placeAt(i, j, id, fromItem, turned=false) {
     dailyAction('buildAny');
     if(d.type==='home')dailyAction('buildHome');
     if(ECON[id])dailyAction('buildBusiness');
-    if(d.type==='util')dailyAction('buildUtility');
+    dailyUtilityExpansion(tile,d);
   }
   if(parkAndGreeneryIds.includes(id))dailyAction('buildDecor');
   if (fromItem) { S.items[id] = Math.max(0, (S.items[id] || 0) - 1); S.shopItems[id] = Math.max(0, (S.shopItems[id] || 0) - 1); }
