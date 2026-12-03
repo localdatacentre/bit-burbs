@@ -17,7 +17,7 @@
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
 <link rel="preload" as="script" href="./economy-core.js?v=business-balance7">
-<link rel="preload" as="script" href="./daily-task-core.js?v=adaptive6-rewards34">
+<link rel="preload" as="script" href="./daily-task-core.js?v=sales-no-rent">
 <link rel="preload" as="script" href="./daily-task-session.js">
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
 <style>
@@ -8647,7 +8647,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=business-balance7"></script><script src="./daily-task-core.js?v=adaptive6-rewards34"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=business-balance7"></script><script src="./daily-task-core.js?v=sales-no-rent"></script>
 <script>
 (async () => {
 'use strict';
@@ -10466,7 +10466,7 @@ function collectRent(i, j) {
   if (amt < 1) { toast('No rent to collect yet.'); return; }
   S.cash += amt; t.rent = 0;
   if(!t.labId)t.labId='existing-'+(++labState().nextId);
-  dailyAction('rentHomes',1,t.labId);dailyAction('rentCoins',amt); grindAdd(1); snd('coins'); track('rent'); addXP(amt / 25); popup(i, j, '+' + fmt(amt)); changed();
+  grindAdd(1); snd('coins'); track('rent'); addXP(amt / 25); popup(i, j, '+' + fmt(amt)); changed();
 }
 function collectInd(i, j) {
   const t = tileAt(i, j); const amt = Math.floor(t.stock || 0);
@@ -14870,7 +14870,7 @@ function claimMission() { const m = MISSIONS[S.mission || 0]; if (!m || !m[2]())
 const dayNum = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5); };
 const STREAK_REW = [{ k: 'stars', n: 5 }, { k: 'crate', tier: 'steel' }, { k: 'stars', n: 8 }, { k: 'cash', m: 5 }, { k: 'crate', tier: 'steel' }, { k: 'stars', n: 10 }, { k: 'crate', tier: 'steel' }];
 const DAILY_POOL = [
- ['restock','Supply 6 businesses',6],['collect','Collect 4 shop deliveries',4],['upgrade','Upgrade a building',1],['spin','Spin the Lucky Wheel',1],['build','Build 2 new things',2],['road','Place 5 road tiles',5],['crate','Open a crate',1],['rent','Collect rent once',1],['industry','Collect from an industry',1],['collect','Collect 8 shop deliveries',8],['restock','Restock 3 businesses',3],['road','Place 8 road tiles',8]
+ ['restock','Supply 6 businesses',6],['collect','Collect 4 shop deliveries',4],['upgrade','Upgrade a building',1],['spin','Spin the Lucky Wheel',1],['build','Build 2 new things',2],['road','Place 5 road tiles',5],['crate','Open a crate',1],['industry','Collect from an industry',1],['collect','Collect 8 shop deliveries',8],['restock','Restock 3 businesses',3],['road','Place 8 road tiles',8]
 ];
 function checkDaily(){if(S?.economyLab)labSyncTasks();}
 function showDaily() { /* Login rewards are claimed independently in the Daily Rewards tab. */ }

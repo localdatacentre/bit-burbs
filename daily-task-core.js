@@ -283,8 +283,6 @@ const liveGroups=[
   ['upgrade','upgradeAny',[1,2,3,4],n=>'Upgrade '+n+' '+(n===1?'building':'buildings')],
   ['supplies','cityOrder',[1,2,3,4],n=>n===1?'Order a restock':'Restock '+n+' different businesses'],
   ['deliveries','cityDelivery',[1,2,3,4],n=>n===1?'Receive a delivery':'Receive deliveries at '+n+' different businesses'],
-  ['rent','rentHomes',[1,2,3,4],n=>n===1?'Collect rent once':'Collect rent from '+n+' different homes'],
-  ['rent','rentCoins',[50,100,250,500],n=>'Collect '+n+' coins in rent'],
   ['residents','newResidents',[1,2,3,6],n=>'Welcome '+n+' new '+(n===1?'resident':'residents')],
   ['jobs','newJobs',[1,2,3,6],n=>'Fill '+n+' open '+(n===1?'job':'jobs')],
   ['sales','cityCoins',[100,250,500,1000,2000],n=>'Earn '+n.toLocaleString('en-AU')+' coins from sales while playing'],
@@ -322,18 +320,13 @@ function adaptiveTemplates(profile){
   return LIVE_TEMPLATES.flatMap(template=>{
     const t=clone(template), metric=t.metric;
     const cap={cityOrder:count('businesses'),cityDelivery:count('businesses'),sellingStores:count('businesses'),
-      rentHomes:count('homes'),restoreAny:count('stored'),newResidents:count('housingRoom'),
+      restoreAny:count('stored'),newResidents:count('housingRoom'),
       newJobs:count('openJobs'),upgradeAny:count('upgradable')}[metric];
     if(cap!==undefined&&(cap===0||t.target>cap))return [];
-    if(['rentCoins'].includes(metric)&&!count('homes'))return [];
     if(metric==='cityCoins'){
       if(!count('businesses')||!(profile.cpm>0))return [];
       t.target=Math.max(25,Math.round(profile.cpm*[5,10,15,20,25][LIVE_TEMPLATES.filter(x=>x.metric===metric).findIndex(x=>x.id===t.id)]/25)*25);
       t.text='Earn '+t.target.toLocaleString('en-AU')+' coins from sales while playing';
-    }
-    if(metric==='rentCoins'){
-      t.target=Math.max(25,Math.round(count('homes')*[5,10,15,20][LIVE_TEMPLATES.filter(x=>x.metric===metric).findIndex(x=>x.id===t.id)]/25)*25);
-      t.text='Collect '+t.target.toLocaleString('en-AU')+' coins in rent';
     }
     const max={buildAny:2+stage,buildRoad:3+stage,buildDecor:1+Math.min(2,stage),
       buildHome:1+Math.min(2,stage),buildBusiness:1+Math.min(2,stage),smallTasks:2+stage}[metric];
@@ -341,12 +334,29 @@ function adaptiveTemplates(profile){
     return [t];
   });
 }
+function replaceRentTasks(board,at){
+  let changed=false;
+  const tasks=board.tasks.map(task=>{
+    if(task.archived||task.claimed||task.progress>=task.target)return task;
+    const {metric,target}=task;
+    if(metric!=='rentCoins'&&metric!=='rentHomes')return task;
+    changed=true;
+    const earnCoins=metric==='rentCoins';
+    return {...task,
+      id:earnCoins?'city-cityCoins-'+target:'city-sellingStores-1',
+      family:'sales',metric:earnCoins?'cityCoins':'sellingStores',
+      target:earnCoins?target:1,
+      text:earnCoins?'Earn '+target.toLocaleString('en-AU')+' coins from sales while playing':'Make a sale at a business',
+      assignedAt:at,progress:0,seen:[],reward:{...task.reward}};
+  });
+  return changed?{...board,tasks,revision:(board.revision||0)+1}:board;
+}
 function liveBoard(saved,at,player,profile){
   const day=localDay(at);
-  if(saved?.version===LIVE_VERSION&&saved.day===day&&saved.status==='ready'&&saved.tasks?.filter(t=>!t.archived).length===10)return applyLivePayouts(saved);
+  if(saved?.version===LIVE_VERSION&&saved.day===day&&saved.status==='ready'&&saved.tasks?.filter(t=>!t.archived).length===10)return applyLivePayouts(replaceRentTasks(saved,at));
   // Preserve today's existing progress and claims when upgrading from fixed tasks.
   if(saved?.version===5&&saved.day===day&&saved.tasks?.filter(t=>!t.archived).length===10)
-    return applyLivePayouts({...saved,version:LIVE_VERSION});
+    return applyLivePayouts(replaceRentTasks({...saved,version:LIVE_VERSION},at));
   const oldCycle=saved&&saved.version<5&&saved.day===Core.cycle(at);
   const carried=oldCycle?(saved.tasks||[]).filter(t=>t.claimed||t.progress>=t.target)
     .map(t=>({...t,archived:true})):[];
@@ -365,7 +375,7 @@ function liveBoard(saved,at,player,profile){
   }
   // Very young cities may lack ten eligible families. Growth objectives stay
   // achievable by building a first home/business, then using it that same day.
-  for(const metric of ['cityOrder','cityDelivery','rentHomes','sellingStores']){
+  for(const metric of ['cityOrder','cityDelivery','sellingStores']){
     if(families.size===10)break;
     const t=LIVE_TEMPLATES.find(t=>t.metric===metric&&t.target===1);
     if(families.has(t.family))continue;

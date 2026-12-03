@@ -90,3 +90,24 @@ const task=fresh.tasks[0];
 Daily.liveProgress(fresh,task.metric,reset,1);
 assert.equal(task.progress,0);
 
+assert(Daily.LIVE_TEMPLATES.every(t=>t.family!=='rent'));
+const empty=Daily.liveBoard(null,at,'empty',{level:1,businesses:0,homes:0});
+assert.equal(active(empty).length,10);
+
+const rentBoard=structuredClone(fresh);
+const [rentCoins,rentHomes,completedRent]=rentBoard.tasks;
+Object.assign(rentCoins,{family:'rent',metric:'rentCoins',target:300,progress:25});
+Object.assign(rentHomes,{family:'rent',metric:'rentHomes',target:2,progress:0});
+Object.assign(completedRent,{family:'rent',metric:'rentCoins',target:50,progress:50});
+const updated=Daily.liveBoard(rentBoard,at+minute,'fixture');
+const [sales,singleSale]=updated.tasks;
+assert.equal(sales.key,rentCoins.key);
+assert.deepEqual(sales.reward,rentCoins.reward);
+assert.equal(sales.text,'Earn 300 coins from sales while playing');
+assert.equal(singleSale.metric,'sellingStores');
+assert.equal(updated.tasks[2],completedRent);
+assert.deepEqual(updated.tasks.slice(2),rentBoard.tasks.slice(2));
+assert.equal(Daily.liveBoard(updated,at+minute,'fixture'),updated);
+Daily.liveProgress(updated,'cityCoins',at+minute,300);
+assert.equal(sales.progress,300);
+console.log('PASS: rent objectives replaced on existing boards and excluded from new boards');
