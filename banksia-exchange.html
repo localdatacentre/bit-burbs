@@ -1,5 +1,29 @@
 <!doctype html>
-<html lang="en"><head><script>window.BBStage={liveRelease:true};</script><script src="./release-account.js?v=live-pages2"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta id="room-theme" name="theme-color" content="#081426"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>Banksia Exchange · Bit-Burbs</title>
+<html lang="en"><head><script>(function(root){
+'use strict';
+// Normal staffed income after the 20% restock allowance, independent of boosts,
+// stock timers and temporary service outages. Only placed businesses contribute.
+const profiles={"red-ibis":{"jobs":70,"rates":[510,637.5,816.0000000000001,1045.5,1326]},"bakery":{"jobs":3,"rates":[24.3915,30.489375,39.0264,50.00257499999999,63.4179]},"coffee":{"jobs":60,"rates":[420,525,672.0000000000001,860.9999999999999,1092.0000000000002]},"grocery":{"jobs":8,"rates":[56.7525,70.940625,90.804,116.342625,147.5565]},"orbital-gym":{"jobs":35,"rates":[240.21750000000003,300.271875,384.34800000000007,492.445875,624.5655]},"gym":{"jobs":13,"rates":[79.09125,99.86025000000002,127.27050000000001,163.254,206.96550000000005]},"hardware":{"jobs":55,"rates":[360,450,576.0000000000001,738,936]},"cinema":{"jobs":30,"rates":[234.2175,292.771875,374.74800000000005,480.14587499999993,608.9655]},"workshop":{"jobs":45,"rates":[270,337.5,432.00000000000006,553.5,702.0000000000001]},"factory":{"jobs":24,"rates":[228.2175,285.271875,365.148,467.845875,593.3655]},"police":{"jobs":16,"rates":[96,119.99999999999999,153.6,196.79999999999998,249.6]},"fire":{"jobs":12,"rates":[72.4125,90.51562499999999,115.85999999999999,148.44562499999998,188.27249999999998]},"clinic":{"jobs":20,"rates":[120,150,192.00000000000003,245.99999999999997,312]},"gas":{"jobs":50,"rates":[300,375,480,615,780]},"warehouse":{"jobs":220,"rates":[1800,2250.0000000000005,2880,3689.9999999999995,4680]},"skyscraper":{"jobs":120,"rates":[900.19125,1125.2390625,1440.306,1845.3920624999998,2340.49725]},"spindleCycles":{"jobs":10,"rates":[66.41249999999998,83.01562499999999,106.26,136.14562499999997,172.6725]},"sundrop":{"jobs":100,"rates":[906.19125,1132.7390625,1449.9060000000002,1857.6920624999998,2356.0972500000003]},"record":{"jobs":40,"rates":[246.2175,307.77187499999997,393.948,504.74587499999996,640.1655]},"books":{"jobs":4,"rates":[43.10775,53.8846875,68.97240000000001,88.37088750000001,112.08015000000002]},"fishchips":{"jobs":5,"rates":[49.10775,61.3846875,78.5724,100.67088749999999,127.68015000000001]},"space":{"jobs":180,"rates":[1500,1875,2400,3075,3900.0000000000005]}};
+const crateMinutes=[[10,20],[30,50],[75,120],[180,300],[480,720]];
+function cityRate(city){
+ let rate=0;
+ for(const t of city?.tiles||[]){const p=profiles[t?.id];if(!p)continue;
+  const lvl=Math.max(1,Math.min(5,Math.floor(Number(t.lvl)||1)));
+  const hired=Math.max(0,Math.min(p.jobs,Number(t.hired)||0));
+  rate+=p.rates[lvl-1]*hired/p.jobs;
+ }
+ return Number.isFinite(rate)?Math.min(1e10,rate*.8):0;
+}
+function crateRange(tier,low,high,cpm){
+ const minutes=crateMinutes[tier];if(!minutes)return [low,high];
+ const rate=Number.isFinite(cpm)?Math.max(0,cpm):0;
+ return [Math.max(low,Math.round(rate*minutes[0])),Math.max(high,Math.round(rate*minutes[1]))];
+}
+function wheelAmount(tier,floor,cpm){return Math.max(floor,Math.round(Math.max(0,Number.isFinite(cpm)?cpm:0)*[10,30,90][tier]));}
+const api={cityRate,crateRange,wheelAmount,crateMinutes};root.BBCityRewards=api;
+if(typeof module!=='undefined')module.exports=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
+</script><script>window.BBStage={liveRelease:true};</script><script src="./release-account.js?v=live-pages2"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta id="room-theme" name="theme-color" content="#081426"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>Banksia Exchange · Bit-Burbs</title>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/vt323-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <style>
@@ -567,7 +591,7 @@ function crateRoomData(snapshot){
  const state={wallet:{},settings:{},assets:[],listings:[],sales:[],stock:[],history:[]};
  if(!snapshot)return state;
  return Object.assign(state,snapshot.exchangeView||{},{
-  name:snapshot.cityName,wallet:snapshot.wallet,stock:snapshot.stock||[],
+  name:snapshot.cityName,rewardCpm:snapshot.rewardCpm??snapshot.exchangeView?.rewardCpm,wallet:snapshot.wallet,stock:snapshot.stock||[],
   opening:snapshot.opening,accountRef:snapshot.accountRef,crateRevision:snapshot.crateRevision,
   crateInventoryError:snapshot.crateInventoryError||snapshot.exchangeView?.crateInventoryError||null
  });
@@ -893,8 +917,9 @@ if(globalThis.BBStage){
  crateTables[4][0][0]+=8;
  crateTables[4][crateTables[4].length-1]=[2,'dosh',1000];
 }
+function scaledCrateTable(tier){return crateTables[tier].map(row=>{if(row[1]!=='cash')return row;const [low,high]=BBCityRewards.crateRange(tier,row[2],row[3]??row[2],data.rewardCpm);return [row[0],row[1],low,high];});}
 const rewardName=r=>r.kind==='diamond'?models[r.model]:r.kind==='boost'?'10-minute 2× boost':`${fmt(r.amount)} ${{cash:'coins',dosh:'dosh',deeds:r.amount===1?'deed':'deeds',wheelTickets:r.amount===1?'wheel ticket':'wheel tickets'}[r.kind]}`;
-function pick(tier){let roll=Math.random()*100,row=crateTables[tier].find(r=>(roll-=r[0])<0)||crateTables[tier].at(-1);return {kind:row[1],amount:row[3]?row[2]+Math.floor(Math.random()*(row[3]-row[2]+1)):row[2],...(row[1]==='diamond'?{model:featured()}: {})};}
+function pick(tier){let roll=Math.random()*100,row=scaledCrateTable(tier).find(r=>(roll-=r[0])<0)||scaledCrateTable(tier).at(-1);return {kind:row[1],amount:row[3]?row[2]+Math.floor(Math.random()*(row[3]-row[2]+1)):row[2],...(row[1]==='diamond'?{model:featured()}: {})};}
 function rewardArt(r){return r.kind==='diamond'?art(r.model):icon({cash:'cash',dosh:'dosh',deeds:'deed',wheelTickets:'ticket',boost:'boost'}[r.kind]);}
 function openCrate(count=1){
  if(data.opening||![1,3].includes(count)||data.stock[tierIndex]<count)return;
@@ -1049,7 +1074,7 @@ document.addEventListener('click',e=>{
  if(action==='finish-opening'){const opening=data.opening;data.opening=null;try{save();}catch{data.opening=opening;toast('Could not close the reward. Try again.');return;}animation=null;closeModal();render();return;}
  if(action.startsWith('confirm-replace-')){const i=Number(action.split('-').at(-1));if(!data.replaced){data.replaced=true;taskList[i][0]='Trade through Paper Finch Books';taskList[i][2]=0;save();}closeModal();render();return;}
  if(action.startsWith('pack-')||action.startsWith('place-')){const placed=action.startsWith('place-'),id=action.slice(placed?6:5),a=data.assets.find(a=>a.id===id);if(a&&(a.state==='inventory'||a.state==='placed')){a.state=placed?'placed':'inventory';save();}closeModal();render();return;}
- if(action==='crate-odds'){modal(tiers[tierIndex][0]+' · full odds',crateTables[tierIndex].map(r=>`<div class="table-row"><span>${r[1]==='diamond'?models[featured()]:r[1]==='boost'?'10-minute 2× boost':(r[3]?r[2].toLocaleString()+'–'+r[3].toLocaleString():r[2])+' '+({cash:'coins',dosh:'dosh',deeds:'deeds',wheelTickets:'wheel tickets'}[r[1]])}</span><span>${r[0]}%</span></div>`).join(''),[['Close','close-modal',true]]);return;}
+ if(action==='crate-odds'){modal(tiers[tierIndex][0]+' · full odds',scaledCrateTable(tierIndex).map(r=>`<div class="table-row"><span>${r[1]==='diamond'?models[featured()]:r[1]==='boost'?'10-minute 2× boost':(r[3]?r[2].toLocaleString()+'–'+r[3].toLocaleString():r[2])+' '+({cash:'coins',dosh:'dosh',deeds:'deeds',wheelTickets:'wheel tickets'}[r[1]])}</span><span>${r[0]}%</span></div>`).join(''),[['Close','close-modal',true]]);return;}
  if(action==='wheel-odds'){modal('Lucky Wheel · full odds',`<p>15% · 1 restock voucher<br>10% · 2 restock vouchers<br>5% · 6,000 coins<br>10% · 10 dosh<br>5% · 25 dosh<br>10% · 1 deed<br>2% · 2 deeds<br>20% · 1 crate voucher<br>15% · 2 crate vouchers<br>8% · 5 crate vouchers</p>`,[['Close','close-modal',true]]);return;}
  if(action==='wheel-demo'){toast('Wheel layout preview. The approved wheel table is shown in Full odds; this preview does not simulate extra unapproved spins.');return;}
  if(action==='shop-3'&&!data.freeShopClaimed){data.freeShopClaimed=true;data.wallet.cash+=2000;save();render();return;}

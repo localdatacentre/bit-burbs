@@ -16,7 +16,7 @@
 <link rel="preload" as="font" type="font/woff2" href="./fonts/vt323-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
-<link rel="preload" as="script" href="./economy-core.js?v=workforce4">
+<link rel="preload" as="script" href="./economy-core.js?v=restock20">
 <link rel="preload" as="script" href="./daily-task-core.js?v=adaptive6-rewards34">
 <link rel="preload" as="script" href="./daily-task-session.js">
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
@@ -8645,7 +8645,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=random-roll1"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./economy-core.js?v=workforce4"></script><script src="./daily-task-core.js?v=adaptive6-rewards34"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=city-rewards1"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=1"></script><script src="./economy-core.js?v=restock20"></script><script src="./daily-task-core.js?v=adaptive6-rewards34"></script>
 <script>
 (async () => {
 'use strict';
@@ -9345,13 +9345,17 @@ const WHEEL = WHEEL_SECTIONS.flatMap((section, index) =>
   }))
 );
 const WTOT = WHEEL.reduce((sum, prize) => sum + prize.w, 0);
+function scaledWheelPrize(prize) {
+  if(prize.r.k!=='cash')return prize;
+  return {...prize,r:{...prize.r,n:BBCityRewards.wheelAmount(wheelTiers.indexOf(prize.rarity),prize.r.n,BBCityRewards.cityRate(S))}};
+}
 function drawWheelPrize(roll) {
   let threshold = roll * WTOT;
   for (const prize of WHEEL) {
-    if (threshold < prize.w) return prize;
+    if (threshold < prize.w) return scaledWheelPrize(prize);
     threshold -= prize.w;
   }
-  return WHEEL[WHEEL.length - 1];
+  return scaledWheelPrize(WHEEL[WHEEL.length - 1]);
 }
 const WHEEL_CD = 12 * 3600 * 1000;
 const GRIND_D = 14, GRIND_T = 40;
@@ -13698,7 +13702,7 @@ const roomCityFields=['cash','stars','crateVouchers','crates','keys','crateConve
 function cityRoomSnapshot(){
   const projected=window.BBProjectedCrateWallet(S);
   return {
-    cityName:username,stock:roomRecord?.stock,opening:roomRecord?.opening,
+    cityName:username,rewardCpm:BBCityRewards.cityRate(S),stock:roomRecord?.stock,opening:roomRecord?.opening,
     crateRevision:roomRecord?.crateRevision,accountRef:lastExchangeView?.accountRef||sessionStorage.getItem(SAVE_KEY+':exchange-ref'),
     shopClaims:roomRecord?.shopClaims,exchangeView:lastExchangeView,crateInventoryError:projected.crateInventoryError,
     wallet:{cash:S.cash,dosh:S.stars,deeds:S.deeds,restockVouchers:S.restockVouchers||0,
@@ -14175,10 +14179,10 @@ function buildWheel() {
   <footer class="mg-page-foot" aria-hidden="true"></footer>`;
   const odds = Object.entries(WHEEL_RARITIES).map(([rarity, color]) => {
     const prizes = WHEEL.filter(prize => prize.rarity === rarity);
-    const rows = prizes.map(prize => `<div class="orow"><span>${rewLabel(prize.r)}</span><b>${Number((prize.w * 100 / WTOT).toFixed(1))}%</b></div>`).join('');
+    const rows = prizes.map(prize => `<div class="orow"><span>${rewLabel(scaledWheelPrize(prize).r)}</span><b>${Number((prize.w * 100 / WTOT).toFixed(1))}%</b></div>`).join('');
     return `<section><h3 style="border-left-color:${color}">${rarity}</h3>${rows}</section>`;
   }).join('');
-  mgPanel.querySelector('.wheel-content').insertAdjacentHTML('beforeend', `<details class="odds wodds"><summary>See the odds</summary><p>Each spin awards one prize. Chances below are per spin.</p>${odds}</details>`);
+  mgPanel.querySelector('.wheel-content').insertAdjacentHTML('beforeend', `<details class="odds wodds"><summary>See the odds</summary><p>Coin prizes grow with your city’s normal income after restocking. Boosts do not change prizes. Each spin awards one prize. Chances below are per spin.</p>${odds}</details>`);
   $('#ticketArt').appendChild(iconCanvas('ticket', null, 26));
   $('#goldArt').appendChild(iconCanvas('crateVoucher', null, 26));
   updateWheelUI();
