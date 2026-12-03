@@ -31,8 +31,7 @@ function originalGross(d,t,rates){return [1,1.5,2.2].reduce((s,m)=>s+Math.max(1,
 function baseGross(d,t,employees,p,rates){const full=Number.isFinite(p.baseGross)?p.baseGross*(LEVELS[t?.lvl||1]||1):Math.round(originalGross(d,t,rates)*p.factor*1.05*10)/10;const earningStaff=p.earningStaff??p.jobs;return full*clamp(employees,0,earningStaff)/earningStaff;}
 const BUSINESS_EARNINGS_MULTIPLIER=1.2075;
 function gross(d,t,employees,p,rates){return baseGross(d,t,employees,p,rates)*BUSINESS_EARNINGS_MULTIPLIER;}
-// Restocking costs 20% of an unboosted batch at the current staffing and level.
-function fee(d,t,employees,p,rates){return Math.round(gross(d,t,employees,p,rates)*p.stock*.20);}
+function fee(d,t,employees,p,rates){return Math.round(baseGross(d,t,employees,p,rates)*(p.feeStock??p.stock)*p.fee);}
 function configFor(city,config){
  const balanced=city.economyLab?.balanceVersion>=BALANCE_VERSION;
  const ordered=city.economyLab?.sizeCatalogueVersion>=1;

@@ -275,7 +275,7 @@ function wakeCrates(){
  embeddedCrates=window.BBCityRoom.snapshot();
  const next=crateRoomData(embeddedCrates);
  const sameVault=page==='vault'&&tierIndex===0&&!data.opening&&!next.opening&&
-  data.rewardCpm===next.rewardCpm&&data.wallet.crateVouchers===next.wallet.crateVouchers&&data.stock[0]===next.stock[0]&&
+  data.wallet.crateVouchers===next.wallet.crateVouchers&&data.stock[0]===next.stock[0]&&
   data.crateInventoryError===next.crateInventoryError;
  data=next;
  requestedCity=embeddedCrates.cityName;
