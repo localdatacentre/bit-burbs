@@ -23,7 +23,7 @@ for(const [kind,ids]of Object.entries(groups)){
   }
  }
 }
-const ordered={economyLab:{balanceVersion:2,sizeCatalogueVersion:4}},legacy={economyLab:{balanceVersion:2}};
+const ordered={economyLab:{balanceVersion:2,sizeCatalogueVersion:5}},legacy={economyLab:{balanceVersion:2}};
 for(const id of groups.businesses)for(let level=1;level<=5;level++){
  const full=Core.gross(defs[id],{lvl:level},config[id].jobs,config[id],rates);
  const before=Core.gross(defs[id],{lvl:level},previous[id].jobs,previous[id],rates);

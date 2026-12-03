@@ -7,26 +7,26 @@ One resident supplies one job. Jobs stay fixed through business upgrades. Higher
 | Building | Jobs | First-copy coins | Full-staff level-1 gross coins/min |
 |---|---:|---:|---:|
 | Grumbies | 3 | 2200 | 24.39 |
-| Bit-City Library | 4 | 5200 | 43.11 |
-| Tide & Salt Fish Bar | 5 | 7400 | 49.11 |
-| Sprout Market | 8 | 10320 | 56.75 |
-| Spindle Cycles | 10 | 13900 | 66.41 |
-| Fire Station | 12 | 17400 | 72.41 |
-| Police Station | 16 | 25900 | 96.00 |
-| Clinic | 20 | 36000 | 120.00 |
-| Tread Shed Tyres | 24 | 75300 | 228.22 |
-| Flix Cinemas | 30 | 84300 | 234.22 |
-| Orbital Gym | 35 | 115300 | 240.22 |
-| Wax Lane Records | 40 | 133000 | 246.22 |
-| Patch Repairs | 45 | 162000 | 270.00 |
-| Zip Fuel | 50 | 198000 | 300.00 |
-| Ironbark Hardware | 55 | 259200 | 360.00 |
-| Starquacks Coffee | 60 | 352800 | 420.00 |
-| Mick's Burgers | 70 | 489600 | 510.00 |
-| Vertex Offices | 120 | 972200 | 900.19 |
-| Sundrop Pineapple Farm | 100 | 1087400 | 906.19 |
-| Space Ex Rocket Facility | 180 | 2160000 | 1500.00 |
-| Parcel Prime | 220 | 3024000 | 1800.00 |
+| Bit-City Library | 5 | 5200 | 43.11 |
+| Tide & Salt Fish Bar | 6 | 7400 | 49.11 |
+| Sprout Market | 10 | 10320 | 56.75 |
+| Spindle Cycles | 12 | 13900 | 66.41 |
+| Fire Station | 14 | 17400 | 72.41 |
+| Police Station | 19 | 25900 | 96.00 |
+| Clinic | 24 | 36000 | 120.00 |
+| Tread Shed Tyres | 29 | 75300 | 228.22 |
+| Flix Cinemas | 36 | 84300 | 234.22 |
+| Orbital Gym | 42 | 115300 | 240.22 |
+| Wax Lane Records | 48 | 133000 | 246.22 |
+| Patch Repairs | 54 | 162000 | 270.00 |
+| Zip Fuel | 60 | 198000 | 300.00 |
+| Ironbark Hardware | 66 | 259200 | 360.00 |
+| Starquacks Coffee | 72 | 352800 | 420.00 |
+| Mick's Burgers | 84 | 489600 | 510.00 |
+| Vertex Offices | 144 | 972200 | 900.19 |
+| Sundrop Pineapple Farm | 120 | 1087400 | 906.19 |
+| Space Ex Rocket Facility | 216 | 2160000 | 1500.00 |
+| Parcel Prime | 264 | 3024000 | 1800.00 |
 
 ## Housing
 
@@ -47,16 +47,18 @@ One resident supplies one job. Jobs stay fixed through business upgrades. Higher
 
 ## Utilities and pricing
 
-Housing demand grows with capacity: at least 1 power per started 12 residents and 1 water per started 16 residents, retaining any higher model demand. Businesses require at least 1 power per started 8 jobs and 1 water per started 12 jobs. Utility output grows with the existing upgrade multipliers. Level-1 supplies: wind 60 power, solar 150, large solar 400, nuclear 2000; water tower 60 water, pump 250.
+Housing demand grows with capacity: at least 1 power per started 12 residents and 1 water per started 16 residents, retaining any higher model demand. Business power and water demand uses the version 4 workplace sizes. The additional jobs use existing utility capacity. Utility output grows with the existing upgrade multipliers. Level-1 supplies: wind 60 power, solar 150, large solar 400, nuclear 2000; water tower 60 water, pump 250.
 
 Business purchase targets progress from roughly 1.5 to 28 hours of full-staff gross income, with an existing-price floor. Actual net payback is longer because of restock costs and downtime. Upgrades and repeat purchases use the current catalogue quote mechanism. These are simulated design targets, not measured player progression.
 
 ## Save migration and validation
 
-Version 4 retains earlier housing, jobs, supply, demand and earnings rules until historical time has been settled. Then new rules apply. Balances, building levels and paid purchase records are retained. Excess residents stay in the existing returning-resident count. Larger workplaces can require additional housing before reaching full earnings.
+Version 5 retains earlier housing, jobs, supply, demand and earnings rules until historical time has been settled. Then new rules apply. Balances, building levels and paid purchase records are retained. Excess residents stay in the existing returning-resident count. Larger workplaces can require additional housing before reaching full earnings.
 
-Tests cover starter, mid-game, industrial and mixed cities; all five business and housing levels; finite prices and net earnings; partial staffing; offline timing and replay; and idempotent save migration. The mixed simulation supports 1107 jobs with 1410 residents and uses 281 power and 216 water. This checks workforce and utility budgets with valid connections, not pedestrian or road-layout behavior.
+Tests cover starter, mid-game, industrial and mixed cities; all five business and housing levels; finite prices and net earnings; partial staffing; offline timing and replay; and idempotent save migration. The mixed simulation supports 1328 jobs with 1410 residents and uses 281 power and 216 water. This checks workforce and utility budgets with valid connections, not pedestrian or road-layout behavior.
 
 Real-player cohort calibration remains pending an owner-authenticated data read. No iOS payment or new shop items are included in this balance change.
 
-Large-site staffing reduction: prices and full-staff earnings are unchanged. Version-3 saves settle historical time using their prior worker requirements before version 4 applies.
+Large-site staffing reduction: prices and full-staff earnings are unchanged. Version-3 saves settle historical time using their prior worker requirements before the newer rules apply.
+
+Version 5 adds approximately 20% more positions to purchasable businesses beyond the starter bakery. Fully staffed earnings and prices stay the same. Returning version 4 cities settle offline earnings at their previous staffing before hiring into the additional positions.
