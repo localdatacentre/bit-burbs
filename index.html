@@ -16,7 +16,7 @@
 <link rel="preload" as="font" type="font/woff2" href="./fonts/vt323-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
-<link rel="preload" as="script" href="./economy-core.js?v=workforce6">
+<link rel="preload" as="script" href="./economy-core.js?v=business-balance7">
 <link rel="preload" as="script" href="./daily-task-core.js?v=adaptive6-rewards34">
 <link rel="preload" as="script" href="./daily-task-session.js">
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
@@ -8645,7 +8645,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=workforce6"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=workforce6"></script><script src="./economy-core.js?v=workforce6"></script><script src="./daily-task-core.js?v=adaptive6-rewards34"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=business-balance7"></script><script src="./daily-task-core.js?v=adaptive6-rewards34"></script>
 <script>
 (async () => {
 'use strict';
@@ -8775,10 +8775,10 @@ function labDailyClaim(key){
  changed();save();renderSheet(true);
 }
 function migrateSizeCatalogue(){
- if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=6)return false;
+ if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=Core.EARNINGS_CATALOGUE_VERSION)return false;
  // Historical time was settled with the previous staffing and housing rules.
  // Existing levels, money, purchases and residents are never re-created.
- S.economyLab.sizeCatalogueVersion=6;
+ S.economyLab.sizeCatalogueVersion=Core.EARNINGS_CATALOGUE_VERSION;
  derive(); // Excess population is retained by derive() as returningResidents.
  return true;
 }

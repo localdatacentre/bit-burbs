@@ -29,10 +29,16 @@ function migrate(city,defs,config,ms){
 }
 function originalGross(d,t,rates){return [1,1.5,2.2].reduce((s,m)=>s+Math.max(1,Math.round((rates[d.legacyIncomeJobs??d.jobs]||0)*m*(LEVELS[t?.lvl||1]||1))),0);}
 function baseGross(d,t,employees,p,rates){const full=Number.isFinite(p.baseGross)?p.baseGross*(LEVELS[t?.lvl||1]||1):Math.round(originalGross(d,t,rates)*p.factor*1.05*10)/10;const earningStaff=p.earningStaff??p.jobs;return full*clamp(employees,0,earningStaff)/earningStaff;}
-const BUSINESS_EARNINGS_MULTIPLIER=1.2075;
-function gross(d,t,employees,p,rates){return baseGross(d,t,employees,p,rates)*BUSINESS_EARNINGS_MULTIPLIER;}
-// Restocking costs 20% of an unboosted batch at the current staffing and level.
-function fee(d,t,employees,p,rates){return Math.round(gross(d,t,employees,p,rates)*p.stock*.20);}
+const EARNINGS_CATALOGUE_VERSION=7;
+const PREVIOUS_EARNINGS_MULTIPLIER=1.2075;
+const BUSINESS_EARNINGS_MULTIPLIER=PREVIOUS_EARNINGS_MULTIPLIER*.75;
+const RESTOCK_SHARE=.12;
+function gross(d,t,employees,p,rates,multiplier=BUSINESS_EARNINGS_MULTIPLIER){
+ return baseGross(d,t,employees,p,rates)*multiplier;
+}
+function fee(d,t,employees,p,rates){
+ return Math.round(gross(d,t,employees,p,rates)*p.stock*RESTOCK_SHARE);
+}
 function configFor(city,config){
  const balanced=city.economyLab?.balanceVersion>=BALANCE_VERSION;
  const ordered=city.economyLab?.sizeCatalogueVersion>=1;
@@ -63,6 +69,7 @@ function unionMs(ranges){ranges.sort((a,b)=>a[0]-b[0]);let end=-Infinity,sum=0;f
 function settle(city,list,to,config,rates,{offline=false,school=1}={}){
  const e=city.economyLab;if(!e)throw Error('Economy state missing');const from=e.settled;if(!Number.isFinite(to)||to<=from)return {coins:0,minutes:0,clockRollback:to<from};
  const balanced=e.balanceVersion>=BALANCE_VERSION;
+ const earningsMultiplier=e.sizeCatalogueVersion>=EARNINGS_CATALOGUE_VERSION?BUSINESS_EARNINGS_MULTIPLIER:PREVIOUS_EARNINGS_MULTIPLIER;
  config=configFor(city,config);
  // Visible idle cities keep selling at the full rate. Only recent interaction
  // earns operation XP; closing/hiding the game uses the lower away rate.
@@ -70,7 +77,7 @@ function settle(city,list,to,config,rates,{offline=false,school=1}={}){
  const deadline=offline?from:Math.min(to,(e.lastAction||0)+600000);let coins=0,onlineCoins=0;const active=[];
  for(const b of list){const p=config[b.t.id];if(!p)continue;if(!b.t.pr?.length)b.t.pr=[{s:0,o:0}];const pr=b.t.pr[0],ranges=intervals(pr,p.stock*60000,from,to);
   const employees=b.employees??b.workers??0;if(!employees||!b.ok||!b.pow||!b.wat)continue;
-  const rate=gross(b.d,b.t,employees,p,rates)*school;
+  const rate=gross(b.d,b.t,employees,p,rates,earningsMultiplier)*school;
   for(const [lo,hi]of ranges){const fullEnd=Math.max(lo,Math.min(hi,deadline)),full=fullEnd-lo,away=hi-fullEnd;const boost=city.boostUntil||0;const bonusFull=Math.max(0,Math.min(fullEnd,boost)-lo),bonusAway=Math.max(0,Math.min(hi,boost)-fullEnd);const paid=rate*(full+bonusFull+(away+bonusAway)*idleRate)/60000;coins+=paid;onlineCoins+=rate*(full+bonusFull)/60000;if(full>0)active.push([lo,fullEnd]);if(paid>0)b.t.labSold=(b.t.labSold||0)+paid;}
  }
  e.settled=to;const minutes=unionMs(active)/60000;return {coins,minutes,onlineCoins,from,to};
@@ -78,7 +85,7 @@ function settle(city,list,to,config,rates,{offline=false,school=1}={}){
 function award(city,n){n=Math.max(0,Number(n)||0);if(!n)return [];if(city.level>=100){city.xp=Math.min(city.xp||0,need(100)-1);return [];}city.xp=(city.xp||0)+n;const gained=[];while(city.level<100&&city.xp>=need(city.level)){city.xp-=need(city.level);city.level++;if(API.onLevel)API.onLevel(city,city.level);city.stars=(city.stars||0)+2;if(city.level%5===0){city.deeds=(city.deeds||0)+1;city.tickets=(city.tickets||0)+1;}gained.push(city.level);}city.xp=Math.round(city.xp*1000)/1000;return gained;}
 function development(city,key,n,ms){const e=ensure(city,ms);if(e.claims[key])return 0;e.claims[key]=true;const paid=Math.max(0,Math.min(n,100-e.development));e.development+=paid;award(city,paid);return paid;}
 function operation(city,minutes,onlineCoins,ms,services=true){const e=ensure(city,ms),before=e.minutes,after=before+minutes;const first=Math.max(0,Math.min(120,after)-Math.min(120,before));const extra=Math.max(0,Math.min(240,after)-Math.max(120,before));e.minutes=after;e.weekMinutes+=minutes;if(services){e.serviceMinutes=(e.serviceMinutes||0)+minutes;e.weekServiceMinutes=(e.weekServiceMinutes||0)+minutes;}e.onlineCoins+=onlineCoins;const xp=first*6+extra;award(city,xp);return xp;}
-const API={VERSION,BALANCE_VERSION,AWAY_RATE,need,legacyNeed,cycle,week,ensure,migrate,originalGross,gross,fee,configFor,rebalance,intervals,unionMs,settle,award,development,operation};root.LabCore=API;if(typeof module!=='undefined')module.exports=API;
+const API={VERSION,EARNINGS_CATALOGUE_VERSION,BALANCE_VERSION,AWAY_RATE,need,legacyNeed,cycle,week,ensure,migrate,originalGross,gross,fee,configFor,rebalance,intervals,unionMs,settle,award,development,operation};root.LabCore=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof globalThis!=='undefined'?globalThis:this);
 
 
