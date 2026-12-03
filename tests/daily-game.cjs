@@ -121,3 +121,33 @@ assert.equal(board.tasks[0].progress,1);
 Daily.liveProgress(board,'moveBuilding',at,1,'other');
 assert.equal(board.tasks[0].progress,2);
 console.log('PASS: active objectives, ten unique families, saved-board migration and distinct buildings');
+
+const trading = profile=>Daily.adaptiveTemplates(profile).filter(t=>t.metric==='activeSales');
+assert.deepEqual(trading({cpm:6000}).map(t=>t.target),[60000,90000,120000]);
+assert.equal(trading({cpm:0}).length,0);
+assert.deepEqual(Daily.adaptiveTemplates({affordableRushes:1}).filter(t=>t.metric==='rushDelivery').map(t=>t.target),[1]);
+
+vm.runInContext(html.slice(html.indexOf('function labAccrue('),html.indexOf('function labTouch(')),context);
+vm.runInContext(html.slice(html.indexOf('function rushDelivery('),html.indexOf('const bizAcc =')),context);
+run(`function labServicesOK(){return true;}
+function stockDuration(){return 150*60000;}
+function eventPts(){}function track(){}
+const EVENT={perDelivery:1};
+D.cap=S.pop=0;tile.labId='test-shop';
+const taskDay=Daily.localDay(now());
+S.dailyGenerated={day:taskDay,version:Daily.LIVE_VERSION,status:'ready',revision:0,tasks:[
+ {metric:'activeSales',target:10000,progress:0,assignedAt:now()},
+ {metric:'rushDelivery',target:2,progress:0,assignedAt:now()}
+]};
+S.economyLab.settled=now()-60000;S.economyLab.lastAction=now();
+tile.pr[0]={s:now()+60000,o:0};
+labAccrue(now(),true);`);
+assert.equal(run('S.dailyGenerated.tasks[0].progress'),0);
+context.time+=60000;
+run('labAccrue(now(),false)');
+assert(run('S.dailyGenerated.tasks[0].progress>0'));
+run('deliverProduct(tile,tile.pr[0],0,now())');
+assert.equal(run('S.dailyGenerated.tasks[1].progress'),0);
+run('rushDelivery(tile,tile.pr[0],0,now());rushDelivery(tile,tile.pr[0],0,now())');
+assert.equal(run('S.dailyGenerated.tasks[1].progress'),1);
+console.log('PASS: city-scaled sales, foreground-only credit, and distinct paid rushes');

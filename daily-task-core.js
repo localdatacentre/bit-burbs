@@ -282,6 +282,8 @@ const liveGroups=[
   ['decoration','buildDecor',[1,2,3],n=>n===1?'Place something from Parks & Greenery':'Place '+n+' items from Parks & Greenery'],
   ['upgrade','upgradeAny',[1,2,3],n=>n===1?'Upgrade a building':'Upgrade '+n+' different buildings'],
   ['supplies','cityOrder',[1,2,3,4],n=>n===1?'Order stock for a business':'Order stock for '+n+' different businesses'],
+  ['rush','rushDelivery',[1,2],n=>n===1?'Rush a stock delivery':'Rush stock for 2 different businesses'],
+  ['sales','activeSales',[10,15,20],n=>'Earn '+n+' minutes of normal sales while playing'],
   ['restore','restoreAny',[1,2,3],n=>n===1?'Place something from My Items':'Place '+n+' items from My Items'],
   ['bonus','freeSpin',[1],()=>'Use a free Lucky Wheel spin'],
   ['search','smallTasks',[1,2,3,4],n=>'Complete '+n+' small '+(n===1?'task':'tasks')],
@@ -317,9 +319,14 @@ function adaptiveTemplates(profile){
   const stage=Math.min(3,Math.floor(Math.max(0,count('level')-1)/15));
   return LIVE_TEMPLATES.flatMap(template=>{
     const t=clone(template), metric=t.metric;
-    const cap={cityOrder:count('businesses'),restoreAny:count('stored'),
+    const cap={cityOrder:count('businesses'),rushDelivery:count('affordableRushes'),restoreAny:count('stored'),
       upgradeAny:count('upgradable'),moveBuilding:count('editable'),rotateBuilding:count('editable')}[metric];
     if(cap!==undefined&&t.target>cap)return [];
+    if(metric==='activeSales'){
+      if(!Number.isFinite(profile.cpm)||profile.cpm<=0)return [];
+      t.target=Math.max(25,Math.round(profile.cpm*t.target/25)*25);
+      t.text='Earn '+t.target.toLocaleString('en-AU')+' coins from business sales while playing';
+    }
     if(metric==='freeSpin'&&profile.freeSpinAvailable===false)return [];
     const max={buildAny:2+stage,buildRoad:3+stage,buildDecor:1+Math.min(2,stage),
       buildHome:1+Math.min(2,stage),buildBusiness:1+Math.min(2,stage),

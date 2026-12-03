@@ -17,7 +17,7 @@
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
 <link rel="preload" as="script" href="./economy-core.js?v=business-balance7">
-<link rel="preload" as="script" href="./daily-task-core.js?v=hands-on7">
+<link rel="preload" as="script" href="./daily-task-core.js?v=trading-tasks">
 <link rel="preload" as="script" href="./daily-task-session.js">
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
 <style>
@@ -8647,7 +8647,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=business-balance7"></script><script src="./daily-task-core.js?v=hands-on7"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=business-balance7"></script><script src="./daily-task-core.js?v=trading-tasks"></script>
 <script>
 (async () => {
 'use strict';
@@ -8675,9 +8675,10 @@ function labAccrue(to=now(),offline=false){
   const room=Math.max(0,D.cap-S.pop);
   const hiring=room>0 && D.list.some(b=>b.works && b.employees<b.jobCapacity);
   const nextArrival=(Math.floor(from/interval)+1)*interval;
-  const end=Math.min(to,boundary,hiring?nextArrival:Infinity);
+  const end=Math.min(to,boundary,Daily.nextLocalReset(from),hiring?nextArrival:Infinity);
   const result=Core.settle(S,D.list,end,ECON,businessRates,{offline,school:D.schoolMultiplier||1});
   total+=result.coins;
+  if(!offline&&!document.hidden&&result.coins>0)dailyAction('activeSales',result.coins,null,end-1);
   if(result.minutes>0){Core.operation(S,result.minutes,result.onlineCoins,end-1,labServicesOK());}
   const ticks=Math.floor(end/interval)-Math.floor(from/interval);
   const arrivals=Math.min(room,ticks*3);
@@ -8701,7 +8702,16 @@ function labServicesOK(){const relevant=D?.list?.filter(b=>b.d.type==='home'||EC
 const Daily = window.DailyTasks;
 function dailyCityProfile(){
  const editable=D.list.filter(b=>b.t.id!=='road'&&!isStop(b.t.id)).length;
- return {level:S.level||1,businesses:D.list.filter(b=>ECON[b.t.id]).length,editable,
+ const businesses=D.list.filter(b=>ECON[b.t.id]);
+ const cpm=businesses.reduce((sum,b)=>sum+(b.ok&&b.pow&&b.wat
+   ?Core.gross(b.d,b.t,b.employees??b.workers??0,ECON[b.t.id],businessRates):0),0)*(D.schoolMultiplier||1);
+ const rushCosts=businesses.map(b=>Math.ceil(ECON[b.t.id].delivery/20)).sort((a,b)=>a-b);
+ let remainingDosh=S.stars||0,affordableRushes=0;
+ for(const cost of rushCosts){
+  if(remainingDosh<cost)break;
+  remainingDosh-=cost;affordableRushes++;
+ }
+ return {level:S.level||1,businesses:businesses.length,editable,cpm,affordableRushes,
   freeSpinAvailable:(S.wheelT||0)+WHEEL_CD<Daily.nextLocalReset(now()),
   stored:(S.storedBuildings||[]).length+Object.values(S.shopItems||{}).reduce((n,v)=>n+(Number(v)||0),0),
   upgradable:D.list.filter(b=>canUp(b.d)&&(b.t.lvl||1)<5).length};
@@ -14691,7 +14701,7 @@ function rushAll(quoted) {
   const tn = now(), { orders, cost } = pendingRush(tn);
   if (!cost || quoted !== cost || S.stars < cost) { updateHUD(); return; }
   S.stars -= cost;
-  for (const [t,p,k] of orders) deliverProduct(t,p,k,tn);
+  for (const [t,p,k] of orders) rushDelivery(t,p,k,tn);
   snd('confirm'); changed(); save(); updateHUD(); renderCard(true);
 }
 function rushProd(i,j,k,quoted){
@@ -14700,8 +14710,13 @@ function rushProd(i,j,k,quoted){
   const cost=rushCost(t,k,tn);
   if(!cost || cost!==quoted || S.stars<cost)return;
   S.stars-=cost;
-  deliverProduct(t,p,k,tn);
+  rushDelivery(t,p,k,tn);
   snd('confirm');changed();save();updateHUD();
+}
+function rushDelivery(t,p,k,tn){
+  deliverProduct(t,p,k,tn);
+  if(!t.labId)t.labId='existing-'+(++labState().nextId);
+  dailyAction('rushDelivery',1,t.labId,tn);
 }
 function deliverProduct(t,p,k,tn){
   p.s=Math.max(tn,p.s)+stockDuration(t);p.o=0;
