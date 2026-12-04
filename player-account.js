@@ -65,9 +65,12 @@
       }
       function show(next) {
         mode=next;pendingEmail=false;form.reset();fields.replaceChildren();nav.replaceChildren();status.textContent='';
-        const [title,intro,label]=copy[mode];heading.textContent=title;form.querySelector('[data-intro]').textContent=intro;
-        if(mode==='login'&&!mailAvailable)form.querySelector('[data-intro]').textContent='Sign in to your existing city. Account email is temporarily unavailable.';
-        if(mode==='signup'&&guestSignup)form.querySelector('[data-intro]').textContent='To bring your local city, open the verification link in this browser. An existing online save always opens first.';
+        const [title,intro,label]=copy[mode],description=form.querySelector('[data-intro]');
+        heading.textContent=title;
+        description.textContent=intro;
+        if(mode==='login'&&!mailAvailable)description.textContent='New accounts and password resets are paused. Sign in to an existing city or play on this device.';
+        if(mode==='signup'&&guestSignup)description.textContent='To bring your local city, open the verification link in this browser. An existing online save always opens first.';
+        if(['login','signup','link','legacy'].includes(mode))description.textContent+=' All beta progress resets at launch.';
         submit.hidden=false;submit.textContent=label;
         if(mode==='login'||mode==='forgot')input('login','Username or email','text','username',cityName);
         if(['signup','link','legacy'].includes(mode)){

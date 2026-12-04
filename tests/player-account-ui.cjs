@@ -81,6 +81,7 @@ function fixture(fragment = '') {
   const token = 'a'.repeat(64), cityKey = 'c'.repeat(32), password = 'fixture password only';
   const partial = fixture();
   const endPartial = partial.start({allowGuest:true,mailAvailable:false});
+  assert.match(partial.form().querySelector('[data-intro]').textContent,/New accounts and password resets are paused/);
   assert(partial.field('password'),'existing account login remains available during an email outage');
   const actions = partial.form().querySelectorAll('button').map(el=>el.textContent);
   assert(!actions.includes('Create player account') && !actions.includes('Forgot password?'));
@@ -88,6 +89,7 @@ function fixture(fragment = '') {
   const signup = fixture();
   const endSignup = signup.start({allowGuest: true});
   signup.click('Create player account');
+  assert.match(signup.form().querySelector('[data-intro]').textContent,/All beta progress resets at launch/);
   assert.equal(signup.field('password').minLength, 12);
   assert.equal(signup.field('email').autocomplete, 'email');
   signup.set({name: ' DEMO ', email: ' demo@example.test ', password});

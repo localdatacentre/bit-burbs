@@ -59,7 +59,11 @@ async function setup(profile={emailAccounts:true,signIn:true}){
  assert((await vm.runInContext('choosePlayerCity(null)',unconfigured.ctx)).legacy);
  // Check the same signed-out, guest and expired-session recovery branches used after a PWA reload.
  const bootstrap=await fs.promises.readFile(path.join(root,'service-worker.js'),'utf8');
- assert(bootstrap.includes('./player-account.js?v=email2'));
+ const accountScript=html.match(/<script src="(\.\/player-account\.js\?v=[^"]+)"/);
+ assert(accountScript && bootstrap.includes("'"+accountScript[1]+"'"),'installed app precaches the active account dialog');
+ const legacyEntry=section('async function chooseCity(){','if(namedPlay){');
+ assert(!legacyEntry.includes('value="create"')&&!legacyEntry.includes('create:true'),'fallback accepts existing keys and device-only play without creating an unverified cloud city');
+ assert(legacyEntry.includes('All beta progress resets')&&section('function settingsHTML()', "sheetEl.addEventListener").includes('All beta progress resets'),'legacy entry and returning players can see the launch reset');
  assert(html.includes("sessionEnd<=Date.now()"));assert(html.includes("expired.status=401"));
  assert(html.includes("localStorage.removeItem(localGuestFlag);localStorage.removeItem(lastUser);location.reload()"));
  console.log('PASS guest transfer, cloud priority, legacy avatar, multiple devices, signed-in identity, email outage, guest entry and installed app assets');
