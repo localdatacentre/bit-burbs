@@ -41,7 +41,9 @@ const sum=(a,key)=>a.reduce((n,id)=>n+key(id),0);
 assert(sum(groups.businesses,id=>config[id].jobs)>sum(groups.businesses,id=>previous[id].jobs));
 // Run the real housing/staff derivation on an old city through migration.
 Object.assign(ctx,{Core,ECON:config,Uint8Array,Float32Array});
-vm.runInContext(`const N=64,UP_MAX=5;let S={pop:25,cash:1234,stars:50,level:10,xp:12,tiles:[{id:'aptS',lvl:1},{id:'wind',lvl:1},{id:'wtower',lvl:1},{id:'bakery',lvl:1,hired:3}],economyLab:{balanceVersion:2,settled:12345}};let D={};const roadRequired=()=>false,roadNearFP=()=>true,upMul=()=>1,lvlOf=t=>t.lvl||1,schoolBonusPct=()=>0,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),dailyAction=()=>{};const document={hidden:true};const isBiz=d=>['shop','ind','svc'].includes(d.type);`,ctx);
+vm.runInContext(`const N=64,UP_MAX=5;let S={pop:25,cash:1234,stars:50,level:10,xp:12,tiles:[{id:'aptS',lvl:1},{id:'wind',lvl:1},{id:'wtower',lvl:1},{id:'bakery',lvl:1,hired:3}],economyLab:{balanceVersion:2,settled:12345}};let D={};const roadRequired=()=>false,roadNearFP=()=>true,upMul=t=>[1,1,1.25,1.6,2.05,2.6][t.lvl||1],lvlOf=t=>t.lvl||1,schoolBonusPct=()=>0,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),dailyAction=()=>{};const document={hidden:true};const isBiz=d=>['shop','ind','svc'].includes(d.type);`,ctx);
+const utilityNotices=html.slice(html.indexOf('function utilityNotices('),html.indexOf('let noticeShopSchedule'));
+vm.runInContext(utilityNotices,ctx);
 const hcap=html.match(/^const hcap = .*;$/m)[0];
 const jobStart=html.indexOf('function jobCapacity('),jobEnd=html.indexOf('\n',jobStart);
 const deriveStart=html.indexOf('function derive('),deriveEnd=html.indexOf('const info =',deriveStart);

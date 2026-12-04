@@ -15,9 +15,39 @@ for(const [name,tiles,pop]of scenarios){
  const capital=tiles.reduce((n,t)=>n+quotes[t.id].first,0);
  console.log('CITY',JSON.stringify({name,capital,population:pop,jobs:run('D.jobs'),power:run('D.useP'),water:run('D.useW')}));
 }
+// Check both connected demand and delivered amounts. A shortage can reduce
+// delivered power even when power demand is below the available generation.
+function runCity(tiles,pop,version){
+ ctx.fixture=tiles.map(t=>({...t}));
+ ctx.population=pop;
+ ctx.version=version;
+ run('S.tiles=fixture;S.pop=population;S.returningResidents=0;S.economyLab.sizeCatalogueVersion=version;derive();');
+}
+function demand(){
+ return JSON.parse(run('JSON.stringify([D.utilities.powerDemand,D.utilities.waterDemand])'));
+}
+const current=Core.UTILITY_CATALOGUE_VERSION;
+const measured=[[30,30],[250,225],[424,385]];
+for(const [i,[name,tiles,pop]] of scenarios.entries()){
+ runCity(tiles,pop,current);
+ assert.deepEqual(demand(),measured[i],name+' current demand');
+ if(name==='industrial'){
+  assert(run('D.utilities.water&&!D.utilities.power'));
+  assert(run('D.useW<D.utilities.waterDemand'));
+  run("S.tiles.find(t=>t.id==='pump').lvl=3;derive();");
+  assert.equal(run('D.supW'),400);
+ }
+ assert(run('D.list.every(b=>b.pow&&b.wat)'),name+' supported');
+ assert.equal(run('D.cap'),pop);
+ assert.equal(run('D.employed'),Math.min(pop,run('D.jobs')));
+}
+runCity([{id:'hall',lvl:1}],0,current);
+assert.deepEqual(demand(),[0,0]);
+assert.equal(run('D.utilities.power||D.utilities.water'),false);
 const homes=Object.keys(defs).filter(id=>defs[id].type==='home');
 const businesses=Object.keys(config).filter(id=>id!=='gym');
 ctx.fixture=[...homes.map(id=>({id,lvl:5})),...businesses.map(id=>({id,lvl:1})),{id:'nuclear',lvl:1},{id:'pump',lvl:1}];
+const mixedCity=ctx.fixture.map(t=>({...t}));
 ctx.population=homes.reduce((n,id)=>n+defs[id].residentCapacity[4],0);
 run('S.tiles=fixture;S.pop=population;S.returningResidents=0;S.economyLab.sizeCatalogueVersion=8;derive();');
 assert(run('D.cap>=D.jobs'),'One upgraded home of each type must support every business once');
@@ -44,6 +74,18 @@ assert.equal(config.skyscraper.jobs,151);
 
 assert.equal(config.sundrop.jobs,126);
 
+// A catalogue-wide city needs expanded water infrastructure after v8.
+runCity(mixedCity,1410,current);
+assert.deepEqual(demand(),[1185,1080]);
+assert.equal(run('D.utilities.power'),false);
+assert.equal(run('D.utilities.water'),true);
+assert.equal(run('S.pop+S.returningResidents'),1410);
+run("S.tiles.find(t=>t.id==='pump').lvl=5;S.tiles.push({id:'pump',lvl:4});derive();");
+assert.equal(run('D.supW'),1163);
+assert.equal(run('D.cap'),1410);
+assert.equal(run('D.employed'),1396);
+assert.equal(run('D.utilities.water'),false);
+
 // An existing city fills the additional positions on migration, exactly once.
 run('S.economyLab.sizeCatalogueVersion=5;derive();');
 const employedBefore=run('D.employed');
@@ -69,18 +111,24 @@ ctx.fixture=scenarios[1][1].map(t=>t.id==='nuclear'?{...t,id:'wind'}:{...t});
 run('S.tiles=fixture;S.pop=360;S.returningResidents=0;S.economyLab.sizeCatalogueVersion=7;derive();');
 assert.equal(run('D.useP'),60);
 assert(run('D.list.every(b=>b.pow&&b.wat)'));
-const waterDemand=run('D.list.reduce((n,b)=>n+b.waterDemand,0)');
+assert.deepEqual(demand(),[60,45]);
+run('S.economyLab.sizeCatalogueVersion=8;derive();');
+assert.deepEqual(demand(),[165,45]);
+assert.equal(run('D.utilities.power'),true);
 const money=run('S.cash');
 assert.equal(run('migrateSizeCatalogue()'),true);
-assert.equal(run('D.list.reduce((n,b)=>n+b.powerDemand,0)'),165);
-assert.equal(run('D.list.reduce((n,b)=>n+b.waterDemand,0)'),waterDemand);
+assert.deepEqual(demand(),[250,225]);
 assert(run('D.list.some(b=>!b.pow)'));
 assert.equal(run('S.pop+S.returningResidents'),360);
 assert.equal(run('S.cash'),money);
-run("S.tiles.push({id:'solar',lvl:1});derive();");
+run("S.tiles.push({id:'solar2',lvl:1});derive();");
 assert(run('D.list.every(b=>b.pow&&b.wat)'));
 assert.equal(run('S.pop'),360);
 assert.equal(run('D.employed'),run('D.jobs'));
 assert.equal(run('migrateSizeCatalogue()'),false);
 assert(run("resourceDemand({lvl:5},DEFS.space).pw>resourceDemand({lvl:1},DEFS.space).pw"));
-console.log('PASS old grid migration, power shortages, and recovery after adding generation');
+// Catalogue cards quote the same level-one quantities as placed buildings.
+run("buildTab='businesses';copies=0;");
+const catalogue=run('buildHTML()');
+assert.match(catalogue,/3 jobs · 5 power · 5 water/);
+console.log('PASS old grid migration, demand versus delivery, starter headroom, water and power expansion, and catalogue quotes');

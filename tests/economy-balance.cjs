@@ -47,7 +47,7 @@ const a=setup(),b=setup();let total=0;for(let n=1;n<=120;n++)total+=C.settle(a.c
 assert.equal(C.need(99),Math.round(60+5.7*99**1.34));assert.equal(C.cycle(Date.parse('2026-11-17T07:59:59Z')),'2026-11-16');assert.equal(C.cycle(at),'2026-11-17');
 for(const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))new vm.Script(m[1]);
 assert(html.includes('Core.rebalance(S,ECON,S.economyLab.settled)'));assert(html.includes('return Math.floor(paid / 10)'));assert(html.includes('betaSync.sync(raw)'));
-assert(html.includes('./economy-core.js?v=power-demand8'));assert(fs.readFileSync(require('node:path').join(__dirname,'../service-worker.js'),'utf8').includes('./economy-core.js?v=power-demand8'));
+assert(html.includes('./economy-core.js?v=utility-demand9'));assert(fs.readFileSync(require('node:path').join(__dirname,'../service-worker.js'),'utf8').includes('./economy-core.js?v=utility-demand9'));
 console.log('PASS: 115 business levels, proportional staffing, full visible idle pay, active-only XP, 50% offline capped by stock, boost/delivery timing, blockers, legacy settlement, fraction-preserving idempotent migration, no balance/XP reset, replay resistance, Brisbane reset, PWA version pairing, script syntax and 10% refunds');
 module.exports={C,config,defs:ctx.defs,quotes:ctx.quotes,rates};
 
