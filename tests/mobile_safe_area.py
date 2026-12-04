@@ -714,11 +714,48 @@ def check_small_tasks(browser, base):
     context.close()
 
 
+def check_beta_account_entry(browser, base):
+    # The game may open an existing city while mail is down. New cloud cities
+    # require verification even if the account service is unreachable.
+    for width, height in ((390, 844), (1366, 850)):
+        for availability in ("working", "paused", "offline"):
+            context = browser.new_context(viewport={"width": width, "height": height},
+                                          is_mobile=width < 500, has_touch=width < 500,
+                                          service_workers="block")
+            page = context.new_page()
+            page.route("https://**/*", lambda route: route.abort())
+            if availability != "offline":
+                page.route("**/api/player-account", lambda route: route.fulfill(
+                    json={"signIn": True, "emailAccounts": availability == "working"},
+                    headers={"Access-Control-Allow-Origin": "*",
+                             "Access-Control-Allow-Headers": "Content-Type",
+                             "Access-Control-Allow-Methods": "POST, OPTIONS"}))
+            page.goto(base, wait_until="domcontentloaded")
+            dialog = page.locator("dialog[open]")
+            dialog.wait_for()
+            create = dialog.get_by_role("button", name="Create player account", exact=True)
+            if availability == "working":
+                create.click()
+                assert dialog.get_by_label("Email", exact=True).is_visible()
+            elif availability == "paused":
+                assert "New accounts and password resets are paused" in dialog.inner_text()
+                assert not create.count()
+            else:
+                assert not dialog.get_by_role("button", name="Create city").count()
+                assert dialog.get_by_role("button", name="Log in", exact=True).is_visible()
+            assert "All beta progress resets" in dialog.inner_text()
+            assert dialog.get_by_role("button", name="Play on this device").is_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            context.close()
+    print("Beta account entry passed on phone and desktop, with email ready, paused and offline", flush=True)
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(root))) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(executable_path=which("google-chrome") or which("chromium"))
+        check_beta_account_entry(browser, f"http://127.0.0.1:{server.server_port}")
         check_small_tasks(browser, f"http://127.0.0.1:{server.server_port}")
         check_placement(browser, f"http://127.0.0.1:{server.server_port}")
         context = browser.new_context(is_mobile=True, has_touch=True, service_workers="block")
