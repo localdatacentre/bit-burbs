@@ -35,7 +35,7 @@
     legacy:['Open legacy city','Use your original username and city recovery key.','Open city']
   };
 
-  function dialog({mode='login',token,cityName='',cityKey='',open,allowGuest=false,cancel=false}) {
+  function dialog({mode='login',token,cityName='',cityKey='',open,allowGuest=false,cancel=false,mailAvailable=true,guestSignup}) {
     return new Promise(resolve=>{
       const d=document.createElement('dialog');
       d.className='player-account-dialog';d.setAttribute('aria-labelledby','player-account-heading');
@@ -66,6 +66,8 @@
       function show(next) {
         mode=next;pendingEmail=false;form.reset();fields.replaceChildren();nav.replaceChildren();status.textContent='';
         const [title,intro,label]=copy[mode];heading.textContent=title;form.querySelector('[data-intro]').textContent=intro;
+        if(mode==='login'&&!mailAvailable)form.querySelector('[data-intro]').textContent='Sign in to your existing city. Account email is temporarily unavailable.';
+        if(mode==='signup'&&guestSignup)form.querySelector('[data-intro]').textContent='To bring your local city, open the verification link in this browser. An existing online save always opens first.';
         submit.hidden=false;submit.textContent=label;
         if(mode==='login'||mode==='forgot')input('login','Username or email','text','username',cityName);
         if(['signup','link','legacy'].includes(mode)){
@@ -78,11 +80,13 @@
         }
         if(mode==='legacy'||(mode==='link'&&!cityKey))input('cityKey','Original city recovery key','password','off');
         if(mode==='login'){
-          button('Create player account',()=>show('signup'));
-          button('Forgot password?',()=>show('forgot'));
+          if(mailAvailable){
+            button('Create player account',()=>show('signup'));
+            button('Forgot password?',()=>show('forgot'));
+          }
           button('Open legacy city with a key',()=>show('legacy'));
         }
-        if(mode==='legacy')button('Link a legacy city to email',()=>show('link'));
+        if(mode==='legacy'&&mailAvailable)button('Link a legacy city to email',()=>show('link'));
         if(mode==='signup')button('Link an existing city',()=>show('link'));
         if(mode!=='login'&&!cancel)button('Back to sign in',()=>show('login'));
         if(allowGuest)button('Play on this device',()=>finish({guest:true}));
@@ -119,11 +123,13 @@
         status.textContent='Connecting…';
         try {
           if(mode==='signup'||mode==='link'){
-            await request('signup',{name,email,password,...(mode==='link'?{cityKey:legacyKey}:{})});sent();
+            await request('signup',{name,email,password,...(mode==='link'?{cityKey:legacyKey}:{})});
+            if(mode==='signup'&&guestSignup)guestSignup(name);
+            sent();
           }else if(mode==='forgot'){await request('forgot',{login});sent();}
           else{
             const result=mode==='legacy'?{name,code:legacyKey}:mode==='login'?await request('login',{login,password}):await request(mode,{token,password});
-            const city=await open(result,mode!=='legacy');finish(city);
+            const city=await open(result,mode!=='legacy',mode);finish(city);
           }
         }catch(error){status.textContent=error.message;}
         finally{busy=false;form.removeAttribute('aria-busy');for(const b of form.querySelectorAll('button'))b.disabled=false;}

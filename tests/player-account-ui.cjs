@@ -79,6 +79,12 @@ function fixture(fragment = '') {
 
 (async () => {
   const token = 'a'.repeat(64), cityKey = 'c'.repeat(32), password = 'fixture password only';
+  const partial = fixture();
+  const endPartial = partial.start({allowGuest:true,mailAvailable:false});
+  assert(partial.field('password'),'existing account login remains available during an email outage');
+  const actions = partial.form().querySelectorAll('button').map(el=>el.textContent);
+  assert(!actions.includes('Create player account') && !actions.includes('Forgot password?'));
+  partial.click('Play on this device'); assert.equal((await endPartial).guest,true);
   const signup = fixture();
   const endSignup = signup.start({allowGuest: true});
   signup.click('Create player account');
