@@ -2,7 +2,7 @@
 
 First review batch: six existing buildings reimagined as a cohesive Australian neighbourhood. These are review-only alternatives. No live model, approval record, save, footprint, price, job count or economy setting has been changed.
 
-Open `model-viewer/concepts/index.html` through the repository's static host. The gallery works independently of player login. Each card rotates through front, right, rear and left; the global lighting control switches all models between day and night.
+Open the [Bit-Burbs concept studio](https://bit-burbs-banksia-playtest.enchantingdish1.chatgpt.site/admin/concepts/) and select a study to inspect its four rotations in daylight or at night. Previous gallery links open the same studio.
 
 | Existing building | Concept direction | Existing footprint |
 | --- | --- | --- |
@@ -31,4 +31,4 @@ All six designs are awaiting owner review. They are not marked approved and are 
 - Contact sheet visually inspected for four-side silhouette, clipped geometry and roof/door alignment.
 - Existing approved live artwork baseline check passes.
 
-The parent task performs mobile browser QA and publishes the concept gallery separately from live model replacements.
+The studio tracks review and promotion for each study.

@@ -318,6 +318,7 @@ def check_single_taps(page, session, base):
             if tiles[i] and tiles[i]['id'] == 'road':
                 tiles[i] = None
     requests = []
+    fixture_key = 'ab' * 16
 
     def account(route):
         if route.request.method == 'OPTIONS':
@@ -329,13 +330,17 @@ def check_single_taps(page, session, base):
         action = route.request.post_data_json['action']
         requests.append(action)
         data = {'name': 'fixture', 'progress': 'fixture', 'revision': '1'}
+        if action == 'capabilities':
+            data = {'emailAccounts': False}
         if action == 'username':
-            data.update(city=city, code='fixture-code', crateExchange={
+            assert route.request.post_data_json['code'] == fixture_key
+            data.update(city=city, code=fixture_key, crateExchange={
                 'stock': [3, 0, 0, 0, 0], 'revision': 2, 'opening': None,
             })
         route.fulfill(json=data, headers={'access-control-allow-origin': '*'})
 
     page.route('**/api/live-city', account)
+    page.route('**/api/player-account', account)
     # A migrated, signed-in city can show its building-storage or welcome
     # notice at startup. Acknowledge the same buttons a player would tap.
     def acknowledge(notice_button):
@@ -347,6 +352,7 @@ def check_single_taps(page, session, base):
     page.add_locator_handler(page.locator('#modal.show #modalOk'), acknowledge)
     page.goto(base + '/', wait_until='domcontentloaded')
     page.locator('#betaUsername').fill('fixture')
+    page.locator('#cityRecoveryInput').fill(fixture_key)
     page.get_by_role('button', name='Log in', exact=True).tap()
     has_city = "level => document.querySelector('#lvlNum')?.textContent === String(level)"
     page.wait_for_function(has_city, arg=city['level'])

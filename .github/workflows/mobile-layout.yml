@@ -7,6 +7,8 @@ on:
       - 'tests/mobile_safe_area.py'
       - 'tests/mobile_placement.py'
       - 'tests/camera.cjs'
+      - 'player-account.js'
+      - 'tests/player-account-ui.cjs'
       - 'tests/city-render.cjs'
       - 'tests/live-pages.cjs'
       - '.github/workflows/mobile-layout.yml'
@@ -17,6 +19,8 @@ on:
       - 'tests/mobile_safe_area.py'
       - 'tests/mobile_placement.py'
       - 'tests/camera.cjs'
+      - 'player-account.js'
+      - 'tests/player-account-ui.cjs'
       - 'tests/city-render.cjs'
       - 'tests/live-pages.cjs'
       - '.github/workflows/mobile-layout.yml'
@@ -37,6 +41,7 @@ jobs:
           node tests/city-sprites.cjs
           node tests/small-tasks.cjs
           node tests/live-pages.cjs
+          node tests/player-account-ui.cjs
           node tests/city-render.cjs
           node tests/crate-room.cjs
           node tests/performance-paths.cjs
