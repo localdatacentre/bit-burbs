@@ -13399,7 +13399,7 @@ function syncPageChrome(view) {
   const surface = getComputedStyle(document.documentElement).getPropertyValue('--navy-bg').trim();
   document.querySelector('meta[name="theme-color"]').content = surface || '#081426';
 }
-function openSheet(name) { if(starterLocked()&&name!=='settings'){starterGate();return;} cityNeedsOpen=false;managingProperty=false;pickingMove=false; snd('open'); document.body.classList.add('sheet-open'); $('#coach').classList.remove('show'); document.body.classList.remove('tut-on'); setHL(null); closeMg(); sheet = name; resetArm = false; card.classList.remove('show'); renderSheet(true); sheetEl.classList.add('open'); scrim.classList.add('open'); syncPageChrome(name); }
+function openSheet(name) { if(starterLocked()&&name!=='settings'){starterGate();return;} cityNeedsOpen=false;$('#advisor').setAttribute('aria-expanded','false');managingProperty=false;pickingMove=false; snd('open'); document.body.classList.add('sheet-open'); $('#coach').classList.remove('show'); document.body.classList.remove('tut-on'); setHL(null); closeMg(); sheet = name; resetArm = false; card.classList.remove('show'); renderSheet(true); sheetEl.classList.add('open'); scrim.classList.add('open'); syncPageChrome(name); }
 function closeSheet() { snd('close'); document.body.classList.remove('sheet-open'); sheet = null; buildTarget = null; sheetEl.classList.remove('open'); scrim.classList.remove('open'); syncPageChrome(null); renderCard(true); }
 scrim.addEventListener('click', closeSheet);
 function sheetKey() {
