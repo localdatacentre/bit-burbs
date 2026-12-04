@@ -8832,9 +8832,8 @@ const testCity=!betaMode&&new URLSearchParams(location.search).get('demo')==='fu
 const facilityRoadDemo=!betaMode&&new URLSearchParams(location.search).get('demo')==='facility-roads';
 const remodelDemo = !betaMode&&new URLSearchParams(location.search).get('demo') === 'remodel';
 const namedPlay=!betaMode&&!['live-migration','full-city','facility-roads','remodel','tutorial','micks-drive-through','star-quacks-drive-through'].includes(new URLSearchParams(location.search).get('demo'));
-const oldProfilePrefix='bit-burbs:username:',profilePrefix='bit-burbs:roster2:',guestSlot='bit-burbs:guest-city',lastUser='bit-burbs:roster2:last-username';
+const profilePrefix='bit-burbs:roster2:',guestSlot='bit-burbs:guest-city',lastUser='bit-burbs:roster2:last-username';
 const rosterReady='bit-burbs:roster2:ready';
-const legacySlot=n=>n===localStorage.getItem('bit-burbs:first-username')?'blocktown-save-v1':oldProfilePrefix+n;
 const localSlot=n=>profilePrefix+n;
 let username='',cityCode='',cityRevision=null,cityConflict=false,cityRequest=null,lastCityPush=0,cityRenaming=false;
 let cityHandedToExchange=false;
