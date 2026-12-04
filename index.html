@@ -17,7 +17,7 @@
 <link rel="preload" as="font" type="font/woff2" href="./fonts/vt323-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
-<link rel="preload" as="script" href="./economy-core.js?v=utility-demand9">
+<link rel="preload" as="script" href="./economy-core.js?v=water-demand10">
 <link rel="preload" as="script" href="./daily-task-core.js?v=utility-tasks">
 <link rel="preload" as="script" href="./daily-task-session.js">
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
@@ -8664,7 +8664,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=utility-demand9"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
 <script>
 (async () => {
 'use strict';
@@ -8764,10 +8764,10 @@ function labDailyClaim(key){
  changed();save();renderSheet(true);
 }
 function migrateSizeCatalogue(){
- if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=Core.UTILITY_CATALOGUE_VERSION)return false;
+ if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=Core.WATER_CATALOGUE_VERSION)return false;
  // Catch-up has settled the previous staffing, housing and utility rules.
  // Existing levels, money, purchases and residents are never re-created.
- S.economyLab.sizeCatalogueVersion=Core.UTILITY_CATALOGUE_VERSION;
+ S.economyLab.sizeCatalogueVersion=Core.WATER_CATALOGUE_VERSION;
  derive(); // Excess population is retained by derive() as returningResidents.
  return true;
 }
@@ -10215,6 +10215,13 @@ function resourceDemand(t,d){
  if(version>=Core.UTILITY_CATALOGUE_VERSION){
   pw=Math.ceil(pw*1.5);
   wa*=5;
+ }
+ if(version>=Core.WATER_CATALOGUE_VERSION){
+  const area=(d.fx||1)*(d.fy||1);
+  if(area>1){
+   const percent=area>=9?12:10;
+   wa+=Math.floor(wa*percent/100);
+  }
  }
  return {pw,wa};
 }

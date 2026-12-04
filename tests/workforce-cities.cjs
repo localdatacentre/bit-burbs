@@ -26,11 +26,11 @@ function runCity(tiles,pop,version){
 function demand(){
  return JSON.parse(run('JSON.stringify([D.utilities.powerDemand,D.utilities.waterDemand])'));
 }
-const current=Core.UTILITY_CATALOGUE_VERSION;
+const v9=Core.UTILITY_CATALOGUE_VERSION;
 const measured=[[30,30],[250,225],[424,385]];
 for(const [i,[name,tiles,pop]] of scenarios.entries()){
- runCity(tiles,pop,current);
- assert.deepEqual(demand(),measured[i],name+' current demand');
+ runCity(tiles,pop,v9);
+ assert.deepEqual(demand(),measured[i],name+' v9 demand');
  if(name==='industrial'){
   assert(run('D.utilities.water&&!D.utilities.power'));
   assert(run('D.useW<D.utilities.waterDemand'));
@@ -41,7 +41,7 @@ for(const [i,[name,tiles,pop]] of scenarios.entries()){
  assert.equal(run('D.cap'),pop);
  assert.equal(run('D.employed'),Math.min(pop,run('D.jobs')));
 }
-runCity([{id:'hall',lvl:1}],0,current);
+runCity([{id:'hall',lvl:1}],0,v9);
 assert.deepEqual(demand(),[0,0]);
 assert.equal(run('D.utilities.power||D.utilities.water'),false);
 const homes=Object.keys(defs).filter(id=>defs[id].type==='home');
@@ -75,7 +75,7 @@ assert.equal(config.skyscraper.jobs,151);
 assert.equal(config.sundrop.jobs,126);
 
 // A catalogue-wide city needs expanded water infrastructure after v8.
-runCity(mixedCity,1410,current);
+runCity(mixedCity,1410,v9);
 assert.deepEqual(demand(),[1185,1080]);
 assert.equal(run('D.utilities.power'),false);
 assert.equal(run('D.utilities.water'),true);
@@ -86,6 +86,8 @@ assert.equal(run('D.cap'),1410);
 assert.equal(run('D.employed'),1396);
 assert.equal(run('D.utilities.water'),false);
 
+// Upgrade water supply before the separate staffing-only migration below.
+run("S.tiles.find(t=>t.id==='pump'&&t.lvl===4).lvl=5;");
 // An existing city fills the additional positions on migration, exactly once.
 run('S.economyLab.sizeCatalogueVersion=5;derive();');
 const employedBefore=run('D.employed');
@@ -115,9 +117,11 @@ assert.deepEqual(demand(),[60,45]);
 run('S.economyLab.sizeCatalogueVersion=8;derive();');
 assert.deepEqual(demand(),[165,45]);
 assert.equal(run('D.utilities.power'),true);
+run('S.economyLab.sizeCatalogueVersion=9;derive();');
+assert.deepEqual(demand(),[250,225]);
 const money=run('S.cash');
 assert.equal(run('migrateSizeCatalogue()'),true);
-assert.deepEqual(demand(),[250,225]);
+assert.deepEqual(demand(),[250,248]);
 assert(run('D.list.some(b=>!b.pow)'));
 assert.equal(run('S.pop+S.returningResidents'),360);
 assert.equal(run('S.cash'),money);
@@ -132,3 +136,53 @@ run("buildTab='businesses';copies=0;");
 const catalogue=run('buildHTML()');
 assert.match(catalogue,/3 jobs · 5 power · 5 water/);
 console.log('PASS old grid migration, demand versus delivery, starter headroom, water and power expansion, and catalogue quotes');
+
+// Use the same layout and generator levels for each before/after comparison.
+const waterScenarios=[
+ [scenarios[0],30,30,60],
+ [scenarios[1],225,248,250],
+ [scenarios[2],385,429,400],
+ [['mixed',mixedCity,1410],1080,1181,1163]
+];
+for(const [[name,buildings,pop],oldWater,newWater,waterSupply] of waterScenarios){
+ const tiles=buildings.map(t=>({...t}));
+ if(name==='industrial')tiles.find(t=>t.id==='pump').lvl=3;
+ if(name==='mixed'){
+  tiles.find(t=>t.id==='pump').lvl=5;
+  tiles.push({id:'pump',lvl:4});
+ }
+ runCity(tiles,pop,v9);
+ const oldPower=demand()[0];
+ const powerSupply=run('D.supP');
+ const priorWallet=run('JSON.stringify([S.cash,S.stars,S.level,S.xp,S.economyLab.settled])');
+ assert.deepEqual(demand(),[oldPower,oldWater]);
+ assert.equal(run('D.supW'),waterSupply);
+ assert.equal(run('D.utilities.water'),false);
+ assert.equal(run('migrateSizeCatalogue()'),true);
+ assert.equal(run('S.economyLab.sizeCatalogueVersion'),Core.WATER_CATALOGUE_VERSION);
+ assert.deepEqual(demand(),[oldPower,newWater]);
+ assert.equal(run('D.supP'),powerSupply);
+ assert.equal(run('D.supW'),waterSupply);
+ assert.equal(run('D.utilities.water'),newWater>waterSupply);
+ assert.equal(run('S.pop+(S.returningResidents||0)'),pop);
+ assert.equal(run('JSON.stringify([S.cash,S.stars,S.level,S.xp,S.economyLab.settled])'),priorWallet);
+ assert.equal(run('migrateSizeCatalogue()'),false);
+ if(newWater>waterSupply){
+  run("S.tiles.push({id:'wtower',lvl:1});derive();");
+  assert.equal(run('D.utilities.water'),false);
+  assert.equal(run('D.employed'),Math.min(pop,run('D.jobs')));
+ }
+ console.log(name,'water demand',oldWater,'→',newWater,'with',waterSupply,'supplied');
+}
+
+// Check every level and footprint, including water-free buildings and rotated lots.
+const inspect=version=>{
+ ctx.version=version;
+ return JSON.parse(run(`S.economyLab.sizeCatalogueVersion=version;JSON.stringify(Object.values(DEFS).flatMap(d=>
+  [1,2,3,4,5].map(lvl=>({area:(d.fx||1)*(d.fy||1),...resourceDemand({lvl,turned:1},d),...resourceSupply({lvl},d)}))))`));
+};
+const beforeWater=inspect(v9),afterWater=inspect(Core.WATER_CATALOGUE_VERSION);
+for(const [i,old] of beforeWater.entries()){
+ const newer=afterWater[i],percent=old.area===1?0:old.area>=9?12:10;
+ assert.deepEqual(newer,{...old,wa:old.wa+Math.floor(old.wa*percent/100)});
+}
