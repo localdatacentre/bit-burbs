@@ -8911,6 +8911,22 @@ function showPasswordChange(){
  };
 }
 
+function showCityKey(beforeLogout){
+ const dialog=document.createElement('dialog');dialog.className='city-auth';
+ dialog.innerHTML='<form method="dialog"><h2>City recovery key</h2><p>Keep this key in your password manager. Anyone with your username and key can open your city.</p><label>Recovery key<input name="key" type="password" readonly autocomplete="off" spellcheck="false"></label><button type="button" data-copy>Copy key</button><button type="button" data-show>Show key</button><button data-close>Done</button><p role="status"></p></form>';
+ const key=dialog.querySelector('input'),message=dialog.querySelector('[role=status]');
+ key.value=cityCode;
+ const reveal=()=>{key.type='text';key.focus();key.select()};
+ dialog.querySelector('[data-show]').onclick=reveal;
+ dialog.querySelector('[data-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(cityCode);message.textContent='Copied. Store your key privately.'}catch{reveal();message.textContent='Select and copy your key.'}};
+ if(beforeLogout){
+   dialog.querySelector('[data-close]').textContent='Log out';
+   const cancel=document.createElement('button');cancel.value='cancel';cancel.textContent='Stay signed in';dialog.querySelector('[data-close]').after(cancel);
+ }
+ dialog.onclose=()=>{const confirmed=dialog.returnValue==='confirm';dialog.remove();if(beforeLogout&&confirmed)beforeLogout()};
+ dialog.querySelector('[data-close]').value='confirm';
+ document.body.append(dialog);dialog.showModal();
+}
 function copyUsernameSlot(fromName,toName){
  if(fromName===toName)return;
  const from=localSlot(fromName),to=localSlot(toName);
@@ -8922,7 +8938,7 @@ function copyUsernameSlot(fromName,toName){
 function showUsernameChange(){
  if(!username||cityRenaming)return;
  const d=document.createElement('dialog');d.className='city-auth';
- d.innerHTML='<form><h2>Change username</h2><p>Your city, buildings, coins and inventory stay with you. Use your new username to log in on another device.</p><label>New username<input name="nextName" required minlength="1" maxlength="24" pattern="[a-zA-Z0-9_-]+" autocomplete="off" autocapitalize="none" spellcheck="false"></label><p>1–24 letters, numbers, underscores or hyphens. Previous usernames stay reserved for your city.</p><button class="pixel-btn primary" type="submit">Save username</button><button class="pixel-btn" type="button" data-cancel>Cancel</button><p role="status" aria-live="polite"></p></form>';
+ d.innerHTML='<form><h2>Change username</h2><p>Your city, buildings, coins and inventory stay with you. Use your new username and city recovery key on another device.</p><label>New username<input name="nextName" required minlength="1" maxlength="24" pattern="[a-zA-Z0-9_-]+" autocomplete="off" autocapitalize="none" spellcheck="false"></label><p>1–24 letters, numbers, underscores or hyphens. Previous usernames stay reserved for your city.</p><button class="pixel-btn primary" type="submit">Save username</button><button class="pixel-btn" type="button" data-cancel>Cancel</button><p role="status" aria-live="polite"></p></form>';
  document.body.append(d);const form=d.querySelector('form'),field=form.elements.nextName;field.value=username;
  const close=()=>{if(!cityRenaming){d.close();d.remove()}};d.querySelector('[data-cancel]').onclick=close;d.oncancel=e=>{e.preventDefault();close()};d.showModal();field.focus();field.select();
  form.onsubmit=async e=>{
@@ -8946,7 +8962,7 @@ function showUsernameChange(){
 
 async function chooseCity(){
  const d=document.createElement('dialog');d.className='city-auth city-welcome';
- d.innerHTML='<div class="beta-shell"><header class="beta-brand"><img src="./bitburbs-icon.svg" width="32" height="32" alt=""><span>BIT-BURBS<small>BANKSIA BAY · BETA</small></span></header><div class="beta-scroll"><div class="beta-card"><h2 tabindex="-1" autofocus>Welcome,<br>beta testers.</h2><p class="beta-intro">Build your own little corner of Banksia Bay. Help us find bugs and fine-tune the city before our iOS and Android release.</p><ul class="beta-info"><li><b>Your city, wherever you play.</b><span>Progress autosaves online. Sign in on your other devices.</span></li><li><b>Help shape the game.</b><span>Saved progression helps us balance levels, prices and rewards.</span></li><li><b>A work in progress.</b><span>Features and game balance may change during the beta.</span></li></ul><form><label for="betaUsername">Your username</label><input id="betaUsername" name="user" required minlength="1" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Enter your username" aria-describedby="betaUserHelp"><p id="betaUserHelp" class="beta-help">Use your username to open your city. No password needed.</p><div class="beta-actions"><button class="pixel-btn primary" type="submit" value="open">Log in</button><button class="pixel-btn beta-create" type="submit" value="create">Create city</button></div><p class="beta-status" role="status" aria-live="polite"></p></form><p class="beta-access">Beta access · 1–24 letters, numbers, underscores or hyphens</p></div></div></div>';
+ d.innerHTML='<div class="beta-shell"><header class="beta-brand"><img src="./bitburbs-icon.svg" width="32" height="32" alt=""><span>BIT-BURBS<small>BANKSIA BAY · BETA</small></span></header><div class="beta-scroll"><div class="beta-card"><h2 tabindex="-1" autofocus>Welcome,<br>beta testers.</h2><p class="beta-intro">Build your own little corner of Banksia Bay. Help us find bugs and fine-tune the city before our iOS and Android release.</p><ul class="beta-info"><li><b>Your city, wherever you play.</b><span>Progress autosaves online. Sign in on your other devices.</span></li><li><b>Help shape the game.</b><span>Saved progression helps us balance levels, prices and rewards.</span></li><li><b>A work in progress.</b><span>Features and game balance may change during the beta.</span></li></ul><form><label for="betaUsername">Your username</label><input id="betaUsername" name="user" required minlength="1" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Enter your username" aria-describedby="betaUserHelp"><p id="betaUserHelp" class="beta-help">On a new device, enter the recovery key from your city settings.</p><label for="cityRecoveryInput">City recovery key</label><input id="cityRecoveryInput" name="cityKey" type="password" maxlength="45" autocomplete="current-password" spellcheck="false" placeholder="For an existing city"><div class="beta-actions"><button class="pixel-btn primary" type="submit" value="open">Log in</button><button class="pixel-btn beta-create" type="submit" value="create">Create city</button></div><p class="beta-status" role="status" aria-live="polite"></p></form><p class="beta-access">Beta access · 1–24 letters, numbers, underscores or hyphens</p></div></div></div>';
  let complete;const chosen=new Promise(resolve=>{complete=resolve});
  const viewport=window.visualViewport;
  const fitWelcome=()=>{if(viewport)d.style.setProperty('--welcome-visible-height',viewport.height+'px');};
@@ -8961,7 +8977,17 @@ async function chooseCity(){
  const first=!localStorage.getItem(rosterReady);
  const creating=e.submitter?.value==='create';
  f.querySelector('[role=status]').textContent=creating?'Creating your city…':'Opening your city…';for(const button of f.querySelectorAll('button'))button.disabled=true;
- const data=await cityApi({action:'username',name,...(creating?{create:true,fresh:true}:{})});
+ const pendingKey=localSlot(name)+':creating-key';
+ let key=f.elements.cityKey.value.trim().toLowerCase().replace(/[\s-]/g,'');
+ if(creating){
+   key=sessionStorage.getItem(pendingKey)||randomKey();
+   sessionStorage.setItem(pendingKey,key);
+ }else{
+   key=key||localStorage.getItem(localSlot(name)+':cloud-key')||sessionStorage.getItem(pendingKey)||'';
+   if(!/^[0-9a-f]{32}$/.test(key))throw Error('Enter the city recovery key from Settings on your other device, or ask the game owner for a recovery link.');
+ }
+ const data=await cityApi({action:'username',name,code:key,...(creating?{create:true,fresh:true}:{})});
+ sessionStorage.removeItem(pendingKey);
  const resolvedName=validName(data.name)?data.name:name;
  const slot=localSlot(resolvedName);
  if(first&&creating&&!data.city&&!data.starterEligible){
@@ -8979,6 +9005,18 @@ async function chooseCity(){
 if(namedPlay){
  try{
    const reset=new URLSearchParams(location.hash.slice(1));
+   if(reset.has('city-recovery')){
+     history.replaceState(null,'',location.pathname+location.search);
+     const name=reset.get('user'),token=reset.get('city-recovery');
+     if(!validName(name)||!/^[0-9a-f]{64}$/.test(token||''))throw Error('Invalid city recovery link.');
+     const key=randomKey(),slot=localSlot(name);
+     // Retain the replacement key if the response is lost after a successful reset.
+     sessionStorage.setItem(slot+':creating-key',key);
+     await cityApi({action:'recoverCityKey',name,token,nextCode:key});
+     localStorage.setItem(slot+':cloud-key',key);
+     localStorage.setItem(rosterReady,'1');localStorage.setItem(lastUser,name);
+     sessionStorage.removeItem(slot+':creating-key');
+   }
    if(reset.has('reset')){
      history.replaceState(null,'',location.pathname+location.search);
      if(validName(reset.get('user'))&&/^[0-9a-f]{64}$/.test(reset.get('reset')))await resetCityPassword(reset.get('user'),reset.get('reset'));
@@ -9006,7 +9044,13 @@ if(namedPlay){
    }catch(err){starterEligible=localStorage.getItem(slot+':starter-eligible')==='true';try{roomRecord=JSON.parse(localStorage.getItem(slot+':room-record'));}catch{}
      cityCode=oldCode;cityRevision=localStorage.getItem(slot+':cloud-revision');if([401,403,404,428].includes(err.status)||!cityCode||!localStorage.getItem(slot))throw err}
 
- }catch(err){alert('Could not open city: '+err.message);return}
+ }catch(err){
+   alert('Could not open city: '+err.message);
+   if([401,403,404,428].includes(err.status)&&localStorage.getItem(lastUser)){
+     localStorage.removeItem(lastUser);location.reload();
+   }
+   return;
+ }
 }
 const SAVE_KEY = namedPlay ? (username?localSlot(username):guestSlot) : betaMode ? accountKey : liveMigrationDemo ? 'blocktown-save-v1' : testCity ? "bit-burbs-full-test-city-v1" : micksDriveDemo ? 'bit-burbs-micks-drive-review' : facilityRoadDemo ? 'bit-burbs-facility-road-review' : remodelDemo ? 'bit-burbs-remodel-demo' : new URLSearchParams(location.search).get('demo') === 'tutorial' ? 'bit-burbs-private-tutorial-test' : 'blocktown-save-v1';
 const BAY_SIZE = 192;
@@ -13619,7 +13663,7 @@ function settingsHTML() {
     <h3>${display}</h3></div>
     <dl>${profileBalances.map(([key,label])=>`<div><dt>${label}</dt><dd data-profile-balance="${key}">${fmt(S[key]||0)}</dd></div>`).join('')}</dl></div>`;
   if(namedPlay){
-    h+='<div class="sect"><h3>Save &amp; account</h3><p class="note">'+(username?'Autosaves online':'Saved on this device')+'</p>'+(username?'<p class="note" id="cityLastSync">'+lastSyncLabel(SAVE_KEY)+'</p>':'')+'<button class="pixel-btn pb" data-act="saveCityNow">Save now</button> '+(username?'<button class="pixel-btn pb sm" data-act="changeUsername">Change username</button> <button class="pixel-btn pb sm" data-act="switchUsername">Switch account</button> <button class="pixel-btn pb sm" data-act="cityLogout">Log out</button>':'<button class="pixel-btn pb sm" data-act="switchUsername">Log in / Create account</button>')+'</div>';
+    h+='<div class="sect"><h3>Save &amp; account</h3><p class="note">'+(username?'Autosaves online':'Saved on this device')+'</p>'+(username?'<p class="note" id="cityLastSync">'+lastSyncLabel(SAVE_KEY)+'</p>':'')+'<button class="pixel-btn pb" data-act="saveCityNow">Save now</button> '+(username?'<button class="pixel-btn pb sm" data-act="cityRecoveryKey">City recovery key</button> <button class="pixel-btn pb sm" data-act="changeUsername">Change username</button> <button class="pixel-btn pb sm" data-act="switchUsername">Switch account</button> <button class="pixel-btn pb sm" data-act="cityLogout">Log out</button>':'<button class="pixel-btn pb sm" data-act="switchUsername">Log in / Create account</button>')+'</div>';
   }
   else if(betaMode)h+='<div class="sect"><h3>Player account</h3><p class="note" id="accountStatus"></p><button class="pixel-btn pb" data-act="accountSave">Save to account</button> <a href="/beta/">My account</a></div>';
   const toggle=(action,label,on)=>`<div class="task"><div class="info"><b>${label}</b></div>
@@ -13650,13 +13694,14 @@ sheetEl.addEventListener('click', e => {
     catch{S.saved=previous;toast('Save failed. Keep the game open and try again.');return;}
     toast('City saved on this device.');void reportProgress();void pushCity(true);return;
   }
+  if(a==='cityRecoveryKey'&&namedPlay&&username){showCityKey();return;}
   if(a==='changeUsername'&&namedPlay&&username){showUsernameChange();return;}
   if(a==='changePassword'&&namedPlay&&username){showPasswordChange();return;}
   if((a==='switchUsername'||a==='cityLogout')&&namedPlay){
     try{S.saved=now();localStorage.setItem(SAVE_KEY,saveJSON());
       if(!username)sessionStorage.setItem('bit-burbs:link-guest','1');
-      const leave=()=>{cityConflict=true;if(username)localStorage.removeItem(SAVE_KEY+':cloud-key');localStorage.removeItem(lastUser);location.reload()};
-      if(username)void pushCity(true).then(ok=>{if(ok)leave();else toast('City saved locally. Reopen online to sync before leaving this account.')});else leave();
+      const leave=()=>{cityConflict=true;if(username){for(const k of Object.keys(localStorage))if(k.startsWith(profilePrefix)&&k.endsWith(':cloud-key')&&localStorage.getItem(k)===cityCode)localStorage.removeItem(k);}localStorage.removeItem(lastUser);location.reload()};
+      if(username)void pushCity(true).then(ok=>{if(ok)showCityKey(leave);else toast('City saved locally. Reopen online to sync before leaving this account.')});else leave();
     }catch{toast('Could not save. Please retry before switching.')}return;
   }
   if(a==='accountSave'&&betaMode){S.saved=now();const raw=saveJSON();localStorage.setItem(SAVE_KEY,raw);betaSync.sync(raw,true);return;}
