@@ -16,3 +16,4 @@ jobs:
       - run: node tests/economy-balance.cjs
       - run: node tests/dashboard-stats.cjs
       - run: node tests/grid-display.cjs
+      - run: node tests/legacy-water-repair.cjs

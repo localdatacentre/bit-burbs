@@ -8667,7 +8667,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./grid-display.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
 <script>
 (async () => {
 'use strict';
@@ -8769,7 +8769,15 @@ function labDailyClaim(key){
 function migrateSizeCatalogue(){
  if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=Core.WATER_CATALOGUE_VERSION)return false;
  // Catch-up has settled the previous staffing, housing and utility rules.
- // Existing levels, money, purchases and residents are never re-created.
+ const repair=LegacyWaterRepair.forCity(S,cityBuildings(),N,DEFS,resourceDemand,resourceSupply);
+ if(repair){
+  for(const {index,to} of repair.upgrades)S.tiles[index].lvl=to;
+  for(let n=0;n<repair.stockPumps;n++){
+   (S.storedBuildings||=[]).push({building:{id:'pump',lvl:UP_MAX,purchaseCoins:0}});
+  }
+  if(repair.stockPumps)S.bagUnread=true;
+  S.economyLab.legacyWaterRepair={...repair,noticePending:true};
+ }
  S.economyLab.sizeCatalogueVersion=Core.WATER_CATALOGUE_VERSION;
  derive(); // Excess population is retained by derive() as returningResidents.
  return true;
@@ -9159,6 +9167,10 @@ try {
 for(const id of ['warehouse','space','statue','fountain','sakura','sunhouse','pelicanLight','tidalBaths','civicClock','needle']){deletedModelIds.delete(id);finishedModels.add(id);}
 // Keep existing car parks in held inventory while their designs are in Concepts.
 for(const id of Object.keys(parkSizes))deletedModelIds.delete(id);
+let retainLegacyWater=false;
+function ownedModelReady(id){
+  return modelReady(id)||(retainLegacyWater&&(id==='pump'||id==='wtower'));
+}
 function modelReady(id){return id!=='deliveryDepot'&&id!=='delivery-depot'&&!Object.hasOwn(parkSizes,id)&&!deletedModelIds.has(id)&&finishedModels.has(id==='deliveryDepot'?'delivery-depot':id);}
 const DEFS = {deliveryDepot:{name:'Delivery Depot',type:'depot',fx:2,fy:2,lvl:1,cost:0},
   hailStop: {name:'BinLink Hail Stop',type:'transport',cost:0,lvl:1},
@@ -9869,7 +9881,7 @@ function migrate(d) {
   s.upgraded = true;
   return s;
 }
-let dashboardStatsReady = false;
+let dashboardStatsReady = false, deferLegacySave = false;
 function saveJSON() {
   // Startup also saves during legacy catch-up. Only publish a snapshot once the
   // current city has finished loading its catalogue, residents and stock.
@@ -9950,7 +9962,7 @@ async function pushCity(force=false,roomSave=false,signal){
  try{return await cityRequest}finally{cityRequest=null;cityRequestSnapshot=null}
 }
 
-function save() { if(micksDriveDemo||cityHandedToExchange)return;try { S.saved = now(); const raw=saveJSON();localStorage.setItem(SAVE_KEY,raw);void reportProgress();void pushCity();if(betaMode)betaSync.sync(raw); } catch (e) { /* storage unavailable */ } cloudSave(false); }
+function save() { if(deferLegacySave||micksDriveDemo||cityHandedToExchange)return;try { S.saved = now(); const raw=saveJSON();localStorage.setItem(SAVE_KEY,raw);void reportProgress();void pushCity();if(betaMode)betaSync.sync(raw); } catch (e) { /* storage unavailable */ } cloudSave(false); }
 /* cloud save: keeps each player's city on their claude.ai account so it survives cleared browsers and other devices */
 let CLOUD = null, cloudT = 0, cloudBusy = false;
 function cloudSave(force) { if (testCity || micksDriveDemo || facilityRoadDemo || !CLOUD || cloudBusy) return; const t = Date.now(); if (!force && t - cloudT < 30000) return; cloudT = t; cloudBusy = true;
@@ -10173,7 +10185,7 @@ function upCost(d, level) {
   return {coins: BUILDING_QUOTES[id].upgrades[level] ?? 0, deeds: level >= 3 ? level - 2 : 0};
 }
 const stime = (t, d) => (S && S.tut ? 5000 : d.time * 1000 * (1 - .08 * (lvlOf(t) - 1)));
-const hcap = (t, d) => ((S.economyLab?.sizeCatalogueVersion||0)<1?d.beforeSizeResidents||d.residentCapacity:(S.economyLab?.sizeCatalogueVersion||0)<2?d.beforeTowerResidents||d.residentCapacity:(S.economyLab?.sizeCatalogueVersion||0)<3?d.beforeWorkforceResidents||d.residentCapacity:d.residentCapacity)[Math.min(lvlOf(t), UP_MAX) - 1];
+const hcap = (t, d, version=S.economyLab?.sizeCatalogueVersion||0) => (version<1?d.beforeSizeResidents||d.residentCapacity:version<2?d.beforeTowerResidents||d.residentCapacity:version<3?d.beforeWorkforceResidents||d.residentCapacity:d.residentCapacity)[Math.min(lvlOf(t), UP_MAX) - 1];
 function dailyUtilityExpansion(tile,d){
   if(d.type!=='util')return;
   if(d.supP){
@@ -10202,14 +10214,13 @@ function upBenefit(d) { return d.type === 'shop' || d.type === 'ind' ? 'Earnings
 /* ================= simulation ================= */
 let D = { list: [], homes: [], shops: [], ind: [], happy: 50, cap: 0, jobs: 0, employed: 0, supP: 0, supW: 0, useP: 0, useW: 0, utilities: utilityNotices({list:[],supP:0,supW:0}), demand: [0, 0, 0], val: new Float32Array(N * N), svc: new Uint8Array(N * N), poll: new Float32Array(N * N) };
 function jobCapacity(t,d){const id=t?.id||Object.keys(DEFS).find(k=>DEFS[k]===d);return Core.configFor(S,ECON)[id]?.jobs||d.jobs||0;}
-function resourceDemand(t,d){
- const version=S.economyLab?.sizeCatalogueVersion||0;
+function resourceDemand(t,d,version=S.economyLab?.sizeCatalogueVersion||0){
  if(version<3)return d.beforeWorkforceDemand||{pw:d.pw||0,wa:d.wa||0};
  if(d.type!=='home'&&version<4)return d.beforeStaffReductionDemand||{pw:d.pw||0,wa:d.wa||0};
  let pw=d.pw||0,wa=d.wa||0;
  if(d.type==='home'){
-  pw=Math.max(pw,Math.ceil(hcap(t,d)/12));
-  wa=Math.max(wa,Math.ceil(hcap(t,d)/16));
+  pw=Math.max(pw,Math.ceil(hcap(t,d,version)/12));
+  wa=Math.max(wa,Math.ceil(hcap(t,d,version)/16));
  }
  if(version>=Core.POWER_CATALOGUE_VERSION){
   const scale=isBiz(d)?3+.375*(lvlOf(t)-1):2.5;
@@ -10228,14 +10239,10 @@ function resourceDemand(t,d){
  }
  return {pw,wa};
 }
-function resourceSupply(t,d){const source=(S.economyLab?.sizeCatalogueVersion||0)<3?d.beforeWorkforceSupply||d:d;return {power:Math.round((source.supP||0)*upMul(t)),water:Math.round((source.supW||0)*upMul(t))};}
+function resourceSupply(t,d,version=S.economyLab?.sizeCatalogueVersion||0){const source=version<3?d.beforeWorkforceSupply||d:d;return {power:Math.round((source.supP||0)*upMul(t)),water:Math.round((source.supW||0)*upMul(t))};}
 function schoolBonusPct(list){return list.reduce((pct,b)=>b.t.id==='school'&&b.ok&&b.pow&&b.wat?Math.max(pct,Math.min(5,lvlOf(b.t))):pct,0);}
 function derive() {
-  const list = [];
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const t = S.tiles[j * N + i]; if (!t || t.id === 'road' || t.id === '_occ') continue;
-    const d = DEFS[t.id]; if (!d) continue; list.push({ i, j, t, d, ok: !roadRequired(t.id) || roadNearFP(i, j, t.id) });
-  }
+  const list = cityBuildings();
   let supP = 0, supW = 0;
   list.forEach(b => { if (b.d.type === 'util' && b.ok) { const supply=resourceSupply(b.t,b.d);supP+=supply.power;supW+=supply.water; } });
   let remP = supP, remW = supW;
@@ -10315,6 +10322,14 @@ function derive() {
   const availableJobs = workplaces.reduce((total,b)=>total+(b.works?b.jobCapacity-b.employees:0),0);
   D = { list, occupiedHomes: homes.filter(h=>h.res>0), schoolMultiplier: 1 + schoolBonusPct(list) / 100, homes, shops, ind, happy, cap, jobs, availableJobs, employed, supP, supW, useP: supP - remP, useW: supW - remW, utilities: utilityNotices({list,supP,supW}), demand, val, svc, poll };
   list.forEach(b => { b.t._ = b; });
+}
+function cityBuildings() {
+  const list = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const t = S.tiles[j * N + i]; if (!t || t.id === 'road' || t.id === '_occ') continue;
+    const d = DEFS[t.id]; if (!d) continue; list.push({ i, j, t, d, ok: !roadRequired(t.id) || roadNearFP(i, j, t.id) });
+  }
+  return list;
 }
 const info = (i, j) => { const t = tileAt(i, j); return t && t._ ? t._ : null; };
 
@@ -13018,7 +13033,7 @@ $('#advisor').addEventListener('click',()=>{
   sel=null;placing=null;pickingMove=false;managingProperty=false;cityNeedsOpen=open;
   $('#advisor').setAttribute('aria-expanded',String(open));renderCard(true);
 });
-function bagEntryVisible(id) { return !!DEFS[id] && modelReady(id); }
+function bagEntryVisible(id) { return !!DEFS[id] && ownedModelReady(id); }
 // Only resource arrivals and crossing the cheapest crate price create unread notices.
 // Snapshots live in the city save, so acknowledgement survives reloads and syncs.
 function menuNotifications(city, context) {
@@ -13512,7 +13527,7 @@ function restoreBuilding(entry,i,j,turned=entry.building.turned) {
   if(tile.id==='hall'&&findHall())return false;
   const limit = buildingLimitMessage(tile.id, true);
   if (limit) { toast(limit); return false; }
-  if (!modelReady(tile.id) || index < 0 || !fpFree(i,j,tile.id,turned)) return false;
+  if (!ownedModelReady(tile.id) || index < 0 || !fpFree(i,j,tile.id,turned)) return false;
   if(isStop(tile.id)&&!stopKerb(i,j)) {toast('Choose a clear plot beside a straight road.');return false;}
   if (turned || tile.turned) tile.turned=Number(turned)||0;
   occupy(i,j,tile);
@@ -13524,7 +13539,24 @@ function restoreBuilding(entry,i,j,turned=entry.building.turned) {
   return true;
 }
 function showBagNotice() {
-  if (!S.bagPopupPending || S.travelPending || document.getElementById('bayTravel') || $('#modal').classList.contains('show') || mg || sheet) return;
+  const repair=S.economyLab?.legacyWaterRepair;
+  if ((!S.bagPopupPending&&!repair?.noticePending)||S.travelPending||document.getElementById('bayTravel')||$('#modal').classList.contains('show')||mg||sheet||document.querySelector('dialog[open]'))return;
+  if(repair?.noticePending){
+    const count=repair.upgrades.length;
+    const message=['Water demand increased since your last visit.'];
+    if(count)message.push(count+' connected water '+(count===1?'building was':'buildings were')+' upgraded for free.');
+    if(repair.stockPumps)message.push(repair.stockPumps+' free level 5 Water '+(repair.stockPumps===1?'Pump is':'Pumps are')+' in My Items.');
+    if(repair.shortfall)message.push('Place water buildings from My Items beside a road to cover the remaining demand.');
+    $('#modalBox').innerHTML='<h2>Water supply update</h2><p class="wl-s"></p>'+(repair.shortfall?'<button class="pixel-btn pb" id="repairBag">Open My Items</button> ':'')+'<button class="pixel-btn pb" id="repairDone">Got it</button>';
+    $('#modalBox p').textContent=message.join(' ');
+    const dismiss=()=>{delete repair.noticePending;$('#modal').classList.remove('show');save();};
+    $('#modal').classList.add('show');
+    const bag=$('#repairBag');
+    if(bag)bag.onclick=()=>{dismiss();openItemBag();};
+    $('#repairDone').onclick=()=>{dismiss();$('#nav [data-open="bag"]').focus();};
+    (bag||$('#repairDone')).focus();
+    return;
+  }
   const count = S.bagPopupPending;
   $('#modalBox').innerHTML = '<h2>Buildings moved</h2><p class="wl-s">A remodel needed more space. '+(count===1?'1 building was':count+' buildings were')+' moved to your item bag. Place them again for free.</p><button class="pixel-btn pb" id="bagView">Open item bag</button> <button class="pixel-btn pb" id="bagLater">Later</button>';
   $('#modal').classList.add('show');
@@ -13883,7 +13915,7 @@ sheetEl.addEventListener('click', e => {
     claimDaily(key);
   }
   else if (a === 'eclaim') claimEvent(+b.dataset.k);
-  else if (a === 'reset') { if(starterGate())return; if (!resetArm) { resetArm = true; renderSheet(true); return; } N=BAY_SIZE; MID=N/2; ISL=makeIsland(); S = newGame();economyMigrate();Core.rebalance(S,ECON,S.economyLab.settled);migrateSizeCatalogue(); if(testCity)seedFullTestCity(); streetNetwork=null;traffic=[];buses=[];serviceClock=null;walkingGraph=null; walkers.length=0; nextWalkerIn=.3; S.welcomeBonus = true; S.firstRun = false; sel = null; placing = null; save(); closeSheet(); derive(); centerOn(MID, MID); toast('A fresh city awaits.'); if(starterEligible)void beginStarterWelcome(); }
+  else if (a === 'reset') { if(starterGate())return; if (!resetArm) { resetArm = true; renderSheet(true); return; } N=BAY_SIZE; MID=N/2; ISL=makeIsland(); S = newGame();economyMigrate();Core.rebalance(S,ECON,S.economyLab.settled);migrateSizeCatalogue(); if(testCity)seedFullTestCity(); retainLegacyWater=false; streetNetwork=null;traffic=[];buses=[];serviceClock=null;walkingGraph=null; walkers.length=0; nextWalkerIn=.3; S.welcomeBonus = true; S.firstRun = false; sel = null; placing = null; save(); closeSheet(); derive(); centerOn(MID, MID); toast('A fresh city awaits.'); if(starterEligible)void beginStarterWelcome(); }
 });
 
 /* ================= mini-games ================= */
@@ -15740,6 +15772,9 @@ function standardiseCoinBoosts(city) {
 }
 SPRK.facilityRoadArt={facilityStreetTiles,directions,paintRoadSurface,makeRoadSurface,addJunctionSignals,signalLamp,paintJunctionSignal,signalLensColours,signalOn,streetLampSites,paintStreetPole};
 S = remodelDemo || micksDriveDemo ? newGame() : load() || newGame();
+// Keep the last durable save and timestamp intact while earlier map migrations
+// are in memory. Offline earnings must settle against the actual saved grid.
+deferLegacySave=(S.economyLab?.sizeCatalogueVersion||0)<Core.WATER_CATALOGUE_VERSION;
 if(namedPlay){
  window.addEventListener('storage',e=>{if(e.key===lastUser||username&&e.key===SAVE_KEY+':cloud-key'&&!e.newValue){cityConflict=true;location.reload()}});
 }
@@ -15847,9 +15882,16 @@ for (const index of placedSchools.slice(1)) {
   vacate(i,j,building);
   S.bagUnread=true;
 }
+// Existing utilities in an affected city stay usable even when this browser's
+// model review hides their catalogue cards. This also covers restoring pumps
+// awarded by another device. Purchase/Build catalogue visibility is unchanged.
+retainLegacyWater=!!S.economyLab?.legacyWaterRepair;
+if(!retainLegacyWater&&deferLegacySave&&(!modelReady('wtower')||!modelReady('pump'))){
+ retainLegacyWater=!!LegacyWaterRepair.forCity(S,cityBuildings(),N,DEFS,resourceDemand,resourceSupply);
+}
 // Keep each suspended lot with its upgrades and original coordinates.
 S.tiles.forEach((building,index)=>{
- if(!building||building.id==='_occ'||!DEFS[building.id]||modelReady(building.id))return;
+ if(!building||building.id==='_occ'||!DEFS[building.id]||ownedModelReady(building.id))return;
  const i=index%N,j=Math.floor(index/N);
  (S.storedBuildings||=[]).push({building,from:[i,j]});
  vacate(i,j,building);
@@ -15895,8 +15937,12 @@ for(const tile of S.tiles){
 })();
 // Catch up old sales first, then preserve the fraction of each remaining batch.
 if(Core.rebalance(S,ECON,S.economyLab.settled))save();
-if(migrateSizeCatalogue())save();
+const catalogueChanged=migrateSizeCatalogue();
 dashboardStatsReady=true;
+deferLegacySave=false;
+retainLegacyWater=!!S.economyLab?.legacyWaterRepair;
+$('#nav [data-open="bag"]').classList.toggle('bag-unread',!!S.bagUnread);
+if(catalogueChanged)save();
 updateSky(true);
 if (LOC.src !== 'gps') askLocation(false);
 addEventListener('resize',queueViewportResize);
