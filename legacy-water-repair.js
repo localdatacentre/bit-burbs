@@ -23,8 +23,8 @@ function firstCover(gains,needed){
   }
   return lo;
 }
-function plan({version,oldDemand,oldSupply,demand,supply,producers,storedSupply,pumpSupply}){
-  if(oldDemand>oldSupply||demand<=supply||!Number.isSafeInteger(pumpSupply)||pumpSupply<=0)return null;
+function plan({version,oldDemand,oldSupply,baselineDemand=oldDemand,baselineSupply=oldSupply,demand,supply,producers,storedSupply,pumpSupply}){
+  if(demand<=supply||!Number.isSafeInteger(pumpSupply)||pumpSupply<=0)return null;
   const byModel=new Map();
   for(const site of producers){
     if(site.level>=lastLevel)continue;
@@ -67,7 +67,7 @@ function plan({version,oldDemand,oldSupply,demand,supply,producers,storedSupply,
     }
   });
   const shortfall=Math.max(0,deficit-bestSupply);
-  return {version:1,sourceCatalogue:version,oldDemand,oldSupply,demand,supply,
+  return {version:1,sourceCatalogue:version,oldDemand,oldSupply,baselineDemand,baselineSupply,historicalShortage:oldDemand>oldSupply,demand,supply,
     upgrades:[...upgradesByIndex.values()].sort((a,b)=>a.index-b.index),
     addedSupply:bestSupply,shortfall,storedSupply,
     stockPumps:Math.ceil(Math.max(0,shortfall-storedSupply)/pumpSupply),pumpSupply};
@@ -93,11 +93,18 @@ function forCity(city,list,size,defs,resourceDemand,resourceSupply,explain){
   }
   const old=grid(version);
   if(!old.demand)return skip('no-connected-demand',old);
-  if(old.demand>old.supply)return skip('historical-shortage',old);
-  // A deficit that already existed before either water rebalance is unrelated.
-  if(version<8){const baseline=grid(8);if(baseline.demand>baseline.supply)return skip('v8-shortage',baseline);}
+  if(!old.supply)return skip('no-historical-supply',old);
+  if(version>=8&&old.demand>old.supply)return skip('historical-shortage',old);
+  const baseline=version<8?grid(8):old;
+  if(baseline.demand>baseline.supply)return skip('v8-shortage',baseline);
   const current=grid(targetVersion);
   if(current.demand<=current.supply)return skip('water-adequate',current);
+  if(!current.supply)return skip('no-connected-supply',current);
+  // Earlier catalogues used much smaller water plants. A previously short
+  // city qualifies only when v8 supported its layout and v10 worsens its
+  // requested load even relative to the historical plants it actually owned.
+  if(old.demand>old.supply&&BigInt(current.demand)*BigInt(old.supply)<=BigInt(old.demand)*BigInt(current.supply))
+    return skip('load-not-worse',current);
   const producers=[];
   for(const {i,j,t,d} of connected){
     if(d.type!=='util'||!resourceSupply(t,d,targetVersion).water)continue;
@@ -115,7 +122,8 @@ function forCity(city,list,size,defs,resourceDemand,resourceSupply,explain){
     if(d?.type==='util')storedSupply+=resourceSupply(t,d,targetVersion).water;
   }
   const pumpSupply=resourceSupply({id:'pump',lvl:lastLevel},defs.pump,targetVersion).water;
-  return plan({version,oldDemand:old.demand,oldSupply:old.supply,...current,producers,storedSupply,pumpSupply});
+  return plan({version,oldDemand:old.demand,oldSupply:old.supply,baselineDemand:baseline.demand,baselineSupply:baseline.supply,
+    ...current,producers,storedSupply,pumpSupply});
 }
 const api={forCity,plan};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;

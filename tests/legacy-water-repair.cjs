@@ -1,17 +1,17 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {ctx}=require('./size-catalogue.cjs');
-const {plan}=require('../legacy-water-repair.js');
+const {forCity,plan}=require('../legacy-water-repair.js');
 const run=s=>vm.runInContext(s,ctx);
 const cloneIn=s=>JSON.parse(run('JSON.stringify('+s+', (k,v)=>k==="_"?undefined:v)'));
 const copies=(id,lvl,n)=>Array.from({length:n},()=>({id,lvl}));
 const tiles=[...copies('pump',3,11),...copies('wtower',3,12),
-  ...copies('southerly-tower',5,30),...copies('record',1,59),...copies('tower',5,4),
-  ...copies('banksiaDuplex',1,6),...copies('house',1,476),{id:'nuclear',lvl:5}];
+  ...copies('southerly-tower',5,1),...copies('aptS',3,4),...copies('town',1,103),...copies('house',1,53),
+  ...copies('gas',1,88),...copies('record',1,165),{id:'nuclear',lvl:3},{id:'solar',lvl:2},{id:'wind',lvl:3}];
 const at=Date.parse('2026-11-29T10:16:11Z');
 function start({catalogue,stored=[],saved=at,map=tiles}={}){
   ctx.input={v:2,saved,pop:300,cash:98000,deeds:7,xp:13,level:17,stars:12,
-    dailyGenerated:{progress:1},tiles:structuredClone(map),storedBuildings:structuredClone(stored),
+    dailyGenerated:{progress:1},dashboardStats:{saved,waterDemand:683},tiles:structuredClone(map),storedBuildings:structuredClone(stored),
     shopItems:{pump:10},economyLab:{settled:saved,balanceVersion:2,...(catalogue===undefined?{}:{sizeCatalogueVersion:catalogue})}};
   run('S=input;derive();');
 }
@@ -19,7 +19,12 @@ const forecast='LegacyWaterRepair.forCity(S,cityBuildings(),N,DEFS,resourceDeman
 start();
 const before=cloneIn('S');
 const predicted=cloneIn(forecast);
-assert.equal(predicted.oldDemand,683);
+assert.equal(before.dashboardStats.waterDemand,683,'the older dashboard snapshot is a separate record');
+assert.notEqual(run('D.useW'),predicted.oldDemand,'requested demand is independent of delivered water');
+assert.equal(predicted.oldDemand,1288);
+assert.equal(predicted.historicalShortage,true);
+assert.equal(predicted.baselineDemand,1821);
+assert.equal(predicted.baselineSupply,5552);
 assert.equal(predicted.oldSupply,1020);
 assert.equal(predicted.demand,9948);
 assert.equal(predicted.supply,5552);
@@ -62,6 +67,31 @@ start({saved:Date.parse('2026-12-04T10:00:00Z')});assert.equal(run(forecast),nul
 start({map:[{id:'pump'}]});assert.equal(run(forecast),null);
 start({catalogue:8,map:[{id:'house'},{id:'wtower'}]});assert.equal(run(forecast),null);
 start({catalogue:8,map:[{id:'warehouse'}]});assert.equal(run(forecast),null);
+// Use independent current/prior ratio controls, including cases that a
+// rounded percentage or comparing the absolute number of missing units loses.
+function assess({version=0,oldDemand,oldSupply,baselineDemand,baselineSupply,demand,supply}){
+  const home={type:'home'},pump={type:'util'},defs={home,pump};
+  const list=[{i:0,j:0,t:{id:'home'},d:home,ok:true},{i:1,j:0,t:{id:'pump',lvl:5},d:pump,ok:true}];
+  const byVersion=(v,old,baseline,latest)=>v===version?old:v===8?baseline:latest;
+  let reason;
+  const result=forCity({saved:at,economyLab:{sizeCatalogueVersion:version}},list,2,defs,
+    (t,d,v)=>({wa:d===home?byVersion(v,oldDemand,baselineDemand,demand):0}),
+    (t,d,v)=>({water:byVersion(v,oldSupply,baselineSupply,supply)}),r=>{reason=r;});
+  return result||reason;
+}
+const grid={oldDemand:120,oldSupply:100,baselineDemand:180,baselineSupply:200,demand:241,supply:200};
+assert.equal(assess(grid).historicalShortage,true);
+assert.equal(assess({...grid,demand:240}),'load-not-worse');
+assert.equal(assess({...grid,demand:239}),'load-not-worse');
+assert.equal(assess({...grid,baselineDemand:201}),'v8-shortage');
+assert.equal(assess({...grid,version:8}),'historical-shortage');
+assert.equal(assess({...grid,version:9}),'historical-shortage');
+assert.equal(assess({...grid,oldSupply:0}),'no-historical-supply');
+assert.equal(assess({...grid,supply:0}),'no-connected-supply');
+assert.equal(assess({...grid,demand:199}),'water-adequate');
+assert.equal(assess({...grid,oldSupply:150}).historicalShortage,false);
+assert.equal(assess({...grid,oldDemand:9007199254740990,oldSupply:9007199254740989,
+  demand:9007199254740989,supply:9007199254740988}).historicalShortage,true);
 // A disconnected water source and a manually stored source cannot be upgraded.
 start({catalogue:8,map:[...copies('southerly-tower',5,4),{id:'wtower',lvl:1},{id:'pump',lvl:1}]});
 const limited=cloneIn("LegacyWaterRepair.forCity(S,cityBuildings().map(b=>({...b,ok:b.t.id!=='pump'})),N,DEFS,resourceDemand,resourceSupply)");
