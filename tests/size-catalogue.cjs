@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync('index.html','utf8'),Core=require('../economy-core.js');
 const config=JSON.parse(html.match(/window.BB_ECONOMY=(\{.*?\});<\/script>/)[1]);
 const previous=JSON.parse(JSON.stringify(config));
-const ctx=vm.createContext({ECON:config});
+const ctx=vm.createContext({ECON:config,GridDisplay:require('../grid-display.js')});
 vm.runInContext(html.slice(html.indexOf('const DEFS ='),html.indexOf('const EXPAND ='))+';this.catalogue={defs:DEFS,values:BUILDING_VALUES,quotes:BUILDING_QUOTES,groups:SIZE_CATALOGUE};',ctx);
 const {defs,values,quotes,groups}=ctx.catalogue;
 const rates=vm.runInNewContext('('+html.match(/const businessRates = (\{[\s\S]*?\n\});/)[1]+')');
@@ -68,7 +68,8 @@ assert.equal(vm.runInContext('migrateSizeCatalogue()',ctx),false);
 // Exercise the real rendered Build menu, including repeat purchase prices.
 const gameFunction=name=>{const start=html.indexOf('function '+name+'(');return html.slice(start,html.indexOf('\n}',start)+2);};
 vm.runInContext(`let buildTab='businesses',buildTarget=null;let copies=0;S.level=100;S.cash=1e12;const modelReady=()=>true,buildingLimitMessage=()=>'',isStop=()=>false,parkSizes={},stopCount=id=>(id.length*copies)%26,fmt=String,coinSvg=()=>'',catalogueIncome=()=>1,hasB=()=>false;`,ctx);
-vm.runInContext(gameFunction('costOf')+'\n'+gameFunction('buildHTML'),ctx);
+const gridUI=html.slice(html.indexOf('function utilityAmount('),html.indexOf('function cityNeedsHTML('));
+vm.runInContext(gridUI+'\n'+gameFunction('costOf')+'\n'+gameFunction('buildHTML'),ctx);
 for(const tab of ['homes','businesses'])for(const copies of [0,1,10,25]){
  const rendered=vm.runInContext(`buildTab='${tab}';copies=${copies};buildHTML()`,ctx);
  const ids=[...rendered.matchAll(/data-act="choose" data-id="([^"]+)"/g)].map(m=>m[1]);

@@ -15,3 +15,4 @@ jobs:
       - run: node tests/workforce-cities.cjs
       - run: node tests/economy-balance.cjs
       - run: node tests/dashboard-stats.cjs
+      - run: node tests/grid-display.cjs

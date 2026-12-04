@@ -134,7 +134,7 @@ assert(run("resourceDemand({lvl:5},DEFS.space).pw>resourceDemand({lvl:1},DEFS.sp
 // Catalogue cards quote the same level-one quantities as placed buildings.
 run("buildTab='businesses';copies=0;");
 const catalogue=run('buildHTML()');
-assert.match(catalogue,/3 jobs · 5 power · 5 water/);
+assert.match(catalogue,/3 jobs · Power 0\.5 units · Water 0\.5 units/);
 console.log('PASS old grid migration, demand versus delivery, starter headroom, water and power expansion, and catalogue quotes');
 
 // Use the same layout and generator levels for each before/after comparison.

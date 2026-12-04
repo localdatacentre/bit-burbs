@@ -400,9 +400,10 @@ def check_single_taps(page, session, base):
 
     page.locator('#advisor').tap()
     assert page.locator('#card .city-overview dt').all_text_contents() == [
-        'Power supply / demand', 'Water supply / demand',
+        'Power demand', 'Water demand',
         'Residents', 'Working', 'Unemployed', 'Open jobs', 'Free home spaces'
     ]
+    assert page.locator('#card .city-overview .grid-status[data-state]').count() == 2
     check_home_menu(page, False)
     page.locator(f'#card button[data-i="{col}"][data-j="{row}"]').tap()
     manage = page.locator('#card [data-act="manageProperty"]')

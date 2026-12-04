@@ -2620,6 +2620,9 @@ body.sheet-open #fpsCounter,body:has(#mg.show) #fpsCounter,body:has(#modal.show)
 #hud #cpmLbl .stat-unit{font-size:17px}
 #card .city-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;margin:4px 0}
 #card .city-overview dd{margin:0}
+#card .city-overview .grid-status{display:block;margin-top:2px}
+#card .city-overview .grid-status[data-state="shortage"],#card .city-overview .grid-status[data-state="no-supply"]{color:#ffbb85}
+.city-grid-summary{display:grid;gap:3px}
 #hud .stock-actions{display:flex!important;gap:6px;flex-shrink:0}
 #hud .stock-actions button{font:15px 'VT323',monospace!important;min-height:32px!important;height:32px!important;min-width:54px;padding:4px 8px!important;white-space:nowrap}
 #nav{background:var(--home-blue)!important;background-image:none!important;border:0!important;border-top:2px solid var(--home-edge)!important;box-shadow:none!important;padding:12px 10px calc(12px + env(safe-area-inset-bottom,0px))!important;gap:6px!important}
@@ -8664,7 +8667,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=business-balance7"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./grid-display.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
 <script>
 (async () => {
 'use strict';
@@ -12908,15 +12911,17 @@ function updateHUD() {
   if (kind !== lastClockKind) { lastClockKind = kind; const c = $('#clockIcon').getContext('2d'); c.clearRect(0, 0, 36, 36); drawIcon(c, kind, 18, 18, 28); }
   if (lastFace !== 9) { lastFace = 9; const c = $('#faceIcon').getContext('2d'); c.clearRect(0, 0, 56, 56); drawIcon(c, 'info', 28, 28, 56); }
   const count = cityIssues().length;
-  const utilities=utilityNotices(D);
+  const utilities=D.utilities;
+  const gridRows=cityGridRows(cityNeedsStats());
   const giftReady=pendingOwnerGifts.length>0;
-  const label = ['City info',utilities.power?'Power shortage':'',utilities.water?'Water shortage':'',giftReady?'Gift message ready':''].filter(Boolean).join(' · ');
+  const label = ['City info',...gridRows.map(([name,load])=>name+' '+utilityLoadText(load)),giftReady?'Gift message ready':''].filter(Boolean).join(' · ');
   $('#cityWarning').hidden=!(utilities.power||utilities.water);
   dot($('#giftNotice'),giftReady);
   setText($('#advT'), String(count));
   $('#advisor').hidden=false;
   setText($('#advS'), '');
   $('#advisor').setAttribute('aria-label', label);
+  $('#advisor').title=label;
   $('#advisor').setAttribute('aria-expanded', String(cityNeedsOpen));
 
   const context=notificationContext();
@@ -12953,6 +12958,32 @@ function cityIssues(){
   }
   return issues.sort((a,b)=>a.rank-b.rank);
 }
+function utilityAmount(raw){
+  const value=GridDisplay.units(raw);
+  return value+(value==='1'?' unit':' units');
+}
+function buildingDemandText(pw,wa){
+  return 'Power '+utilityAmount(pw)+' · Water '+utilityAmount(wa);
+}
+function buildingSupplyText(power,water){
+  const supplies=[];
+  if(power>0)supplies.push('Power supply '+utilityAmount(power));
+  if(water>0)supplies.push('Water supply '+utilityAmount(water));
+  return supplies.join(' · ')||'No utility supply';
+}
+function utilityLoadText(load){
+  return load.percent==='—'?load.status:load.percent+' · '+load.status;
+}
+function cityGridRows(city){
+  return [
+    ['Power demand',GridDisplay.load(city.powerDemand,city.powerSupply)],
+    ['Water demand',GridDisplay.load(city.waterDemand,city.waterSupply)]
+  ];
+}
+function cityGridSummary(city){
+  return '<div class="city-grid-summary note">'+cityGridRows(city).map(([label,load])=>
+    '<span>'+label+' · '+utilityLoadText(load)+'</span>').join('')+'</div>';
+}
 function cityNeedsStats(){
   const utility=utilityNotices(D);
   return {
@@ -12963,7 +12994,12 @@ function cityNeedsStats(){
 }
 function cityNeedsHTML(){
   const issues=cityIssues(), city=cityNeedsStats();
-  const stats=[['Power supply / demand',city.powerSupply+' / '+city.powerDemand],['Water supply / demand',city.waterSupply+' / '+city.waterDemand],['Residents',city.residents],['Working',city.employed],['Unemployed',city.unemployed],
+  const grid=cityGridRows(city).map(([label,load])=>{
+    const percent=load.percent==='—'?'':load.percent;
+    return '<div><dt class="micro">'+label+'</dt><dd class="strong">'+percent+' <small class="micro grid-status" data-state="'+load.state+'">'+load.status+'</small></dd></div>';
+  }).join('');
+  const needsUtility=city.powerDemand>city.powerSupply||city.waterDemand>city.waterSupply;
+  const stats=[['Residents',city.residents],['Working',city.employed],['Unemployed',city.unemployed],
     ['Open jobs',city.availableJobs],['Free home spaces',city.freeHomeSpaces]];
   const overview=stats.map(([label,value])=>'<div><dt class="micro">'+label+'</dt><dd class="strong">'+(typeof value==='number'?fmt(value):value)+'</dd></div>').join('');
   const list=issues.map(({b,reason,rank})=>
@@ -12971,7 +13007,8 @@ function cityNeedsHTML(){
     '<button class="pixel-btn pb compact-link" data-act="'+(rank===2?'needsRestock':'locateNeed')+'" data-i="'+b.i+'" data-j="'+b.j+'">'+(rank===2?'Restock':'Locate')+'</button></div>').join('');
   return head('City needs',issues.length?issues.length+' affected '+(issues.length===1?'building':'buildings'):'All clear')+
     (pendingOwnerGifts.length?'<button class="pixel-btn pb" data-act="viewMayorGift">A gift for the mayor</button>':'')+
-    '<div class="inset"><div class="section-label">City overview</div><dl class="city-overview">'+overview+'</dl></div>'+
+    '<div class="inset"><div class="section-label">City overview</div><div class="micro">Connected demand as a share of supply.</div><dl class="city-overview">'+grid+overview+'</dl></div>'+
+    (needsUtility?'<button class="pixel-btn pb" data-act="buildUtilities">Build utilities</button>':'')+
     '<div class="section-label">Needs attention</div><div class="need-list">'+(list||'All buildings operating')+'</div>';
 }
 $('#advisor').addEventListener('click',()=>{
@@ -13117,8 +13154,8 @@ function cardState() {
 function statusTags(b) {
   const tags = [];
   if (b.d.type !== 'decor' && b.d.type !== 'hall') tags.push(`<span class="tag ${b.ok ? 'ok' : 'bad'}">Road</span>`);
-  if (b.powerDemand??b.d.pw) tags.push(`<span class="tag ${b.pow ? 'ok' : 'bad'}">Power ${b.powerDemand??b.d.pw}</span>`);
-  if (b.waterDemand??b.d.wa) tags.push(`<span class="tag ${b.wat ? 'ok' : 'bad'}">Water ${b.waterDemand??b.d.wa}</span>`);
+  if (b.powerDemand??b.d.pw) tags.push(`<span class="tag ${b.pow ? 'ok' : 'bad'}">Power ${utilityAmount(b.powerDemand??b.d.pw)}</span>`);
+  if (b.waterDemand??b.d.wa) tags.push(`<span class="tag ${b.wat ? 'ok' : 'bad'}">Water ${utilityAmount(b.waterDemand??b.d.wa)}</span>`);
   if (isBiz(b.d)) tags.push(`<span class="tag ${b.employees >= b.jobCapacity ? 'ok' : 'bad'}">Workers ${b.employees || 0}/${b.jobCapacity}</span>`); else if (b.d.staff) tags.push(`<span class="tag ${b.staffed ? 'ok' : 'bad'}">Staff ${b.d.staff}</span>`);
   return `<div class="tags">${tags.join('')}</div>`;
 }
@@ -13184,13 +13221,15 @@ function renderCard(force) {
       } else if (d.type === 'ind') {
         html = head(d.name, `Level ${lvlOf(t)} · makes ${(d.rate * upMul(t) * 60).toFixed(0)} Coins a minute while staffed`) + statusTags(b) + `<p class="note" id="liveStock"></p><div class="row"><button class="pixel-btn pb" data-act="ind">Collect</button></div>` + upRow(t, d) + `<div class="row">${demoBtn()}</div>`;
       } else if (d.type === 'util') {
-        html = head(d.name, `Level ${lvlOf(t)} · ` + (d.supP ? `+${Math.round(d.supP * upMul(t))} power` : `+${Math.round(d.supW * upMul(t))} water`) + ` · city supply / demand · power ${D.supP}/${D.utilities.powerDemand}, water ${D.supW}/${D.utilities.waterDemand}`) + statusTags(b) + (t.id==='wtower'?towerPaintMenu(t,sel.i,sel.j):'') + upRow(t, d) + `<div class="row">${demoBtn()}</div>`;
+        const output=resourceSupply(t,d);
+        const supply=buildingSupplyText(output.power,output.water);
+        html = head(d.name, 'Level '+lvlOf(t)+' · '+supply+(b.ok?'':' when connected')) + cityGridSummary(cityNeedsStats()) + statusTags(b) + (t.id==='wtower'?towerPaintMenu(t,sel.i,sel.j):'') + upRow(t, d) + `<div class="row">${demoBtn()}</div>`;
       } else if(d.type==='transport'){
         html=head(d.name,'Bus service every 10 active minutes')
           +'<p class="note" id="stopTime"></p><div class="row">'+demoBtn()+'</div>';
       } else if (d.type === 'hall') {
         const e = EXPAND[expIdx()];
-        html = head('Town Hall', stage(S.level) + ' · Lv ' + S.level) + `<button class="pixel-btn pb purple sm" data-act="info" data-k="hall">How it works</button><div class="tags"><span class="tag">Residents ${S.pop}/${D.cap}</span><span class="tag">Jobs ${D.employed}/${D.jobs}</span><span class="tag ${!D.utilities.power ? 'ok' : 'bad'}">Power supply / demand ${D.supP}/${D.utilities.powerDemand}</span><span class="tag ${!D.utilities.water ? 'ok' : 'bad'}">Water supply / demand ${D.supW}/${D.utilities.waterDemand}</span></div>` + (e ? `<div class="row"><button class="pixel-btn pb" data-act="expand" ${S.level >= e.lvl && S.cash >= e.cost && (S.deeds || 0) >= e.deeds ? '' : 'disabled'}>Expand land · ${fmt(e.cost)} + ${e.deeds} Deed${e.deeds > 1 ? 's' : ''}${S.level < e.lvl ? ' (Lv ' + e.lvl + ')' : ''}</button></div>` : '<p class="note">Your city has all the land there is!</p>');
+        html = head('Town Hall', stage(S.level) + ' · Lv ' + S.level) + `<button class="pixel-btn pb purple sm" data-act="info" data-k="hall">How it works</button><div class="tags"><span class="tag">Residents ${S.pop}/${D.cap}</span><span class="tag">Jobs ${D.employed}/${D.jobs}</span></div>` + cityGridSummary(cityNeedsStats()) + (e ? `<div class="row"><button class="pixel-btn pb" data-act="expand" ${S.level >= e.lvl && S.cash >= e.cost && (S.deeds || 0) >= e.deeds ? '' : 'disabled'}>Expand land · ${fmt(e.cost)} + ${e.deeds} Deed${e.deeds > 1 ? 's' : ''}${S.level < e.lvl ? ' (Lv ' + e.lvl + ')' : ''}</button></div>` : '<p class="note">Your city has all the land there is!</p>');
       } else if (d.type === 'decor') {
         html = head(d.name, 'Decoration that makes your city look great.') + (roadRequired(t.id)?statusTags(b):'') + `<div class="row">${demoBtn(null)}</div>`;
       }
@@ -13218,7 +13257,7 @@ function homePanel(b){
   const price=max?'Max level':'Upgrade '+fmt(fee.coins)+' '+icon('cash')+(fee.deeds?' + '+fee.deeds+' '+icon('deed'):'');
   const next=hcap({lvl:level+1},d);
   const rent=Math.floor(t.rent||0);
-  return head(d.name,'Level '+level)+
+  return head(d.name,'Level '+level+' · '+buildingDemandText(b.powerDemand,b.waterDemand))+
     '<div class="inset preview-row spread"><span class="micro">Residents</span><b class="strong">'+residents+' / '+capacity+'</b></div>'+
     (issues.length?'<b class="strong">Needs '+issues.join(' and ')+'</b>':'')+
     (rent?'<button class="pixel-btn pb" data-act="rent">Collect rent · '+fmt(rent)+' '+icon('cash')+'</button>':'')+
@@ -13226,14 +13265,14 @@ function homePanel(b){
     '<button class="pixel-btn pb secondary" data-act="manageProperty">Manage</button></div>'+
     (max?'':'<span class="micro">Level '+(level+1)+' · room for '+next+' residents (+'+(next-capacity)+')</span>');
 }
-function schoolPanel({t,d,ok,pow,wat}){
+function schoolPanel({t,d,ok,pow,wat,powerDemand,waterDemand}){
   if(managingProperty)return managePanel(d);
   const level=lvlOf(t);
   const missing=[!ok&&'road access',!pow&&'power',!wat&&'water'].filter(Boolean);
   return head(d.name,'Level '+level+' · Citywide business income')+
     '<div class="inset"><b>+'+level+'% '+(missing.length?'when connected':'active')+'</b>'+
     (missing.length?'<p>Needs '+missing.join(', ')+'</p>':'')+
-    '<p>+1 percentage point per level · up to +5%</p></div>'+
+    '<p>+1 percentage point per level · up to +5%</p><p>'+buildingDemandText(powerDemand,waterDemand)+'</p></div>'+
     upRow(t,d)+'<button class="pixel-btn pb secondary" data-act="manageProperty">Manage</button>';
 }
 function businessPanel(b){
@@ -13253,7 +13292,7 @@ function businessPanel(b){
   const upgrade=upCost(d,L),max=L>=UP_MAX;
   const price=max?'Max level':'Upgrade '+coin(upgrade.coins)+(upgrade.deeds?' + '+upgrade.deeds+' <canvas data-icon="deed" width="32" height="32" aria-label="deeds"></canvas>':'');
   const pct=max?0:Math.round((UP_MULS[L+1]/UP_MULS[L]-1)*100);
-  return head(d.name,'Level '+L+' · '+productName(t.id)+(missing?' · '+mmss(orderTime(t))+' restock':''))+'<div class="stat-pair"><div class="inset"><b>'+fmt(bizCpm(b))+' / min</b><small>Coin income</small></div>'+
+  return head(d.name,'Level '+L+' · '+productName(t.id)+(missing?' · '+mmss(orderTime(t))+' restock':''))+'<div class="micro">'+buildingDemandText(b.powerDemand,b.waterDemand)+'</div><div class="stat-pair"><div class="inset"><b>'+fmt(bizCpm(b))+' / min</b><small>Coin income</small></div>'+
     '<div class="inset"><b>'+b.employees+' / '+b.jobCapacity+'</b><small>Workers</small></div></div>'+
     '<div class="preview-row"><div class="grow"><b class="strong">'+state+'</b><div class="strip stock-pixels" role="progressbar" aria-label="Remaining stock" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.ceil(stockRatio*100)+'">'+gauge+'</div></div>'+
     (order.o?'<button class="pixel-btn pb rush grow" data-act="rush" data-k="0" data-cost="'+rush+'" '+(!rush||S.stars<rush?'disabled':'')+'>'+stockPriceLabel('Rush',rush)+'</button>':
@@ -13282,6 +13321,9 @@ function liveCard() {
 }
 card.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act;
+  if(a==='buildUtilities'){
+    buildTab='util';buildTarget=null;openSheet('build');return;
+  }
   if(a==='locateNeed'||a==='needsRestock'){
     const i=Number(b.dataset.i),j=Number(b.dataset.j);
     if(!tileAt(i,j))return;
@@ -13363,8 +13405,9 @@ scrim.addEventListener('click', closeSheet);
 function sheetKey() {
   if(sheet==='depot')return depotHTML();
   if (sheet === 'build') {
+    const grid=buildTab==='util'?[D.utilities.powerDemand,D.supP,D.utilities.waterDemand,D.supW]:null;
     const ids=(BUILD_TABS.find(tab=>tab[0]===buildTab)||BUILD_TABS[0])[2];
-    return JSON.stringify([buildTab,S.level,ids.map(id=>{const cost=costOf(id);return [id,cost,S.cash>=cost,buildingLimitMessage(id)];}),S.items]);
+    return JSON.stringify([buildTab,S.level,grid,ids.map(id=>{const cost=costOf(id);return [id,cost,S.cash>=cost,buildingLimitMessage(id)];}),S.items]);
   }
   if (sheet === 'bag') return (S.storedBuildings?.length || 0) + '|' + JSON.stringify([S.shopItems,S.coinBoostTokens,S.restockVouchers,choosingVoucher?voucherChoicesHTML():'']);
   if(sheet==='tasks'){
@@ -13572,17 +13615,21 @@ function buildHTML() {
     let sub = '';
     if(d.type==='transport') sub='Free · Unlimited stops';
     else if (isBiz(d)) sub = `${d.type==='svc'?SVC_NAMES[d.svc]+' · ':''}Up to ${fmt(catalogueIncome(d))} coins/min`;
-    else if (d.type === 'home') {const needs=resourceDemand({lvl:1},d);sub=`${d.cap} residents · ${needs.pw} power · ${needs.wa} water`;}
-    else if (d.type === 'util') sub = (d.supP ? `+${d.supP} power` : `+${d.supW} water`);
+    else if (d.type === 'home') sub=d.cap+' residents';
+    else if (d.type === 'util') {
+      const supply=resourceSupply({id,lvl:1},d);
+      sub=buildingSupplyText(supply.power,supply.water);
+    }
     else if(parkSizes[id])sub=parkSlots(parkSpec(id)).length+' bays · one per city · road required at gate';
     else if (d.type === 'decor') sub = buildTab==='parks'?'Parks & Greenery':'Landmark';
     else if (d.type === 'depot') sub = '2×2 · one per city';
     else if (d.type === 'hall') sub = 'Your city centre, free';
     else sub = 'Connects everything';
     if (id==='school') sub = 'Citywide business income +1% per level (up to +5%) with road access, power and water · one per city';
-    if (isBiz(d)) {
+    if (isBiz(d)) sub+=' · '+jobCapacity(null,d)+' jobs';
+    if (isBiz(d)||d.type==='home'||id==='school') {
       const needs=resourceDemand({lvl:1},d);
-      sub += ` · ${jobCapacity(null, d)} jobs · ${needs.pw} power · ${needs.wa} water`;
+      sub+=' · '+buildingDemandText(needs.pw,needs.wa);
     }
     if(buildTab==='homes'||buildTab==='businesses')sub=`${d.fx||1}×${d.fy||1} · `+sub;
     if (locked) sub += ` · Unlocks at Lv ${d.lvl}`;
@@ -13593,7 +13640,7 @@ function buildHTML() {
   if (buildTab === 'items') h += `<p class="note">Place collectables you own from the Dosh Shop for free.</p>`;
   if (buildTab === 'items' && !visibleIds.length) h += `<p class="note">You haven't purchased any cosmetic items yet. Visit the Dosh Shop to find a collectable.</p>`;
   if(buildTab==='transport') h+='<p class="note">Build beside a straight road at least three tiles long. Each stop receives a bus every 10 minutes of active play.</p>';
-  if (buildTab === 'util') h += `<p class="note">City supply / demand · power ${D.supP}/${D.utilities.powerDemand} · water ${D.supW}/${D.utilities.waterDemand}. Buildings without power or water stop working.</p>`;
+  if (buildTab === 'util') h += cityGridSummary(cityNeedsStats());
   return h;
 }
 function coinSvg() { return `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#FFD23F" stroke="#14202E" stroke-width="2.5"/><circle cx="12" cy="12" r="6" fill="none" stroke="#C98A0C" stroke-width="2"/></svg>`; }
@@ -15101,7 +15148,7 @@ const INFO = {
   get market() { return ['Dosh Shop', [`Four offers refresh daily at ${localDailyResetTime()}.`, 'Each offer can be claimed once per day.', 'Rewards go straight to your city.']]; },
   build: ['Building', ['Everything needs a road next to it.', 'Most buildings need power and water too: build a Wind Turbine and a Water Tower.', 'Shops need workers, so build homes to bring people in.', 'Tap any building to upgrade it. Levels 4 and 5 need Deeds.']],
   get tasks() { return ['Tasks', [`Targets match your city when assigned and stay fixed for the day. New tasks refresh at ${cityClockFormat.format(Daily.nextLocalReset(now()))}.`, 'Each task pays 3 crate vouchers, 4 Dosh and XP. Two tasks also award a wheel ticket.', 'Claim a login reward each day to keep your streak.']]; },
-  hall: ['Town Hall', ['Expand your land here once you reach the right level.', 'Expanding costs Coins and Deeds.', 'Power and water show how much your city makes and uses.', 'Workers come from homes, and businesses need them to run.']]
+  hall: ['Town Hall', ['Expand your land here once you reach the right level.', 'Expanding costs Coins and Deeds.', 'Power and water demand are shown as a percentage of supply. At 100%, every unit of supply is needed.', 'Workers come from homes, and businesses need them to run.']]
 };
 function showFoundingPrompt() {
   if (!modelReady('hall') || S.island !== 'banksia-bay' || !S.foundingGrant || S.foundingPromptDismissed || findHall() || storedHall()) return;
