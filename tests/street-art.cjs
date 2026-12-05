@@ -1,0 +1,64 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {makeRoadSurface,paintRoadSurface,materials,junctionControl}=require('../road-art.js');
+class Path {
+  constructor(){this.ops=[];}
+}
+for(const name of ['moveTo','lineTo','quadraticCurveTo','bezierCurveTo','arc','rect','closePath']){
+  Path.prototype[name]=function(...values){
+    assert(values.every(value=>typeof value==='boolean'||Number.isFinite(value)));
+    this.ops.push([name,...values]);
+  };
+}
+globalThis.Path2D=Path;
+const dirs=[[1,0],[0,1],[-1,0],[0,-1]];
+function tile(arms,style='street',extra={}){
+  return makeRoadSurface([{i:0,j:0,arms,roadStyle:style,...extra}],
+    (i,j)=>arms.some(dir=>dirs[dir][0]===i&&dirs[dir][1]===j));
+}
+for(const style of ['street','avenue','lane','roundabout']){
+  for(let mask=0;mask<16;mask++){
+    const arms=[0,1,2,3].filter(dir=>mask&(1<<dir));
+    const surface=tile(arms,style);
+    assert(surface.asphalt.ops.length>0);
+    if(style==='roundabout'){
+      assert.equal(surface.stopBars.ops.length,4*arms.length);
+      assert.equal(surface.islandKerb.ops.filter(op=>op[0]==='arc').length,1);
+    }else if(arms.length>2){
+      assert.equal(surface.stopBars.ops.length,arms.length===3?4:8);
+    }
+  }
+}
+const straight=tile([0,2]),bend=tile([0,1]),arterial=tile([0,2],'avenue');
+assert.equal(straight.markings.ops.length,0,'residential streets are unlined');
+assert.equal(bend.markings.ops.length,0);
+assert.equal(arterial.markings.ops.length,2);
+assert.equal(tile([0,1],'avenue').markings.ops.at(-1)[0],'arc','short paint follows an avenue bend');
+assert(straight.joints.ops.length>0 && bend.joints.ops.length>0);
+assert.deepEqual(junctionControl({i:0,j:0,arms:[0,1,2]},()=>undefined),{type:'priority',axis:0});
+assert.equal(junctionControl({i:0,j:0,arms:[0,1,2,3]},()=>({roadStyle:'avenue'})).type,'signals');
+assert.deepEqual(junctionControl({i:0,j:0,arms:[0,1,2,3]},(x)=>({roadStyle:x?'street':'avenue'})),{type:'priority',axis:1});
+assert.equal(tile([0,2],'lane').markings.ops.length,0);
+assert.equal(tile([0,1,2],'street',{throughArms:[0,2]}).stopBars.ops.length,0,'driveway does not create a signalised crossing');
+assert.equal(tile([0,1,2,3],'street',{unmarked:true}).stopBars.ops.length,0,'car park has no public-road stop bars');
+
+const composed=makeRoadSurface([{i:0,j:0,arms:[0,2],roadStyle:'lane'},
+  {i:1,j:0,arms:[0,2],roadStyle:'avenue'}],(i,j)=>j===0&&i>=-1&&i<=2);
+const boundaryY=ops=>new Set(ops.flatMap(op=>{
+  const result=[];
+  for(let n=1;n+1<op.length;n+=2)if(op[n]===1)result.push(op[n+1].toFixed(5));
+  return result;
+}));
+const split=composed.asphalt.ops.findIndex(cmd=>cmd[0]==='closePath')+1;
+const laneMouth=boundaryY(composed.asphalt.ops.slice(0,split));
+const avenueMouth=boundaryY(composed.asphalt.ops.slice(split));
+assert.deepEqual([...laneMouth].sort(),[...avenueMouth].sort());
+assert.equal(laneMouth.size,2,'both sides of the shared mouth meet');
+const apron=tile([], 'street',{unmarked:true});
+apron.parkingPaint=new Path();
+const painted=[];
+const ctx={save(){},restore(){},transform(){},translate(){},clip(){},fill(path){painted.push([path,this.fillStyle]);},stroke(){}};
+paintRoadSurface(ctx,apron,(x,y)=>({x,y}),2,colour=>'night('+colour+')');
+assert(painted.some(([path,color])=>path===apron.pavement&&color==='night('+materials.concrete+')'));
+assert(painted.some(([path,color])=>path===apron.parkingPaint&&color==='night('+materials.marking+')'));
+console.log('PASS all road styles and connection masks, bends, gates, mixed street edges and tinted parking paint');

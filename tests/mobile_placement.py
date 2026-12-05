@@ -88,9 +88,13 @@ def check_placement(browser, base):
         touch("touchMove", end)
         touch("touchEnd")
 
-    def choose(model):
+    def choose(model, road_style="street"):
         button = page.locator(f'#sheetBody [data-act="choose"][data-id="{model}"]')
-        price = int(re.sub(r"[^0-9]", "", button.locator(".price").inner_text()))
+        if model == "road":
+            button = page.locator(
+                f'#sheetBody button[data-act="choose"][data-id="road"][data-road-style="{road_style}"]')
+        label = button.locator(".price").inner_text()
+        price = 0 if label.strip().lower() == "free" else int(re.sub(r"[^0-9]", "", label))
         tap_control(button)
         return price
 
@@ -168,62 +172,127 @@ def check_placement(browser, base):
     build = card("confirmRoad")
     expect(build).to_be_disabled()
 
-    # Pan the empty preview, then tap the house at its new on-screen position.
-    start = point(-4, 0)
-    drag(start, (start[0]+42, start[1]+21))
-    camera_x, camera_y = 42, 21
-    expect(build).to_be_disabled()
-    tap(*point(-2, -4))
-    expect(build).to_be_disabled()
-    assert snapshot() == after_house
+    def positions():
+        return {(p[0]-mid,p[1]-mid-3) for p in snapshot()["plots"] if p[2]=="road"}
 
-    road_point = point(-4, 0)
-    tap(*road_point)
-    expect(build).to_be_enabled()
-    # A drag that starts on the road preview must only move the camera.
-    drag(road_point, (road_point[0]+45, road_point[1]-18))
-    camera_x += 45
-    camera_y -= 18
-    expect(build).to_be_enabled()
-    assert snapshot() == after_house
-    bounds = build.bounding_box()
-    button_centre = (bounds["x"] + bounds["width"]/2, bounds["y"] + bounds["height"]/2)
-    drag(button_centre, (button_centre[0], bounds["y"] - 48))
-    touch("touchStart", button_centre)
-    touch("touchCancel")
-    expect(build).to_be_enabled()
-    assert snapshot() == after_house, "Swiping away or cancelling committed the road"
-    confirm("confirmRoad", lambda: expect(build).to_be_disabled(), repeat_at=button_centre)
-    road = [mid-4, mid+3, "road", road_cost]
-    after_road = purchased(road, after_house["cash"] - road_cost)
-    assert after_road["plots"] == [house, road], after_road
-    assert after_road["cash"] == after_house["cash"] - road_cost, after_road
-    expect(build).to_be_disabled()
-    tap(*point(-4, 0))
-    expect(build).to_be_disabled()
+    cash = after_house["cash"]
+    def road_count(n):
+        page.wait_for_function("""n => JSON.parse(localStorage.getItem(
+            'bit-burbs-full-test-city-v1')).tiles.filter(t=>t?.id==='road').length===n""",arg=n)
 
-    # A cancelled touch must not replace the blocked selection.
-    a, b = point(-6, -1), point(-2, -1)
-    touch("touchStart", a)
-    touch("touchCancel")
-    expect(build).to_be_disabled()
-    # Some swipes deliver their full displacement only in the final pointerup.
-    session.send("Input.dispatchMouseEvent", {"type": "mousePressed", "button": "left",
-                 "buttons": 1, "clickCount": 1, "x": a[0], "y": a[1]})
-    session.send("Input.dispatchMouseEvent", {"type": "mouseReleased", "button": "left",
-                 "buttons": 0, "clickCount": 1, "x": a[0]-32, "y": a[1]+16})
-    camera_x -= 32
-    camera_y += 16
-    expect(build).to_be_disabled()
-    a, b = point(-6, -1), point(-2, -1)
-    tap(*a)
-    expect(build).to_be_enabled()
-    # Zooming preserves the proposed tile. Done discards it without charging.
-    touch("touchStart", a, b)
-    touch("touchMove", (a[0]-12, a[1]), (b[0]+12, b[1]))
+    # Lock the first world axis and keep it while the finger sweeps diagonally.
+    # The house stops the segment; releasing cannot draw through or past it.
+    touch("touchStart", point(-5,-4))
+    touch("touchMove", point(-4,-4))
+    touch("touchMove", point(0,-2))
+    expect(page.locator("#card")).to_contain_text("Path blocked")
+    assert snapshot()==after_house
     touch("touchEnd")
-    expect(build).to_be_enabled()
+    road_count(3)
+    assert positions()=={(-5,-4),(-4,-4),(-3,-4)}
+    assert snapshot()["cash"]==cash
+    handles=page.locator("#roadHandles button:visible")
+    expect(handles).to_have_count(3)
+
+    # Extend left from the endpoint using its control, then continue backwards
+    # on the other grid axis using a fresh start away from the handles.
+    tap_control(page.locator('#roadHandles button[data-direction="1"]'))
+    road_count(4)
+    assert (-3,-3) in positions()
+    drag(point(3,1), point(0,1))
+    road_count(8)
+    assert {(3,1),(2,1),(1,1),(0,1)} <= positions()
+    before_cancel=snapshot()
+    # A browser may coalesce all movement into the final release. No preview
+    # was drawn for that swipe, so it must not introduce a row on pointerup.
+    a,b=point(-7,1),point(-7,3)
+    session.send("Input.dispatchMouseEvent",{"type":"mousePressed","button":"left","buttons":1,"x":a[0],"y":a[1]})
+    session.send("Input.dispatchMouseEvent",{"type":"mouseReleased","button":"left","buttons":0,"x":b[0],"y":b[1]})
+    assert snapshot(fresh=True)==before_cancel
+    touch("touchStart",point(-7,1))
+    touch("touchMove",point(-7,3))
+    touch("touchCancel")
+    assert snapshot(fresh=True)==before_cancel
+    # A second touch cancels the provisional row before camera pinch takes over.
+    a,b=point(-6,1),point(-3,1)
+    touch("touchStart",a)
+    touch("touchMove",(a[0]+25,a[1]+12.5))
+    touch("touchStart",(a[0]+25,a[1]+12.5),b)
+    touch("touchEnd")
+    assert snapshot(fresh=True)==before_cancel
     tap_control(card("donePlace"))
-    assert snapshot(fresh=True) == after_road
+
+    # A short placement remains available without any drag. Repaint a street
+    # from the touch UI without changing the wallet or number of roads.
+    tap_control(page.get_by_role("button",name="Build",exact=True))
+    tap_control(page.locator('#sheetBody [data-tab="transport"]'))
+    assert page.locator('#sheetBody button[data-road-style]').count()==4
+    assert choose("road","avenue")==0
+    tap(*point(1,1))
+    expect(build).to_have_text("Change style · Free")
+    tap_control(build)
+    index=(mid+3+1)*(mid*2)+mid+1
+    page.wait_for_function("""index => JSON.parse(localStorage.getItem(
+        'bit-burbs-full-test-city-v1')).tiles[index]?.roadStyle==='avenue'""",arg=index)
+    assert snapshot()==before_cancel
+    tap_control(card("donePlace"))
     context.close()
-    print("Passed mobile building placement and tap-only road placement", flush=True)
+    print("Passed mobile building placement, axis-locked road runs, arrows, collisions, pinch cancellation and repaint",flush=True)
+    check_mouse_roads(browser,base)
+
+
+def check_mouse_roads(browser, base):
+    """Mouse drags follow the same world axes, and handles work from the keyboard."""
+    context=browser.new_context(viewport={"width":1100,"height":760},service_workers="block")
+    page=context.new_page()
+    page.route("https://**/*",lambda route:route.abort())
+    page.goto(base+"/?demo=full-city",wait_until="domcontentloaded")
+    page.locator("body.city-ready").wait_for()
+    page.wait_for_function("localStorage.getItem('bit-burbs-full-test-city-v1')")
+    page.add_init_script("""(() => {
+        const key='bit-burbs-full-test-city-v1',s=JSON.parse(localStorage.getItem(key));
+        if(!s)return; s.tiles.fill(null); s.cash=0; s.storedBuildings=[];
+        localStorage.setItem(key,JSON.stringify(s));
+    })()""")
+    page.reload(wait_until="domcontentloaded");page.locator("body.city-ready").wait_for()
+    cx,cy=page.evaluate("""[innerWidth / 2, (document.querySelector('#hud').getBoundingClientRect().bottom+
+      document.querySelector('#nav').getBoundingClientRect().top)/2]""")
+    def pt(i,j):
+        return cx+(i-j)*32*.65,cy+(i+j+1)*16*.65
+    def style(key):
+        page.get_by_role("button",name="Build",exact=True).click()
+        page.locator('#sheetBody [data-tab="transport"]').click()
+        page.locator(f'#sheetBody button[data-road-style="{key}"]').click()
+    def layout():
+        return page.evaluate("""() => {
+          const s=JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')),n=Math.sqrt(s.tiles.length);
+          return s.tiles.flatMap((t,k)=>t?.id==='road'?[[k%n-n/2,Math.floor(k/n)-n/2-3,t.roadStyle||'street']]:[]);
+        }""")
+    def count(n):
+        page.wait_for_function("""n=>JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).tiles
+          .filter(t=>t?.id==='road').length===n""",arg=n)
+    done=page.locator('#card [data-act="donePlace"]')
+    style('street')
+    page.mouse.move(*pt(-5,-5));page.mouse.down()
+    page.mouse.move(*pt(-5,-3));page.mouse.move(*pt(-2,-1));page.mouse.up()
+    count(5)
+    assert layout()==[[-5,j,'street'] for j in range(-5,0)]
+    handle=page.locator('#roadHandles button[data-direction="0"]')
+    expect(handle).to_be_visible()
+    handle.focus();handle.press('Enter')
+    count(6)
+    done.click()
+    style('lane')
+    page.mouse.move(*pt(-8,-3));page.mouse.down();page.mouse.move(*pt(-3,-3));page.mouse.up()
+    count(11)
+    assert [-5,-3,'street'] in layout()
+    assert all([x,-3,'lane'] in layout() for x in [-8,-7,-6,-4,-3])
+    done.click()
+    style('roundabout')
+    page.mouse.click(*pt(2,1))
+    button=page.locator('#card [data-act="confirmRoad"]')
+    expect(button).to_have_text('Place roundabout · Free')
+    button.click();count(20)
+    assert sum(1 for row in layout() if row[2]=='roundabout')==9
+    context.close()
+    print("Passed desktop straight-line dragging, mixed-road preservation, keyboard continuation and 3×3 placement",flush=True)

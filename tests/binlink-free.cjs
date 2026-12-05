@@ -49,7 +49,7 @@ S.level=1;
 const stopCount=gameFunction('stopCount',{S});
 const buildingLimitMessage=gameFunction('buildingLimitMessage',{stopCount,isStop,parkSizes:{}});
 const ids=['hailStop','busShelter'];
-const renderShop=gameFunction('buildHTML',{S,BUILD_TABS:[['transport','Transport',ids]],
+const renderShop=gameFunction('buildHTML',{S,ROAD_STYLES:{},BUILD_TABS:[['transport','Transport',ids]],
   buildTab:'transport',buildTarget:null,modelReady:()=>true,costOf,DEFS,buildingLimitMessage,isStop,isBiz:()=>false});
 for(const id of ids) {
   const other=ids.find(key=>key!==id);
