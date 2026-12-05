@@ -27,7 +27,7 @@ for(const [i,style] of ['street','avenue','lane'].entries()){
   assert.equal(ctx.placeAt(i,2,'road',false,0,style),true);
   const tile=tiles.get(key(i,2));
   assert.equal(tile.id,'road');
-  assert.equal(tile.roadStyle??'street',style);
+  assert.equal(tile.roadStyle??'street','street');
   assert.equal(tile.purchaseCoins,0);
   assert.equal(ctx.demolitionRefund(tile),0);
 }
@@ -38,13 +38,16 @@ const legacy = {id:'road',purchaseCoins:23,labId:'old-road'};
 tiles.set('5,5',legacy);
 assert.equal(ctx.placeAt(5,5,'road',false,0,'street'),false);
 for(const style of ['avenue','lane','street']){
-  assert.equal(ctx.placeAt(5,5,'road',false,0,style),true);
+  assert.equal(ctx.placeAt(5,5,'road',false,0,style),false);
   assert.equal(tiles.get('5,5'),legacy);
-  assert.equal(JSON.parse(JSON.stringify(legacy)).roadStyle,style);
+  assert.deepEqual(JSON.parse(JSON.stringify(legacy)),{id:'road',purchaseCoins:23,labId:'old-road'});
 }
 assert.equal(legacy.purchaseCoins,23);
 assert.equal(ctx.demolitionRefund(legacy),0);
 assert.equal(daily.length,3);
 assert.equal(tutorials.length,3);
 assert.equal(ctx.placeAt(-1,1,'road',false,0,'avenue'),false);
-console.log('PASS: free beta streets, legacy repaint, save data, task credit and zero refunds or repeatable XP');
+assert.deepEqual(Array.from(vm.runInContext('Object.keys(ROAD_STYLES)',ctx)),['street','roundabout']);
+assert.equal(ctx.knownRoadStyle('lane'),'street');
+assert.equal(ctx.knownRoadStyle('avenue'),'street');
+console.log('PASS free Road and Roundabout catalogue, legacy road aliases and no extra build credit or refunds');

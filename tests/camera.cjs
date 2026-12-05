@@ -32,7 +32,7 @@ const game = vm.createContext({
   window: {addEventListener() {}, navigator: {}, matchMedia: () => ({matches: false}),
     visualViewport: {...bounds, offsetLeft: bounds.left, offsetTop: bounds.top}},
   directions: [[1,0],[0,1],[-1,0],[0,-1]],
-  document: {addEventListener() {}, createElement: element, documentElement: {style: {setProperty() {}}}}
+  document: {addEventListener() {}, createElement: element, createElementNS: (_namespace, name) => element(name), documentElement: {style: {setProperty() {}}}}
 });
 const run = code => vm.runInContext(code, game);
 run('let W=0,H=0,DPR=1,ROT=0,hudBottom=80,camAnim=null,placing=null; function layoutUI() {}');

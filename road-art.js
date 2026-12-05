@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const directions = [[1,0], [0,1], [-1,0], [0,-1]];
-  const widths = {street:.300, avenue:.350, lane:.235, roundabout:.343};
+  const widths = {street:.30, roundabout:.343};
   const materials = Object.freeze({concrete:'#b7b7a9', kerb:'#868e88', asphalt:'#414b52', marking:'#cacebd', slab:'#c2c2b6', gutter:'#50595b', shadow:'#858d87'});
   const stopLine=.442, yieldLine=.444;
   const quarter = Math.PI / 2;
@@ -11,7 +11,7 @@
   const corners = [[0,0,3,2], [1,0,0,3], [1,1,1,0], [0,1,2,1]];
 
   function styleOf(value) {
-    return Object.hasOwn(widths, value) ? value : 'street';
+    return value==='roundabout' ? 'roundabout' : 'street';
   }
 
   function asphaltInset(style) {
@@ -116,18 +116,14 @@
     if(road.roadStyle==='roundabout')return {type:'roundabout',axis:0};
     if(road.unmarked||arms.length<3)return {type:'none',axis:0};
     if(arms.length===3)return {type:'priority',axis:arms.includes(0)&&arms.includes(2)?0:1};
-    const avenues=[0,0];
-    let compound=false;
-    for(const dir of arms){
+    // A normal four-arm crossing has lights. Joined legacy intersections
+    // share one traffic reservation, with no room for a second stop bar.
+    const compound=arms.some(dir=>{
       const [dx,dy]=directions[dir];
       const near=mapRoadAt?.(road.i+dx,road.j+dy);
-      if(near?.roadStyle==='avenue')avenues[dir%2]++;
-      // An adjoining legacy junction shares one reservation and has no storage between stop bars.
-      if((near?.throughArms??near?.arms)?.length>=3)compound=true;
-    }
-    const axis=avenues[1]>avenues[0]?1:0;
-    const signals=avenues.every(value=>value>0)||(road.roadStyle==='avenue'&&avenues[axis]===2);
-    return {type:signals&&!compound?'signals':'priority',axis};
+      return (near?.throughArms??near?.arms)?.length>=3;
+    });
+    return {type:compound?'priority':'signals',axis:0};
   }
 
   function laneLines(surface,road,style,arms,half,control) {
@@ -150,7 +146,7 @@
           giveWay(surface.stopBars,cx,cy,dir,half(dir));
         }
       }
-    }else if(style==='avenue' && arms.length===2){
+    }else if(arms.length===2){
       if((arms[0]+2)%4===arms[1]){
         line(surface.markings,...armPoint(cx,cy,arms[0],-.10,0),...armPoint(cx,cy,arms[0],.12,0));
       }else bendLine(surface.markings,cx,cy,arms,.5,.40,.62);
@@ -229,7 +225,7 @@
       : nativeRoadAt;
     const surface={footprint:{iMin:Infinity,jMin:Infinity,iMax:-Infinity,jMax:-Infinity},roundabouts:junctions?.rings};
     const getRoad=(i,j)=>byPoint.get(i+','+j);
-    for(const layer of ['pavement','kerb','gutter','asphalt','avenue','lane','markings','stopBars','joints','slabPanels','ramps','aggregate','wear','drainFrame','drainSlats','apron','islandKerb','islandLawn','planting']){
+    for(const layer of ['pavement','kerb','gutter','asphalt','markings','stopBars','joints','slabPanels','ramps','aggregate','wear','drainFrame','drainSlats','apron','islandKerb','islandLawn','planting']){
       surface[layer]=new Path2D();
     }
     for(const road of rows){
@@ -245,7 +241,7 @@
         const other=byPoint.get((i+dx)+','+(j+dy));
         // Missing on-map neighbours may be open facility gates. Their mouths
         // use the standard street width in the model and on the city surface.
-        return other?(baseHalf+widths[styleOf(other.roadStyle)])/2:.343;
+        return other?(baseHalf+widths[styleOf(other.roadStyle)])/2:widths.street;
       });
       const half=d=>widthsAtEdge[d];
       // A diagonal cell can complete an old 2×2 paved plaza. Its interior

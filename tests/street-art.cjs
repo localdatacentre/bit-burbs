@@ -29,16 +29,21 @@ for(const style of ['street','avenue','lane','roundabout']){
     }
   }
 }
-const straight=tile([0,2]),bend=tile([0,1]),arterial=tile([0,2],'avenue');
-assert.equal(straight.markings.ops.length,0,'residential streets are unlined');
-assert.equal(bend.markings.ops.length,0);
-assert.equal(arterial.markings.ops.length,2);
-assert.equal(tile([0,1],'avenue').markings.ops.at(-1)[0],'arc','short paint follows an avenue bend');
+const straight=tile([0,2]),bend=tile([0,1]);
+assert.equal(straight.markings.ops.length,2,'one short centre dash on the two-way road');
+assert.equal(bend.markings.ops.at(-1)[0],'arc','centre paint follows connected corners');
+for(const style of ['avenue','lane',undefined,'retired']){
+  for(const arms of [[],[0],[0,1],[0,2],[0,1,2],[0,1,2,3]]){
+    const ordinary=tile(arms),legacy=tile(arms,style);
+    for(const layer of ['asphalt','kerb','gutter','pavement','joints','markings','stopBars']){
+      assert.deepEqual(legacy[layer].ops,ordinary[layer].ops,`${style} uses the same ${layer} on ${arms}`);
+    }
+  }
+}
 assert(straight.joints.ops.length>0 && bend.joints.ops.length>0);
 assert.deepEqual(junctionControl({i:0,j:0,arms:[0,1,2]},()=>undefined),{type:'priority',axis:0});
-assert.equal(junctionControl({i:0,j:0,arms:[0,1,2,3]},()=>({roadStyle:'avenue'})).type,'signals');
-assert.deepEqual(junctionControl({i:0,j:0,arms:[0,1,2,3]},(x)=>({roadStyle:x?'street':'avenue'})),{type:'priority',axis:1});
-assert.equal(tile([0,2],'lane').markings.ops.length,0);
+assert.equal(junctionControl({i:0,j:0,arms:[0,1,2,3]},()=>({roadStyle:'street'})).type,'signals');
+assert.deepEqual(junctionControl({i:0,j:0,arms:[0,1,2,3]},x=>({arms:x===1?[0,1,2]:[0,2]})),{type:'priority',axis:0});
 assert.equal(tile([0,1,2],'street',{throughArms:[0,2]}).stopBars.ops.length,0,'driveway does not create a signalised crossing');
 assert.equal(tile([0,1,2,3],'street',{unmarked:true}).stopBars.ops.length,0,'car park has no public-road stop bars');
 

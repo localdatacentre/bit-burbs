@@ -63,7 +63,7 @@ for(let rotation=0;rotation<4;rotation++){
   assert.equal(faces,2);
  }
 }
-function crossroads(arms=[0,1,2,3],style='avenue'){
+function crossroads(arms=[0,1,2,3],style='street'){
  const roads=new Map();
  const put=(x,y)=>roads.set(y*N+x,{i:x,j:y,roadStyle:style});
  put(i,j);
@@ -79,7 +79,7 @@ function car(dir,n){
 }
 map=crossroads();
 assert.equal(map.roads.get(key).control.type,'signals');
-assert.equal(art.junctionControl(map.roads.get(key),(x,y)=>({roadStyle:'avenue',arms:x===i+1&&y===j?[0,1,2]:[0,2]})).type,'priority','a compound legacy junction has no interior red signal');
+assert.equal(art.junctionControl(map.roads.get(key),(x,y)=>({roadStyle:'street',arms:x===i+1&&y===j?[0,1,2]:[0,2]})).type,'priority','a compound legacy junction has no interior red signal');
 const cars=[0,1,2,3].flatMap(d=>[car(d,1),car(d,2)]);
 ctx.traffic=[...cars];const entered=new Set(),waiting=new Set();
 for(let frame=0;frame<1800;frame++){

@@ -109,13 +109,22 @@ assert.equal(isRoad(1,-1),false,'outer road never opens a diagonal corner');
 
 // Round-trip through the local save and load functions actually used by the game.
 c.save();
-const stored=store.get('footprint-city');
+const before=JSON.parse(store.get('footprint-city'));
+// An existing installed beta city may contain all three legacy containers.
+before.tiles[cy*n+cx].ringUnder='avenue';
+before.storedBuildings=[{building:{id:'road',roadStyle:'lane',purchaseCoins:12,labId:'old-bag'}}];
+store.set('footprint-city',JSON.stringify(before));
 c.S={tiles:[]};
 c.S=c.load();
-assert.equal(c.saveJSON(),stored);
+assert.equal(c.S.storedBuildings[0].building.roadStyle,'street');
+assert.equal(c.S.storedBuildings[0].building.purchaseCoins,12);
+assert.equal(c.S.storedBuildings[0].building.labId,'old-bag');
+const stored=c.saveJSON();
+c.save();c.S=c.load();
+assert.equal(c.saveJSON(),stored,'loading canonical roads is idempotent');
 assert.deepEqual(centre(-1,1),{i:cx,j:cy});
 assert.equal(isRoad(0,-1),true);
-assert.equal(at(0,0).ringUnder,'avenue');
+assert.equal(at(0,0).ringUnder,'street');
 for(const [x,y] of [[1,1],[1,0],[0,0]]){
   c.S=JSON.parse(stored);
   c.demolish(cx+x,cy+y);
@@ -125,11 +134,11 @@ for(const [x,y] of [[1,1],[1,0],[0,0]]){
     if(!t)continue;
     assert.equal('ringX' in t || 'ringY' in t || 'ringUnder' in t,false);
   }
-  assert.deepEqual(JSON.parse(JSON.stringify(at(0,0))),oldAvenue);
+  assert.deepEqual(JSON.parse(JSON.stringify(at(0,0))),{...oldAvenue,roadStyle:'street'});
   assert.deepEqual(JSON.parse(JSON.stringify(at(-1,0))),{...oldStreet,roadStyle:'street'});
   assert.deepEqual(JSON.parse(JSON.stringify(at(0,1))),oldMini);
   assert.equal(isRoad(0,1),true,'legacy mini still functions independently');
-  assert.equal(at(0,-2).roadStyle,'avenue','external streets survive removal');
+  assert.equal(at(0,-2).roadStyle,'street','external streets survive removal');
   assert.equal(c.S.tiles.filter(Boolean).length,4);
   assert.equal(c.S.cash,0);
   c.S=c.load();

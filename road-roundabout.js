@@ -15,7 +15,7 @@
         if(!hasOffset(t)||t.ringX!==x||t.ringY!==y)valid=false;
       }
       if(!valid)continue;
-      const ring={i:r.i,j:r.j,arms:[],styles:[],roadStyle:'roundabout',span:3};
+      const ring={i:r.i,j:r.j,arms:[],roadStyle:'roundabout',span:3};
       rings.push(ring);
       for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++)cells.set(key(r.i+x,r.j+y),ring);
     }
@@ -23,7 +23,6 @@
       const nx=ring.i+2*dx,ny=ring.j+2*dy,neighbour=raw.get(key(nx,ny)),other=cells.get(key(nx,ny));
       if(!neighbour||other&&(other.i!==nx+dx||other.j!==ny+dy))continue;
       ring.arms.push(d);
-      ring.styles[d]=other?'street':neighbour.roadStyle||'street';
       mouths.set(key(ring.i+dx,ring.j+dy),ring);
     }
     return {rings,cells,mouths};
@@ -41,7 +40,7 @@
     }
     for(const ring of layout.rings)for(const d of ring.arms){
       const [dx,dy]=dirs[d];
-      outside.push({i:ring.i+dx,j:ring.j+dy,arms:[d],roadStyle:ring.styles[d],ringMouth:true});
+      outside.push({i:ring.i+dx,j:ring.j+dy,arms:[d],roadStyle:'street',ringMouth:true});
     }
     return outside;
   }
@@ -65,7 +64,7 @@
     }
     return graph;
   }
-  const tau=Math.PI*2, widths={street:.30,lane:.235,avenue:.35,roundabout:.30};
+  const tau=Math.PI*2, streetHalf=.30, circulatingRadius=.905;
   // Upright, hand-pixelled grass tree and flowering lomandra; the planting is
   // low enough that cars remain visible on the far side of the roundabout.
   const grassTree=[
@@ -108,7 +107,7 @@
         // share the same end widths as the adjoining ordinary road segment.
         dot(0,0,radius,fill);
         for(const d of ring.arms){
-          const landWidth=widths[ring.styles[d]]||widths.street,half=Math.min(.486,landWidth+lip);
+          const half=streetHalf+lip;
           const angle=.56, jx=radius*Math.cos(angle),jy=radius*Math.sin(angle);
           const reach=.18;
           ctx.save();ctx.rotate(d*Math.PI/2);
@@ -119,28 +118,24 @@
           ctx.closePath();ctx.fillStyle=color(fill);ctx.fill();ctx.restore();
         }
       }
-      shapeLayer(1.345,.165,materials.kerb||'#868e88');
-      shapeLayer(1.322,.149,concrete);
-      shapeLayer(1.237,.082,'#789751');
-      shapeLayer(1.171,.034,'#8f948c');
-      shapeLayer(1.148,.021,'#c2c2b6');
-      shapeLayer(1.125,0,asphalt);
+      shapeLayer(1.345,.165,concrete);
+      dot(0,0,1.237,'#789751');
+      shapeLayer(1.171,.030,'#d1d1c3');
+      shapeLayer(1.148,.010,materials.gutter||'#50595b');
+      shapeLayer(1.125,-.026,asphalt);
       for(const d of ring.arms){
         ctx.save();ctx.rotate(d*Math.PI/2);
-        const h=widths[ring.styles[d]]||widths.street;
-        const surface=ring.styles[d]==='avenue'?(materials.avenue||asphalt):ring.styles[d]==='lane'?(materials.lane||asphalt):asphalt;
-        // The surface changes only at the marked junction boundary.
-        if(surface!==asphalt){
-          poly([[1.5,-h],[1.5,h],[1.29,h+.020],[1.29,-h-.020]],surface);
-        }
+        const h=streetHalf-.026;
         // Raised splitter islands guide inbound traffic to the clockwise ring.
         const kerb=[[1.13,.004],[1.155,-.046],[1.235,-.056],[1.45,-.018],[1.476,.002],[1.442,.022],[1.217,.075],[1.153,.061]];
         poly(kerb,'#777d77');poly(kerb.map(([a,b])=>[a-.008,b-.011]),'#ccc8af');
         poly([[1.19,-.032],[1.36,-.012],[1.37,.004],[1.213,.037],[1.173,.025]],'#a9ac99');
-        // Transverse give-way dashes on the incoming left lane only.
+        // An entering driver on this arm faces toward the centre, on +y in
+        // the arm's local coordinates. The bar runs across that lane where
+        // vehicles start to deflect around the splitter, clear of the exit.
         for(let k=0;k<3;k++){
-          const b=.100+k*.104,a=1.23-b*.22;
-          poly([[a,b],[a-.049,b],[a-.070,b+.081],[a-.021,b+.081]],paintColor);
+          const y=.082+k*.081,x=1.263+y*.19;
+          poly([[x,y],[x-.041,y+.008],[x-.030,y+.067],[x+.011,y+.059]],paintColor);
         }
         // A tiny kerb-side drainage grate sits outside the vehicle paths.
         if(zoom>=.9){
@@ -149,13 +144,15 @@
         }
         ctx.restore();
       }
-      // Two small clockwise arrows identify the circulating lane before
-      // vehicles spawn. Keep the rest of the ring clear of lane-divider paint.
-      if(ring.arms.length>1){
-        const radius=.905;
-        for(const angle of [-Math.PI*.25,Math.PI*.75]){
-          const xy=(along,across)=>[(radius+across)*Math.cos(angle+along/radius),(radius+across)*Math.sin(angle+along/radius)];
-          poly([xy(-.12,-.026),xy(.015,-.026),xy(.008,-.077),xy(.135,0),xy(.008,.077),xy(.015,.026),xy(-.12,.026)],paintColor);
+      // Construct both the shaft and the arrowhead in the circulating
+      // driver's local frame. The same map-to-screen transform as the
+      // roadway then preserves the direction at every camera rotation.
+      if(ring.arms.length){
+        for(let n=0;n<4;n++){
+          const angle=(n+.38)*Math.PI/2,rx=Math.cos(angle),ry=Math.sin(angle);
+          const xy=(along,across)=>[(circulatingRadius+across)*rx-along*ry,(circulatingRadius+across)*ry+along*rx];
+          poly([xy(-.154,-.030),xy(.004,-.030),xy(.004,-.083),xy(.154,0),
+            xy(.004,.083),xy(.004,.030),xy(-.154,.030)],paintColor);
         }
       }
       // Shallow truck apron with radial expansion joints and a planted centre.

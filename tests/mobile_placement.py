@@ -192,7 +192,8 @@ def check_placement(browser, base):
     assert positions()=={(-5,-4),(-4,-4),(-3,-4)}
     assert snapshot()["cash"]==cash
     handles=page.locator("#roadHandles button:visible")
-    expect(handles).to_have_count(3)
+    expect(handles).to_have_count(2)
+    expect(page.locator('#roadHandles button[data-direction="0"]')).to_be_hidden()
 
     # Extend left from the endpoint using its control, then continue backwards
     # on the other grid axis using a fresh start away from the handles.
@@ -222,23 +223,22 @@ def check_placement(browser, base):
     assert snapshot(fresh=True)==before_cancel
     tap_control(card("donePlace"))
 
-    # A short placement remains available without any drag. Repaint a street
-    # from the touch UI without changing the wallet or number of roads.
+    # A short placement remains available without a drag.
     tap_control(page.get_by_role("button",name="Build",exact=True))
     tap_control(page.locator('#sheetBody [data-tab="transport"]'))
-    assert page.locator('#sheetBody button[data-road-style]').count()==4
-    assert choose("road","avenue")==0
-    tap(*point(1,1))
-    expect(build).to_have_text("Change style · Free")
+    assert page.locator('#sheetBody button[data-road-style]').count()==2
+    assert choose("road","street")==0
+    tap(*point(-1,2))
+    expect(build).to_be_enabled()
     tap_control(build)
-    index=(mid+3+1)*(mid*2)+mid+1
-    page.wait_for_function("""index => JSON.parse(localStorage.getItem(
-        'bit-burbs-full-test-city-v1')).tiles[index]?.roadStyle==='avenue'""",arg=index)
-    assert snapshot()==before_cancel
+    road_count(9)
+    assert snapshot()["cash"]==cash
     tap_control(card("donePlace"))
     context.close()
-    print("Passed mobile building placement, axis-locked road runs, arrows, collisions, pinch cancellation and repaint",flush=True)
+    print("Passed mobile building placement, straight road runs, blocked directions, collisions and pinch cancellation",flush=True)
     check_mouse_roads(browser,base)
+    from road_handle_rotations import check_handle_rotations
+    check_handle_rotations(browser,base)
 
 
 def check_mouse_roads(browser, base):
@@ -282,11 +282,11 @@ def check_mouse_roads(browser, base):
     handle.focus();handle.press('Enter')
     count(6)
     done.click()
-    style('lane')
+    style('street')
     page.mouse.move(*pt(-8,-3));page.mouse.down();page.mouse.move(*pt(-3,-3));page.mouse.up()
     count(11)
     assert [-5,-3,'street'] in layout()
-    assert all([x,-3,'lane'] in layout() for x in [-8,-7,-6,-4,-3])
+    assert all([x,-3,'street'] in layout() for x in [-8,-7,-6,-4,-3])
     done.click()
     style('roundabout')
     page.mouse.click(*pt(2,1))

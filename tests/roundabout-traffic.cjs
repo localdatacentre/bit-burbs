@@ -68,4 +68,69 @@ assert.equal(c.nextTrafficRoad(adjacent,west,0),east);
 assert.equal(c.nextTrafficRoad(adjacent,east,2),west);
 const broken=fixture(outside);broken.raw.delete((cy+1)*N+cx+1);
 assert.equal(Ring.collect(broken.raw).rings.length,0,'incomplete legacy data cannot consume neighbouring roads');
-console.log('PASS large roundabouts: all 16 manoeuvres, contiguous lane endpoints, real reservations, peripheral road exclusion, 4 arms and adjacent rings');
+// Inspect the actual road-paint paths in their screen coordinate system. The
+// arrow tips must point exactly along the simulated circulating lane, including
+// the foreshortened axes after rotating the isometric camera.
+function paintPaths(ring,project){
+ const marks=[],stack=[];
+ let point=(x,y)=>[x,y],path=[];
+ const ctx={
+  save(){stack.push(point);},restore(){point=stack.pop();},
+  transform(a,b,c,d,x,y){const prev=point;point=(u,v)=>prev(a*u+c*v+x,b*u+d*v+y);},
+  translate(x,y){this.transform(1,0,0,1,x,y);},
+  rotate(a){this.transform(Math.cos(a),Math.sin(a),-Math.sin(a),Math.cos(a),0,0);},
+  beginPath(){path=[];},moveTo(x,y){path.push(point(x,y));},lineTo(x,y){path.push(point(x,y));},
+  closePath(){},arc(){},bezierCurveTo(){},fillRect(){},
+  fill(){if(this.fillStyle==='#fa1234')marks.push(path);}
+ };
+ Ring.paint(ctx,[ring],project,1,x=>x,{marking:'#fa1234'});
+ return marks;
+}
+const project=(x,y)=>({x:32*(x-y),y:16*(x+y)});
+const around={i:0,j:0,arms:[0,1,2,3],span:3,roadStyle:'roundabout'};
+const avg=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+for(let rotation=0;rotation<4;rotation++){
+ const camera=(x,y)=>{const [a,b]=[[x,y],[-y,x],[-x,-y],[y,-x]][rotation];return project(a,b);};
+ const coordinates=paintPaths(around,camera);
+ const arrows=coordinates.filter(mark=>mark.length===7),bars=coordinates.filter(mark=>mark.length===4);
+ assert.equal(arrows.length,4);assert.equal(bars.length,12);
+ const origin=camera(.5,.5);
+ function onRoad(p){
+  const u=(p[0]-origin.x)/32, v=(p[1]-origin.y)/16;
+  const a=(u+v)/2,b=(v-u)/2;
+  return [[a,b],[b,-a],[-a,-b],[-b,a]][rotation];
+ }
+ for(const arrow of arrows){
+  const tail=avg(arrow[0],arrow[6]),tip=arrow[3],centre=onRoad(avg(tail,tip));
+  near(Math.hypot(...centre),.905);
+  // A U-turn covers this quadrant alongside the arrow. Use its measured
+  // projected tangent rather than deriving a second ideal arrow direction.
+  const curves=directions.map((_,k)=>c.carSegment(around,k,(k+2)%4));
+  let nearest=Infinity,tangent,at;
+  for(const curve of curves)for(let n=0;n<=160;n++){
+   const p=curve.point(n/160),gap=Math.hypot(p.x-.5-centre[0],p.y-.5-centre[1]);
+   if(Math.abs(Math.hypot(p.x-.5,p.y-.5)-.905)>1e-8)continue;
+   if(gap<nearest){nearest=gap;tangent=camera(p.x+Math.cos(p.angle),p.y+Math.sin(p.angle));at=camera(p.x,p.y);}
+  }
+  assert(nearest<.02);
+  const tx=tangent.x-at.x,ty=tangent.y-at.y,ax=tip[0]-tail[0],ay=tip[1]-tail[1];
+  assert((tx*ax+ty*ay)/(Math.hypot(tx,ty)*Math.hypot(ax,ay))>.998,'painted tip points along real clockwise traffic');
+ }
+ for(const [k,bar] of bars.entries()){
+  const d=Math.floor(k/3),[dx,dy]=directions[d];
+  for(const p of bar){
+   const [x,y]=onRoad(p),along=x*dx+y*dy,across=-x*dy+y*dx;
+   assert(along>1.20 && along<1.35,'bar at ring entry');
+   assert(across>.07 && across<.32,'give-way dashes only cover the incoming left-hand side');
+  }
+  const [p,q]=[onRoad(bar[0]),onRoad(bar[3])];
+  const across=-(q[0]-p[0])*dy+(q[1]-p[1])*dx,along=(q[0]-p[0])*dx+(q[1]-p[1])*dy;
+  assert(across>Math.abs(along)*3,'line runs across the approaching lane');
+ }
+}
+const oldStyles=fixture(outside.slice(0,-1));
+for(const r of oldStyles.raw.values())if(r.roadStyle==='street')r.roadStyle=(r.i+r.j)%2?'lane':'avenue';
+const ordinary=Ring.collect(oldStyles.raw);
+assert(Ring.surfaceRows([...oldStyles.raw.values()],ordinary).filter(r=>r.ringMouth).every(r=>r.roadStyle==='street'),
+ 'older approaches join the new road width');
+console.log('PASS large roundabout traffic, real yield/circulation, and projected arrows aligned with traffic at all camera rotations');

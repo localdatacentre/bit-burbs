@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script src="./road-roundabout.js?v=1"></script>
-<script src="./road-art.js?v=1"></script>
+<script src="./road-roundabout.js?v=2"></script>
+<script src="./road-art.js?v=2"></script>
 <script src="./road-signals.js?v=1"></script>
 <script src="./studio-presence.js?v=2"></script>
 <script src="./player-account.js?v=presence1"></script>
@@ -2915,12 +2915,12 @@ body.sheet-open #smallTask,body:has(> #card.show, > #mg.show, > #modal.show, > d
 <style>
 #roadHandles{position:fixed;inset:0;pointer-events:none;z-index:2}
 #roadHandles[hidden],#roadHandles button[hidden]{display:none}
-#roadHandles button{position:absolute;transform:translate(-50%,-50%);width:46px;height:46px;border:0;background:transparent;display:grid;place-items:center;padding:0;touch-action:none;pointer-events:auto;user-select:none;-webkit-tap-highlight-color:transparent}
-#roadHandles span{display:grid;place-items:center;width:24px;height:22px;box-sizing:border-box;background:#244243e8;border:1px solid #9fd7bd;border-radius:6px;color:#dcf8d2;font:bold 15px/1 system-ui;transform:rotate(var(--angle));animation:roadHandleBob 1.45s ease-in-out infinite}
-#roadHandles button:disabled span{opacity:.45;animation:none}
-#roadHandles button:hover span,#roadHandles button:focus-visible span{background:#346e61;color:white}
-@keyframes roadHandleBob{50%{translate:0 -2px}}
-@media(prefers-reduced-motion:reduce){#roadHandles span{animation:none}}
+#roadHandles .road-origin{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+#roadHandles .road-origin polygon{fill:#74e5b520;stroke:#9ce7c5;stroke-width:1.5;stroke-linejoin:round}
+#roadHandles button{position:absolute;box-sizing:border-box;border:0;background:none;padding:0;touch-action:none;pointer-events:auto;user-select:none;-webkit-tap-highlight-color:transparent}
+#roadHandles .road-arrow{position:absolute;overflow:visible;height:14px;pointer-events:none;transform-origin:0 50%;fill:#d2ffe7;stroke:#16332e;stroke-width:1.6;stroke-linejoin:round}
+#roadHandles button:hover .road-arrow,#roadHandles button:focus-visible .road-arrow{fill:#fff2a6;stroke:#283725}
+#roadHandles button:focus-visible{outline:2px solid #ffe591;outline-offset:-2px;border-radius:7px}
 </style>
 <canvas id="game" aria-label="Your city. Drag to move around, pinch to zoom, tap buildings to manage them."></canvas>
 
@@ -9296,13 +9296,11 @@ const BUILDING_QUOTES=prepareCatalogue(DEFS,BUILDING_VALUES,ECON);
 const SVC_NAMES = ['Police', 'Fire', 'Health'];
 const cityDecorationIds = new Set(['statue','fountain','sakura','sunhouse','pelicanLight','tidalBaths','civicClock','needle']);
 const ROAD_STYLES = {
-  street: {name:'Local Street', detail:'Two-way neighbourhood road'},
-  avenue: {name:'Avenue', detail:'Wide road with short white markings'},
-  lane: {name:'Laneway', detail:'Quiet street with an unmarked centre'},
+  street: {name:'Road', detail:'Connects to nearby roads'},
   roundabout: {name:'Roundabout', detail:'3×3 island with four approaches'}
 };
 function knownRoadStyle(style) {
-  return Object.hasOwn(ROAD_STYLES,style) ? style : 'street';
+  return style==='roundabout'?'roundabout':'street';
 }
 const parkAndGreeneryIds = ['park','tree','flowers','sakura'];
 const BUILD_TABS = [
@@ -9822,6 +9820,15 @@ function expandBetaIsland(city) {
   city.tiles = tiles;
 }
 function migrate(d) {
+  // Road names from earlier beta builds describe the same ordinary road.
+  // Keep each tile, its price and its roundabout footprint in place.
+  function ordinaryRoad(tile){
+    if(tile?.id!=='road')return;
+    if(tile.roadStyle==='avenue'||tile.roadStyle==='lane')tile.roadStyle='street';
+    if(tile.ringUnder==='avenue'||tile.ringUnder==='lane')tile.ringUnder='street';
+  }
+  for(const tile of d.tiles||[])ordinaryRoad(tile);
+  for(const entry of d.storedBuildings||[])ordinaryRoad(entry?.building||entry);
   if (d.v === 2) return d;
   const b = baseState();
   const s = Object.assign(b, d, { v: 2 });
@@ -10634,7 +10641,6 @@ function placeAt(i, j, id, fromItem, turned=false, roadStyle='street') {
   if (S.cash < cost) { snd('error'); toast('You need ' + fmt(cost) + ' Coins.'); return false; }
   if (fromItem && !(S.shopItems && S.shopItems[id] > 0)) { snd('error'); toast('You have none of this Dosh Shop item left.'); return false; }
   S.cash-=cost;const tile=newTile(id);tile.purchaseCoins=cost;tile.labId='new-'+(++labState().nextId);
-  if(id==='road'&&roadStyle!=='street')tile.roadStyle=roadStyle;
   if(turned)tile.turned=Number(turned);occupy(i,j,tile);
   if(id==='hall')finishStarterHall();
   if(id==='road')dailyAction('buildRoad');
@@ -12840,13 +12846,10 @@ function commitRoadRun(plan){
   // Do not extend past the visible preview if another action has cleared an obstruction.
   const live=planRoadRun(plan.anchor,plan.direction,plan.tiles.length-1);
   if(live.tiles.length!==plan.tiles.length)return;
-  const style=placingRoadStyle();
   if(live.planned.size){
     const lab=labState();
     for(const index of live.planned){
-      const tile={id:'road',purchaseCoins:0,labId:'new-'+(++lab.nextId)};
-      if(style!=='street')tile.roadStyle=style;
-      S.tiles[index]=tile;
+      S.tiles[index]={id:'road',purchaseCoins:0,labId:'new-'+(++lab.nextId)};
     }
     walkingGraph=null;streetNetwork=null;simulationDirty=true;
     for(const walker of walkers){
@@ -12871,11 +12874,17 @@ function confirmRoad(){
 const roadHandles=document.createElement('div');
 roadHandles.id='roadHandles';roadHandles.hidden=true;roadHandles.setAttribute('role','group');
 roadHandles.setAttribute('aria-label','Continue the road');cv.after(roadHandles);
+const svgNamespace='http://www.w3.org/2000/svg';
+const roadOriginSvg=document.createElementNS(svgNamespace,'svg');
+roadOriginSvg.setAttribute('class','road-origin');roadOriginSvg.setAttribute('aria-hidden','true');
+const roadOrigin=document.createElementNS(svgNamespace,'polygon');roadOriginSvg.append(roadOrigin);
+roadHandles.append(roadOriginSvg);
 const roadHandleButtons=directions.map((_,d)=>{
   const button=document.createElement('button');button.type='button';button.dataset.direction=d;
-  button.innerHTML='<span aria-hidden="true">➜</span>';roadHandles.append(button);
+  button.innerHTML='<svg class="road-arrow" viewBox="0 -7 26 14" preserveAspectRatio="none" aria-hidden="true"><path d="M0 -2.4H14V-6.1L25 0 14 6.1V2.4H0Z" vector-effect="non-scaling-stroke"/></svg>';
+  roadHandles.append(button);
   button.addEventListener('click',e=>{
-    if(e.detail!==0||!layingRoads()||!placing.end||button.hidden)return;
+    if(e.detail!==0||!layingRoads()||!placing.end||button.hidden||button.disabled)return;
     const [dx,dy]=directions[d],a={i:placing.end.i+dx,j:placing.end.j+dy};
     commitRoadRun(planRoadRun(a,d,0));renderCard(true);
   });
@@ -12886,21 +12895,32 @@ function updateRoadHandles(){
   const visible=!!e&&!sheet&&!mg&&!cityRoom&&!document.hidden&&!placing.ghost&&!placing.run&&(!roadDrag||roadDrag.handle!=null);
   roadHandles.hidden=!visible;
   if(!visible){roadHandles.layoutKey=null;return;}
-  const centre=P(e.i+.5,e.j+.5),key=[centre.x,centre.y,V.z,ROT,W,H,e.direction,canvasBounds.width,canvasBounds.height].join(',');
-  if(roadHandles.layoutKey===key)return;
-  roadHandles.layoutKey=key;
-  const sx=canvasBounds.width/W,sy=canvasBounds.height/H;
+  const centre=P(e.i+.5,e.j+.5),box=canvasBounds;
+  const key=[e.i,e.j,e.direction,centre.x,centre.y,V.z,ROT,W,H,box.width,box.height,box.left,box.top].join(',');
+  if(roadHandles.layoutKey===key&&roadHandles.network===streetNetwork)return;
+  roadHandles.layoutKey=key;roadHandles.network=streetNetwork;
+  const sx=box.width/W,sy=box.height/H,cx=box.left+centre.x*sx,cy=box.top+centre.y*sy;
+  roadOrigin.setAttribute('points',diamond(e.i,e.j).map(p=>(box.left+p.x*sx)+','+(box.top+p.y*sy)).join(' '));
   directions.forEach(([dx,dy],d)=>{
     const button=roadHandleButtons[d],adj=P(e.i+.5+dx,e.j+.5+dy);
-    button.hidden=e.direction!=null&&d===(e.direction+2)%4;
+    const back=e.direction!=null&&d===(e.direction+2)%4;
+    const blocked=!back&&!planRoadRun({i:e.i+dx,j:e.j+dy},d,0).tiles.length;
+    button.hidden=button.disabled=back||blocked;
     if(button.hidden)return;
-    button.disabled=!planRoadRun({i:e.i+dx,j:e.j+dy},d,0).tiles.length;
-    const x=(adj.x-centre.x)*sx,y=(adj.y-centre.y)*sy,n=Math.hypot(x,y),reach=Math.max(56,n);
-    button.style.left=(canvasBounds.left+centre.x*sx+reach*x/n)+'px';
-    button.style.top=(canvasBounds.top+centre.y*sy+reach*y/n)+'px';
-    button.style.setProperty('--angle',Math.atan2(y,x)+'rad');
-    const where=(y<0?'upper ':'lower ')+(x<0?'left':'right');
-    button.setAttribute('aria-label','Extend road '+where);
+    const x=(adj.x-centre.x)*sx,y=(adj.y-centre.y)*sy,n=Math.hypot(x,y),ux=x/n,uy=y/n;
+    // The arrow starts on the endpoint boundary and points down the projected lane.
+    const length=Math.min(n*.8,clamp(n*.52,16,29)),height=Math.min(14,n*.4);
+    const tailX=cx+x*.5,tailY=cy+y*.5;
+    const midX=tailX+ux*length*.5,midY=tailY+uy*length*.5;
+    // Enlarge the hit area away from the origin. Each direction owns its own quadrant.
+    const left=x>0?Math.max(cx+1,midX-22):Math.min(cx-45,midX-22);
+    const top=y>0?Math.max(cy+1,midY-22):Math.min(cy-45,midY-22);
+    button.style.left=left+'px';button.style.top=top+'px';
+    button.style.width=button.style.height='44px';
+    const arrow=button.firstElementChild;
+    arrow.style.left=(tailX-left)+'px';arrow.style.top=(tailY-top-height/2)+'px';
+    arrow.style.width=length+'px';arrow.style.height=height+'px';arrow.style.transform='rotate('+Math.atan2(y,x)+'rad)';
+    button.setAttribute('aria-label','Extend road '+(y<0?'upper ':'lower ')+(x<0?'left':'right'));
   });
 }
 function startRoadDrag(point,handle){
@@ -12920,6 +12940,10 @@ function updateRoadDrag(point){
   }
   const [vx,vy]=directions[drag.direction],p=tileAtPoint(point);
   const along=drag.handle!=null?Math.round(dx*vx+dy*vy):(p.i-drag.anchor.i)*vx+(p.j-drag.anchor.j)*vy;
+  if(drag.handle!=null&&along<0){
+    if(placing.run){delete placing.run;placing.roadSurface=null;renderCard();}
+    return;
+  }
   const steps=clamp(along,0,N);
   if(placing.run?.steps===steps&&placing.run?.direction===drag.direction)return;
   placing.run=planRoadRun(drag.anchor,drag.direction,steps);placing.roadSurface=null;renderCard();
@@ -13060,9 +13084,10 @@ cv.addEventListener('keydown',event=>{
   }
   const axis={ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3}[event.key];
   if(axis===undefined)return;
+  const worldAxis=(axis-ROT+4)%4;
   const centre=screenToWorld(W/2,mapCenterY);
   const from=placing.ghost||placing.end||{i:Math.floor(centre.x),j:Math.floor(centre.y)};
-  const [dx,dy]=directions[axis];
+  const [dx,dy]=directions[worldAxis];
   placing.ghost={i:from.i+dx,j:from.j+dy};
   renderCard(true);event.preventDefault();
 });
@@ -13518,14 +13543,6 @@ function towerPaintMenu(t,i,j){
 }
 card.addEventListener('change',event=>{
  const picker=event.target;
- if(picker.matches('[data-road-style]')&&sel&&isRoad(sel.i,sel.j)){
-   if(picker.value==='roundabout'){
-     placing={id:'road',roadStyle:'roundabout',fromItem:false,ghost:{...sel}};
-     sel=null;renderCard(true);return;
-   }
-   if(placeAt(sel.i,sel.j,'road',false,false,picker.value))renderCard(true);
-   return;
- }
  if(!picker.matches('[data-tower-paint]')||!sel)return;
  const tile=tileAt(sel.i,sel.j),paint=Number(picker.value);
  if(tile?.id!=='wtower'||!Number.isInteger(paint)||!towerMurals[paint])return;
@@ -13634,10 +13651,10 @@ function renderCard(force) {
         '<p class="note">Roads connect at the middle of each side. Removing the roundabout restores the roads underneath.</p>'+
         `<div class="row"><button class="pixel-btn pb red" data-act="demolish">${demoArm?'Confirm removal':'Remove roundabout'}</button></div>`;
     }else if(t?.id==='road'){
-      const style=knownRoadStyle(t.roadStyle);
-      const options=Object.entries(ROAD_STYLES).map(([key,spec])=>`<option value="${key}" ${key===style?'selected':''}>${spec.name}</option>`).join('');
-      html=head(ROAD_STYLES[style].name,'Road styles are free during the beta.')+
-        `<label class="row">Style <select class="pixel-btn pb sm" data-road-style aria-label="Road style">${options}</select></label><div class="row"><button class="pixel-btn pb red" data-act="demolish">${demoArm?'Confirm removal':'Remove road'}</button></div>`;
+      const mini=t.roadStyle==='roundabout';
+      html=head(mini?'Roundabout':'Road',mini?'Single-tile roundabout':'Two-way road')+
+        '<div class="row"><button class="pixel-btn pb sm" data-act="buildRoundaboutHere">Build 3×3 roundabout</button></div>'+
+        `<div class="row"><button class="pixel-btn pb red" data-act="demolish">${demoArm?'Confirm removal':'Remove '+(mini?'roundabout':'road')}</button></div>`;
     }
   }
   if (force && !placing) card.innerHTML = html;
@@ -13743,6 +13760,10 @@ card.addEventListener('click', e => {
   if(sel && a==='businessStock'){manualRestock(+b.dataset.fee,sel.j*N+sel.i,b.dataset.voucher==="true");return;}
   if(sel && (a==='manageProperty'||a==='manageBack')){
     managingProperty=a==='manageProperty';demoArm=false;renderCard(true);return;
+  }
+  if(a==='buildRoundaboutHere'&&sel&&isRoad(sel.i,sel.j)){
+    placing={id:'road',roadStyle:'roundabout',fromItem:false,ghost:{...sel}};
+    sel=null;renderCard(true);return;
   }
   if(sel && (a==='businessMove'||a==='businessRotate')){
     const {i,j}=sel;managingProperty=false;
