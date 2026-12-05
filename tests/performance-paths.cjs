@@ -10,6 +10,7 @@ const context=vm.createContext({
  localStorage:{getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)},
  cityApi:async()=>({revision:'revision-'+(++writes)}),waitForRoomSave:promise=>promise
 });
+vm.runInContext(html.slice(html.indexOf('let pendingOwnerGifts='),html.indexOf('let roomRecord=')),context);
 vm.runInContext(html.slice(html.indexOf('let cityRequestSnapshot='),html.indexOf('\nfunction save()')),context);
 (async()=>{
  assert.equal(await context.pushCity(true,true),true);

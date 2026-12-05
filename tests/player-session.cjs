@@ -15,6 +15,8 @@ async function setup(profile={emailAccounts:true,signIn:true}){
   window:{BBPlayerAccount:{request:async()=>{if(profile instanceof Error)throw profile;return profile;},dialog:async options=>{choices.push(options);return 'locked';}}},
   cityApi:async request=>{calls.push(request);if(cloud instanceof Error)throw cloud;return {...cloud,name:request.name,code:request.code};},
   acceptCity:(slot,reply)=>{local.setItem(slot,JSON.stringify(reply.city));local.setItem(slot+':cloud-revision',reply.revision);}});
+ ctx.BBOwnerGifts=require('../owner-gift.js');
+ vm.runInContext(section('let pendingOwnerGifts=', 'let roomRecord='),ctx);
  vm.runInContext(section("const localGuestFlag=", "\nif(namedPlay){"),ctx);
  await vm.runInContext('emailAvailability',ctx);
  return {local,session,ctx,choices,calls,setCloud:c=>cloud=c};
