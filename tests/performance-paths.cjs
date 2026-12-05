@@ -1,27 +1,36 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync('index.html','utf8');
-const values=new Map([['save','{"cash":10}'],['save:progress-id','fixture']]);
-let writes=0;
+const city={cash:10,tiles:[{id:'house',lvl:2},null]};
+const values=new Map([['save',JSON.stringify(city)],['save:progress-id','progress-123']]);
+const requests=[];
 const context=vm.createContext({
  starterClaiming:false,giftAcknowledging:false,namedPlay:true,username:'fixture',cityCode:'key',
  cityHandedToExchange:false,cityRenaming:false,cityConflict:false,cityRequest:null,lastCityPush:0,
  cityRevision:'original',SAVE_KEY:'save',Date,JSON,
  document:{hidden:false,getElementById:()=>null},toast(){},lastSyncLabel(){},
  localStorage:{getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)},
- cityApi:async()=>({revision:'revision-'+(++writes)}),waitForRoomSave:promise=>promise
+ cityApi:async payload=>{
+  requests.push(structuredClone(payload));
+  return {revision:'revision-'+requests.length};
+ },waitForRoomSave:promise=>promise
 });
 vm.runInContext(html.slice(html.indexOf('let pendingOwnerGifts='),html.indexOf('let roomRecord=')),context);
 vm.runInContext(html.slice(html.indexOf('let cityRequestSnapshot='),html.indexOf('\nfunction save()')),context);
 (async()=>{
+ const expected={action:'save',name:'fixture',code:'key',revision:'original',progress:'progress-123',city};
  assert.equal(await context.pushCity(true,true),true);
- assert.equal(writes,1);
+ assert.deepEqual(requests,[expected]);
+ assert.equal(values.get('save:cloud-revision'),'revision-1');
  assert.equal(await context.pushCity(true,true),true);
- assert.equal(writes,1,'an identical confirmed save needs no second request');
- values.set('save','{"cash":11}');
+ assert.equal(requests.length,1,'an identical confirmed save needs no second request');
+ const nextCity={...city,cash:11};
+ values.set('save',JSON.stringify(nextCity));
  assert.equal(await context.pushCity(true,true),true);
- assert.equal(writes,2,'changed balances still save before spending');
+ assert.deepEqual(requests,[expected,{...expected,revision:'revision-1',city:nextCity}]);
+ assert.equal(values.get('save:cloud-revision'),'revision-2');
  context.cityConflict=true;
  assert.equal(await context.pushCity(true,true),false,'cached saves never bypass conflicts');
+ assert.equal(requests.length,2);
  console.log('PASS: duplicate cloud-save removal preserves changed saves and conflicts');
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
