@@ -3290,6 +3290,12 @@ function K(ctx,modelKey){
  k.hash=hash;
  k.grass=(wx,wy)=>{const r=hash(Math.floor(wx*2),Math.floor(wy*2));return r<.12?'#76AC52':r>.9?'#8CBF62':'#82B65A';};
  k.walk=BBStreetArt.footpathColour;
+ // Vehicle slabs are larger than the adjoining pedestrian panels. Their saw cuts
+ // follow the driveway as it rotates, and the material remains unlit at night.
+ k.apron=(x,y,base)=>{
+  const across=x-8*Math.floor(x/8),along=y-8*Math.floor(y/8);
+  return across<.22||along<.22?sh(base,.89):base;
+ };
  k.asph=(wx,wy)=>hash(Math.floor(wx*2),Math.floor(wy*2))<.15?'#4E525A':'#555A62';
  k.lot=(inner,ring=1.5)=>(wx,wy)=>{const GX=16*FX,GY=16*FY;if(unpavedLots.has(modelKey)&&(wx<ring||wy<ring||wx>=GX-ring||wy>=GY-ring))return k.walk(wx,wy);return inner(wx,wy);};
  /* props (all queue themselves) */
@@ -3357,7 +3363,8 @@ function skillionRoof(k,x0,y0,x1,y1,zLow,zHigh,col,wall,o=.5){
 function gableX(k,x0,y0,x1,y1,z,col,wall,o=.5){const n=Math.ceil((y1-y0)/2/.6);let top=z;for(let s=0;s<n;s++){const a=y0-o+s*.6,b=y1+o-s*.6;if(b-a<.6)break;k.box(x0-o,a,z+s*1.6,x1+o,b,z+s*1.6+1.6,{top:sh(col,1.12),L:s%2?sh(col,.92):col,R:wall,noRim:true});top=z+s*1.6+1.6;}return top;}
 const M={};
 M.cottage={fx:1,fy:1,H:40,name:'Cottage',d(k){
- k.ground(k.lot((wx,wy)=>(wx>=8.5&&wx<10&&wy>=9.5)||(wx>=11.5&&wy>=4.5&&wy<9)?k.walk(wx,wy):k.grass(wx,wy)));
+ const garage=(x,y)=>x>=11.5&&y>=4.5&&y<9;
+ k.ground((x,y)=>garage(x,y)?k.apron(x,y,'#BDB8AE'):x>=8.5&&x<10&&y>=9.5?k.walk(x,y):k.grass(x,y),garage);
  k.add(3,3,11.5,9.5,()=>{const w=k.box(3,3,0,11.5,9.5,12,{Lfn:(u,v)=>u<7?((u%2)?'#B07A4A':'#9C6A3E'):'#F2EDE4',Rfn:()=> '#D6CFC2'});
   k.rect(k.L,w,7,0,7,11,'#E2DCD0');k.win(k.L,w,1,3,5,6,{glass:'#9FD0EE',frame:'#3A3550'});
   k.door(k.L,w,11,3,8,'#3E6A8A',{frame:'#F8F4EC'});k.rect(k.L,w,10,8,14,8,'#F8F4EC');
@@ -3979,7 +3986,8 @@ function banksiaQuay(k,turn){
   face([[nx,y,z],[nx,Y,z],[nx,Y,Z],[nx,y,Z]],m[1-turn%2]);
   face([[x,y,Z],[X,y,Z],[X,Y,Z],[x,Y,Z]],m[2]);
  }
- groundKit.ground(k.walk);
+ const garage=(x,y)=>x>=25&&y>=8.8&&y<=18.2;
+ groundKit.ground((x,y)=>garage(x,y)?k.apron(x-25,y-8.8,'#858787'):k.walk(x,y),garage);
  // Clear vehicle apron on the east and a separate pedestrian approach on the south.
  for(const [x,y,X,Y] of [[2,8,3.7,19],[4,28,10,30],[25,26,29,28],[8,2,20,3.6]]){
   const b=bounds(x,y,X,Y);k.planting(...b,'correa',.85,.80);
@@ -4808,9 +4816,9 @@ function spaceEx(k,turn){
   const pad=Math.hypot(x-rx,y-ry);
   if(pad<30){
    if(Math.abs(pad-26.5)<.32)return '#D9A475';
-   return k.walk(x,y);
+   return k.apron(x-rx,y-ry,pad<19?'#A6B2AD':'#C2C8B9');
   }
-  if(x>=8&&x<=67&&y>=8&&y<=60)return k.walk(x,y);
+  if(x>=8&&x<=67&&y>=8&&y<=60)return k.apron(x,y,'#CCCABE');
   if(x>=14&&x<=60&&y>=82&&y<=111||x>60&&x<64&&y>=95&&y<=99)return k.walk(x,y);
   if(x>=88&&x<=108&&y>=81&&y<=105||x>80&&x<88&&Math.abs(y-92)<2.6)return k.walk(x,y);
   return facilityGrass(x,y);
@@ -5259,7 +5267,7 @@ function tank(k,x,y,c='#9AA6B8'){k.add(x-1.6,y-1.6,x+1.6,y+1.6,()=>{k.box(x-1.7,
 function fence(k,x0,y0,x1,y1,col='#9C7A50'){k.add(x0,y0,x1,y1,()=>k.box(x0,y0,0,x1,y1,4,{top:sh(col,1.1),Lfn:(u)=>u%2?col:sh(col,.88),Rfn:(u)=>u%2?sh(col,.8):sh(col,.7),noRim:true}));}
 function bbq(k,x,y){k.add(x,y,x+1.6,y+1,()=>{k.box(x,y,0,x+1.6,y+1,3,{top:'#3A3550',L:'#5E6878',R:'#4A4E5A'});k.box(x+.1,y+.1,3,x+1.5,y+.9,4,{top:'#2A2440',L:'#E53B3B',R:'#A82424'});});}
 const Q={};
-const qGround=(k,drive)=>k.ground((wx,wy)=>{if(drive&&drive(wx,wy))return k.walk(wx,wy);return k.grass(wx,wy);});
+const qGround=(k,drive)=>k.ground((x,y)=>drive(x,y)?k.apron(x,y,'#BDB8AE'):k.grass(x,y),drive);
 function classicQueenslander(k,turn){
  const {point,bounds,groundKit}=houseView(k,turn);
  qGround(groundKit,(x,y)=>x>=6&&x<8&&y>=11.6);
@@ -5381,7 +5389,6 @@ function glassFence(k,x0,y0,x1,y1){
  pane(x0,y1-edge,x1,y1);
 }
 function paling(k,x0,y0,x1,y1){k.add(x0,y0,x1,y1,()=>k.box(x0,y0,0,x1,y1,4,{top:'#7A5E3E',Lfn:(u)=>u%2?'#8A6A44':'#7A5E3E',Rfn:(u)=>u%2?'#6E5436':'#5E4630',noRim:true}));}
-const modernLot=(k,drive)=>k.ground((x,y)=>drive(x,y)?k.walk(x,y):k.grass(x,y));
 // The faces run clockwise from the driveway around the house.
 function houseView(k,turn,width=16,depth=16){
  const point=(x,y)=>[[x,y],[depth-y,x],[width-x,depth-y],[y,width-x]][turn];
@@ -5409,7 +5416,10 @@ function modernHouse(k,turn){
  const {point,bounds,groundKit}=houseView(k,turn);
  const poolDeck=(x,y)=>x>=10.5&&x<15&&y>=1&&y<12.5;
  groundKit.ground((x,y)=>{
-  if(x>=2&&x<5.6&&y>=10)return k.walk(x,y);
+  if(x>=2&&x<5.6&&y>=10){
+   const hash=Math.imul(R(x*2)+19,73856093)^Math.imul(R(y*2)+7,19349663);
+   return ((hash^(hash>>>13))>>>0)%5===0?'#ADA99F':'#BDB8AE';
+  }
   if(!poolDeck(x,y))return k.grass(x,y);
   const inset=Math.min(x-10.5,16-x,y-1,12.5-y);
   if(inset<1.25){
@@ -5419,7 +5429,7 @@ function modernHouse(k,turn){
   }
   if(inset<1.75)return '#ECEAE4';
   return (R(x)+R(y))%2?'#3EB4E8':'#36A6DC';
- },poolDeck);
+ },(x,y)=>poolDeck(x,y)||(x>=2&&x<5.6&&y>=10));
 
  function block(x0,y0,z0,x1,y1,z1,material){
   const [a,b,c,d]=bounds(x0,y0,x1,y1);
@@ -5465,7 +5475,7 @@ for(let turn=0;turn<4;turn++){
 }
 function parksideHouse(k,turn){
  const {point,bounds,groundKit}=houseView(k,turn);
- modernLot(groundKit,(x,y)=>x>=7.6&&x<10.4&&y>=8);
+ qGround(groundKit,(x,y)=>x>=7.6&&x<10.4&&y>=8);
  const roofKit=Object.create(k);
  roofKit.sc=(x,y,z)=>k.sc(...point(x,y),z);
  function box(x,y,z,X,Y,Z,material){
@@ -5507,7 +5517,7 @@ function parksideHouse(k,turn){
 for(let turn=0;turn<4;turn++)Q[turn?'m2-turn'+turn:'m2']={fx:1,fy:1,H:34,name:'Parkside House',d:k=>parksideHouse(k,turn)};
 function coastalHouse(k,turn){
  const {point,bounds,groundKit}=houseView(k,turn);
- modernLot(groundKit,(x,y)=>x>=2&&x<6.6&&y>=10.4);
+ qGround(groundKit,(x,y)=>x>=2&&x<6.6&&y>=10.4);
  const [x0,y0,x1,y1]=bounds(2,2,10,10.2);
  const glass={glass:'#9CCCE8',frame:'#FFFFFF'};
  function facade(face,b,side){
@@ -6052,7 +6062,7 @@ function zipFuel(k,turn){
    if(u>=-2&&u<2&&(u<0?Math.abs(v)<.38:Math.abs(v)<(2-u)*.72))return '#E3E1D3';
   }
   return k.hash(Math.floor(x),Math.floor(y))<.09?'#585D62':'#565B60';
- }));
+ }),(x,y)=>y>=29&&x>=8&&x<=15);
  function box(x,y,z,X,Y,Z,material){const [a,b,c,d]=bounds(x,y,X,Y);return k.box(a,b,z,c,d,Z,material)}
  function add(x,y,X,Y,draw){k.add(...bounds(x,y,X,Y),draw)}
  const teal='#238D96',ink='#274C58',gold='#F1B24F',cream='#FFF0BF';
@@ -6276,7 +6286,8 @@ function drawTreadShed(k,turn){
  const metal={top:'#68747A',L:'#52616A',R:'#45515B'};
  const part=(x,y,X,Y,draw)=>k.add(...bounds(x,y,X,Y),draw);
  const faces=(w,draw)=>{draw(k.L,turn,w.W);draw(k.Rf,(turn+1)%4,w.D);};
- groundKit.ground(k.walk);
+ const tyreBay=(x,y)=>y>=6&&x>=1.75&&x<9.5;
+ groundKit.ground((x,y)=>tyreBay(x,y)?k.apron(x,y,'#AAAFA9'):k.walk(x,y),tyreBay);
  // Three separate solids enclose the bay. Sort their vertical faces before the lintel.
  part(1,1,15,7,()=>{
    const rear=box(1,1,15,7,0,13,cladding);
@@ -7185,10 +7196,12 @@ function patchRepairsView(k,turn){
   return k.box(a,b,z,c,d,Z,material);
  }
  // The front apron and rear service path run uninterrupted to the lot boundaries.
+ const repairBay=(x,y)=>y>=23&&x>=3&&x<18;
  groundKit.ground((x,y)=>{
-  if(y>=23&&y<29&&((x>4.3&&x<4.7)||(x>16.8&&x<17.2)))return '#CEB881';
-  return k.walk(x,y);
- });
+  if(!repairBay(x,y))return k.walk(x,y);
+  if(y<29&&((x>4.3&&x<4.7)||(x>16.8&&x<17.2)))return '#CEB881';
+  return k.apron(x-3,y-23,'#A9ADA5');
+ },repairBay);
  const w=block(3,5,29,23,0,21,{Lfn:k.brick('#B97755'),Rfn:k.brick('#945E47'),top:'#677570'});
  for(const [face,side] of [[k.L,turn],[k.Rf,(turn+1)%4]]){
   const width=face===k.L?w.W:w.D;
@@ -7268,7 +7281,8 @@ function ironbarkHardware(k,turn){
    for(let v=0;v<height;v++)if(glyph[Math.floor(5*v/height)][u%4]==='1')k.px(sx,top+v,colour);
   }
  }
- groundKit.ground(k.walk);
+ const tradeYard=(x,y)=>x>=34&&x<46&&y>=3;
+ groundKit.ground((x,y)=>tradeYard(x,y)?k.apron(x-34,y-3,'#A3A79B'):k.walk(x,y),tradeYard);
  part(2,3,34,23,()=>{
   const wall=box(2,3,34,23,0,24,{top:'#687972',Lfn:k.panel('#D0CBB8',4),Rfn:k.panel('#AFAE9D',4)});
   for(const [face,side] of [[k.L,turn],[k.Rf,(turn+1)%4]]){
@@ -7324,9 +7338,10 @@ function schoolCampus(k,turn){
   const [a,b,c,d]=bounds(x,y,X,Y);return k.box(a,b,z,c,d,Z,mat);
  }
  function part(x,y,X,Y,draw){k.add(...bounds(x,y,X,Y),draw);}
+ const court=(x,y)=>x>=20.8&&x<=46.2&&y>=25&&y<=43;
  groundKit.ground((x,y)=>{
   // The baskets share the long axis. Measure both keys from their own baseline.
-  if(x>=20.8&&x<=46.2&&y>=25&&y<=43){
+  if(court(x,y)){
    const u=Math.abs(x-33.5),v=Math.abs(y-34),depth=12-u;
    if(depth<-.04||v>8.3)return '#7B9185';
    const lane=depth<=5&&v<=2.15;
@@ -7339,7 +7354,7 @@ function schoolCampus(k,turn){
   }
   if((x>=13&&x<=20&&y>=15)||(y>=16&&y<=20&&x>=3)||(x>=2&&x<=12&&y>=21&&y<=33))return k.walk(x,y);
   return '#93AA80';
- });
+ },court);
  function roof(x,y,X,Y,z,rise){
   const mid=(y+Y)/2;
   const corners=[[x,Y,z],[X,Y,z],[X,y,z],[x,y,z]];
@@ -7460,7 +7475,8 @@ function stationReview(k,turn,fire){
  const {bounds,point,groundKit}=houseView(k,turn);
  const navy='#30475A',cream='#E7DCC3',oxide='#91483B',metal='#718383';
  const trim=fire?oxide:navy;
- groundKit.ground(k.walk);
+ const applianceBay=(x,y)=>fire&&y>=11.5&&x>=2&&x<11.5;
+ groundKit.ground((x,y)=>applianceBay(x,y)?k.apron(x-2,y-11.5,'#A9ADA5'):k.walk(x,y),applianceBay);
  function block(x,y,X,Y,z,Z,material){
   const [a,b,c,d]=bounds(x,y,X,Y);return k.box(a,b,z,c,d,Z,material);
  }
@@ -7639,11 +7655,12 @@ function saltwaterBaths(k,turn){
  const teal='#316563',dark='#345450',cream='#EEE6CC';
  const x0=3.5,x1=28.5,y0=12.25,y1=28.25;
  const mod=(x,n)=>x-Math.floor(x/n)*n;
+ const deckInset=(x,y)=>Math.min(x-1.25,y-1.25,30.75-x,30.75-y);
  const lanes=[15.25,20.25,25.25];
  groundKit.ground((x,y)=>{
   const u=x-x0,v=y-y0,near=Math.min(u,v,x1-x,y1-y);
   if(near<0){
-   const rim=Math.min(x-1.25,y-1.25,30.75-x,30.75-y);
+   const rim=deckInset(x,y);
    if(rim>=0&&rim<.42)return '#85A297';
    if(y>8.65&&y<9.35&&x>2.7&&x<29.3)
     return (Math.floor((x-1)/1.125)%2)?'#82A99C':'#D5DBC5';
@@ -7664,7 +7681,7 @@ function saltwaterBaths(k,turn){
   if(u<2.7||v<2.35)return '#67B7B4';
   if(shallow)return '#62B8B4';
   return mod(Math.floor(u/3)+Math.floor(v/3),2)?'#51AAB0':'#54ACB0';
- });
+ },(x,y)=>deckInset(x,y)>=0);
  // Small surface ripples are laid out as strokes, keeping the lane markings legible.
  for(const [x,y,len] of [[10,14.2,2],[22,14.3,1.5],[14,17.1,2],[7,19.2,1.4],[21,19,2.4],[10,22.1,1.9],[24.4,22.2,1.3],[15,24.5,2.4],[7.1,26.5,1.3],[19.6,26.2,2]]){
   edge([x,y,.1],[x+len*.45,y,.1],'#8DD1C6');
@@ -8583,7 +8600,8 @@ function render(key,mirrorSigns=false,gateOpen=false,configureKit=null){const it
  return {parkingMasks:kit.parkingMasks,maskTop:top,rotor,signalHeads,emission:new Uint32Array(emission),entrances:kit.entrances||[],key,hasFascia:!!kit.hasFascia,img:c2,w:cw,h:ch-top,gMinX:OX-32*FY*SC,gMaxX:OX+32*FX*SC,gMinY:OY-top,fx:FX,fy:FY,sc:SC};}
 function drawDeliveryDepot(k,turn){
   const {bounds,groundKit}=houseView(k,turn,32,32);
-  groundKit.ground(k.walk);
+  const loadingApron=(x,y)=>y>=22&&x>=2.8&&x<=19.3;
+  groundKit.ground((x,y)=>loadingApron(x,y)?k.apron(x-2.8,y-22,'#A9ADA5'):k.walk(x,y),loadingApron);
 
   function box(x,y,z,X,Y,Z,material){
     const [a,b,c,d]=bounds(x,y,X,Y);
@@ -11734,12 +11752,42 @@ function updateDriveVisit(car,map,dt,seconds){
  if(!clear(merge)||(intersection&&!junctionAvailable(map,current.exit,car)))return true;
  car.seg=merge;car.travel=0;v.stage=4;return true;
 }
-// Select a single street entrance per ordinary lot. Any touching side can still supply road access.
+// Draw lot entrances against the adjoining road. Gameplay access still accepts any valid edge.
 function cityFrontages(buildings,stops){
  const frontages=[];
+ // Door spans on the unrotated model in units of 1/16 tile, measured along
+ // the south (+y) or east (+x) edge. Wide aprons can cross a tile boundary.
+ const driveway=(from,to,colour)=>({from,to,colour,side:1,kind:'vehicle'});
+ const exposedAggregate='#BDB8AE',serviceConcrete='#A9ADA5';
+ const ports={
+  house:[driveway(2,5.6,exposedAggregate)],house2:[driveway(7.6,10.4,exposedAggregate)],m3:[driveway(2,6.6,exposedAggregate)],
+  q1:[{from:6,to:8,side:1,kind:'path'}],
+  factory:[driveway(1.75,9.5,'#AAAFA9')],workshop:[driveway(3,18,serviceConcrete)],fire:[driveway(2,11.5,serviceConcrete)],
+  deliveryDepot:[driveway(2.8,19.3,serviceConcrete)],hardware:[driveway(34,46,'#A3A79B')],gas:[driveway(8,15,'#565B60')],
+  tower:[driveway(2,7,'#586367'),driveway(25,30,'#586367')],
+  quay:[{side:0,from:8.8,to:18.2,kind:'vehicle',colour:'#858787'},{side:1,from:15.16,to:21.24,kind:'path'}]
+ };
  for(const {i,j,t} of buildings){
   if(!roadRequired(t.id)||isStop(t.id)||isDriveShop(t.id)||parkSpec(t.id))continue;
   const [w,h]=fpOf(t.id,t.turned),turn=Number(t.turned||0)%4;
+  if(ports[t.id]){
+   const [width,depth]=fpOf(t.id,0);
+   for(const port of ports[t.id]){
+    const [dx,dy]=directions[(port.side+turn)%4];
+    // Clip each strip to an actual road tile, including partial connections.
+    for(let low=port.from;low<port.to;){
+     const high=Math.min(port.to,(Math.floor(low/16)+1)*16);
+     const mid=(low+high)/32,u=port.side===0?width:mid,v=port.side===0?mid:depth;
+     const [px,py]=[[u,v],[depth-v,u],[width-u,depth-v],[v,width-u]][turn];
+     const x=i+px,y=j+py,rx=Math.floor(x+dx*.01),ry=Math.floor(y+dy*.01);
+     if(isRoad(rx,ry)&&tileAt(rx,ry)?.roadStyle!=='roundabout'){
+      frontages.push({x,y,dx,dy,kind:port.kind,colour:port.colour,halfWidth:(high-low)/32,roadStyle:tileAt(rx,ry)?.roadStyle});
+     }
+     low=high;
+    }
+   }
+   continue;
+  }
   let best=null;
   for(const side of [1,0,2,3]){
    const dir=(side+turn)%4,[dx,dy]=directions[dir],count=dx?h:w;
@@ -11767,10 +11815,10 @@ function drawCityFrontages(frontages){
   c.closePath();c.fillStyle=T(colour);c.fill();
  }
  for(const f of frontages){
-  const half=f.kind==='stop'?.35:f.kind==='vehicle'?.225:.12;
+  const half=f.halfWidth??(f.kind==='stop'?.35:f.kind==='vehicle'?.225:.12);
   const end=BBStreetArt.asphaltInset(f.roadStyle),mat=BBStreetArt.materials;
   if(f.kind==='vehicle'){
-   strip(f,-half,half,0,end+.014,mat.concrete);
+   strip(f,-half,half,-.025,end+.014,f.colour??mat.concrete);
    // The flush dropped kerb joins the carriageway all the way across the driveway.
    strip(f,-half,half,end-.026,end+.014,mat.gutter);
   }else{

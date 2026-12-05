@@ -9,7 +9,7 @@ const N = 50;
 const cells = new Map();
 const ctx = vm.createContext({
   N, directions, traffic: [], buses: [], drivePorts: [[-8,8],[40,56]],
-  DEFS: {coffee:{type:'shop'},gas:{type:'shop'},house:{type:'home'}},
+  DEFS: {coffee:{type:'shop'},gas:{type:'shop'},aptS:{type:'home'},quay:{type:'home'}},
   roadRequired:()=>true, parkSpec:()=>null, isStop:()=>false, fpOf:()=>[2,2],
   isDriveShop:id=>id==='coffee', isRoad:(x,y)=>cells.get(x+','+y)?.id==='road',
   tileAt:(x,y)=>cells.get(x+','+y), junctionAvailable:()=>true
@@ -57,8 +57,8 @@ cells.set('10,10',{id:'road',roadStyle:'roundabout'});
 assert.equal(ctx.stopKerb(10,9),null,'bus cannot dock in roundabout');
 cells.clear();
 cells.set('20,22',{id:'road'});
-const frontages=ctx.cityFrontages([{i:20,j:20,t:{id:'house'}},{i:20,j:20,t:{id:'gas'}}],[]);
-assert.deepEqual(Array.from(frontages,f=>[f.kind,f.x,f.y]),[['path',20.5,22],['vehicle',20.5,22]]);
+const frontages=ctx.cityFrontages([{i:20,j:20,t:{id:'aptS'}},{i:20,j:20,t:{id:'gas'}}],[]);
+assert.deepEqual(Array.from(frontages,f=>[f.kind,f.x,f.y]),[['path',20.5,22],['vehicle',20+11.5/16,22]]);
 // An industrial driveway cuts through the kerb at every supported carriageway width.
 ctx.BBStreetArt=require('../road-art.js');
 ctx.P=(x,y)=>({x,y});ctx.T=c=>c;
@@ -74,3 +74,25 @@ for(const style of ['lane','street','avenue']){
  assert(Math.max(...points.map(([,y])=>y))-driveway.y>ctx.BBStreetArt.asphaltInset(style));
 }
 console.log('PASS rotated drive-through mouths and one-sided approaches, visual connections, ordinary frontage and roundabout kerbs.');
+
+// The Quay garage is wider than one adjacent road cell. Each portion follows
+// its actual connected roadway, including rotations, missing roads and rings.
+for(let turn=0;turn<4;turn++){
+  cells.clear();
+  const [dx,dy]=directions[turn],t={id:'quay',turned:turn};
+  const render=()=>ctx.cityFrontages([{i:20,j:20,t}],[]).filter(f=>f.kind==='vehicle');
+  const edge=offset=>[[22,20+offset],[22-offset,22],[20,22-offset],[20+offset,20]][turn];
+  function connect(offset,style='street'){
+    const [x,y]=edge(offset);cells.set(Math.floor(x+dx*.01)+','+Math.floor(y+dy*.01),{id:'road',roadStyle:style});
+  }
+  connect(.75);
+  const first=render();
+  assert.equal(first.length,1);
+  assert.equal(first[0].dx,dx);assert.equal(first[0].dy,dy);
+  connect(1.1);
+  const full=render();
+  assert.equal(full.length,2);
+  assert(Math.abs(full.reduce((n,f)=>n+2*f.halfWidth,0)-(18.2-8.8)/16)<1e-8);
+  connect(1.1,'roundabout');
+  assert.equal(render().length,1,'landscaped roundabout cells cannot acquire driveways');
+}

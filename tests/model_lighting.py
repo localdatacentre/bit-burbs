@@ -46,6 +46,34 @@ with sync_playwright() as playwright:
         }
       }
       check(pavement>400,'no pavement matches road palette');
+      // Inspect the actual ground layer before the tower occludes the far-side driveway.
+      const paving=new Set(['concrete','slab','joint'].map(key=>BBStreetArt.materials[key]));
+      for(let turn=0;turn<4;turn++){
+        const key=turn?'quay-turn'+turn:'quay';
+        let sampled=false;
+        SPRK.render(key,false,false,k=>{
+          const ground=k.ground;
+          k.ground=(...args)=>{
+            ground(...args);
+            function colourAt(x,y){
+              const [u,v]=[[x,y],[32-y,x],[32-x,32-y],[y,32-x]][turn];
+              const p=k.sc(u,v,0);
+              const rgba=k.ctx.getImageData(Math.floor(p.x),Math.floor(p.y),1,1).data;
+              check(rgba[3]===255,key+' missing ground at '+[x,y]);
+              return '#'+Array.from(rgba.slice(0,3),v=>v.toString(16).padStart(2,'0')).join('');
+            }
+            // The garage has a continuous apron from the roller door to the tile edge.
+            for(const x of [28,30,31.5])for(const y of [10.5,13.5,17.5]){
+              check(colourAt(x,y)==='#858787',key+' lost garage apron at '+[x,y]);
+            }
+            check(paving.has(colourAt(31.5,20.5)),key+' garage extends beyond its portal');
+            check(paving.has(colourAt(18.5,31.5)),key+' lobby lost pedestrian paving');
+            sampled=true;
+          };
+        });
+        check(sampled,key+' ground layer was not rendered');
+      }
+
       function bitmap(colours){
         const c=document.createElement('canvas');c.width=colours.length;c.height=1;
         const ctx=c.getContext('2d');const f=ctx.createImageData(c.width,1);
