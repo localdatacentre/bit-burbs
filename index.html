@@ -9868,12 +9868,23 @@ async function pushCity(force=false,roomSave=false,signal){
    for(let attempt=0;attempt<3;attempt++){
     raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;
     cityRequestSnapshot=raw;
-    const city=JSON.parse(raw),base=cityRevision;delete city._ownerGiftSync;
-    if(base===null&&!firstGiftBase(SAVE_KEY)){
-     firstCitySubmission={slot:SAVE_KEY,progress,city};
-     try{localStorage.setItem(SAVE_KEY+':first-gift-base',JSON.stringify(firstCitySubmission));}catch{}
+    const base=cityRevision,requestedSnapshot=raw;let city=JSON.parse(raw);delete city._ownerGiftSync;
+    if(base===null){
+     const first=firstGiftBase(SAVE_KEY);
+     if(first){city=first.city;progress=first.progress;raw=JSON.stringify(city);cityRequestSnapshot=raw;}
+     else{
+      firstCitySubmission={slot:SAVE_KEY,progress,city};
+      try{localStorage.setItem(SAVE_KEY+':first-gift-base',JSON.stringify(firstCitySubmission));}catch{}
+     }
     }
-    try{data=await cityApi({action:'save',name:username,code:cityCode,revision:base,progress,city},signal);break;}
+    try{
+     data=await cityApi({action:'save',name:username,code:cityCode,revision:base,progress,city},signal);
+     if(base===null&&requestedSnapshot!==raw){
+      cityRevision=data.revision;localStorage.setItem(SAVE_KEY+':cloud-revision',cityRevision);
+      forgetFirstGiftBase(SAVE_KEY);continue;
+     }
+     break;
+    }
     catch(error){
      if(error.status!==409||attempt===2||!await absorbLiveGifts(base,signal,roomSave))throw error;
     }

@@ -64,6 +64,38 @@ vm.runInContext(section('let cityRequestSnapshot=','\nfunction save()'),context)
  assert.equal(lastSave.storedBuildings.length,3);assert.equal(pushes,2);assert.equal(proofCalls,1);
  assert.deepEqual(context.pendingOwnerGifts,[mixed]);assert.equal(context.lastExchangeView,null);
  assert.equal(await context.pushCity(true,true),true);assert.equal(pushes,2);
+ async function checkFirstSave(lostAfterCommit){
+  let onServer=false,firstRequest=true,latest=null,calls=0;
+  const money=JSON.parse(initial);money.cash=250;
+  const initialRaw=JSON.stringify(money),id='3'.repeat(32);
+  const store=new Map([['city',initialRaw],['city:progress-id',id]]);
+  const ctx=vm.createContext({...context,S:money,cityRevision:null,cityRequest:null,cityConflict:false,firstCitySubmission:null,
+   localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
+   cityApi:async body=>{
+    if(body.action==='open'){
+     assert.equal(body.giftBaseRevision,null);assert.equal(body.giftBaseProgress,id);
+     assert.equal(body.giftBaseCity.cash,250);return makeRemote([mixed],null);
+    }
+    calls++;
+    if(firstRequest){
+     firstRequest=false;onServer=lostAfterCommit;throw Error('Connection lost');
+    }
+    if(body.revision===null){
+     assert.equal(body.city.cash,250,'retry identical first-save body');
+     if(onServer)throw Object.assign(Error('already saved'),{status:409});
+     onServer=true;return {revision:'first'};
+    }
+    latest=body.city;return {revision:'after'};
+   }});
+  vm.runInContext(section('function firstGiftBase(','let roomRecord='),ctx);
+  vm.runInContext(section('let cityRequestSnapshot=','\nfunction save()'),ctx);
+  assert.equal(await ctx.pushCity(true,true),false);
+  money.cash+=5;store.set('city',JSON.stringify(money));
+  assert.equal(await ctx.pushCity(true,true),true);
+  assert.equal(latest.cash,lostAfterCommit?305:255);assert.equal(calls,3);
+ }
+ await checkFirstSave(true);
+ await checkFirstSave(false);
  const session=new Map();
  const logins=vm.createContext({BBOwnerGifts:gift,Core:core,localStorage:context.localStorage,sessionStorage:{removeItem:k=>session.delete(k)},localSlot:()=> 'city',lastUser:'last',localGuestFlag:'guest',pendingOwnerGifts:[],validName:()=>true,importVerifiedGuest(){},requireVerifiedSession(){},
   cityApi:async()=>({...remote,emailLinked:true,verified:true,revision:'saved',expires:Date.now()+1e5}),forgetFirstGiftBase(){}});
