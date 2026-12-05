@@ -58,9 +58,7 @@ window.ResidentialCats = (() => {
     }
     return result;
   }
-  function chooseStart(key,turn,random){
-    const base=mapFor(key), view=mapFor(key+(turn?'-turn'+turn:''));
-    if(!view||!base)return -1;
+  function spawnCells(base,view,turn){
     // Prefer visible open yards. Include the perimeter path when it is the usable space.
     const visible=[],interior=[];
     for(let i=0;i<base.walk.length;i++){
@@ -73,6 +71,13 @@ window.ResidentialCats = (() => {
       visible.push(i);
       if(Math.min(x,y,base.width-x,base.height-y)>1)interior.push(i);
     }
+    return {visible,interior};
+  }
+  function chooseStart(key,turn,random){
+    const base=mapFor(key), view=mapFor(key+(turn?'-turn'+turn:''));
+    if(!view||!base)return -1;
+    // Every home using this model and rotation shares the same fixed lot mask.
+    const {visible,interior}=view.spawnCells??=spawnCells(base,view,turn);
     const candidates=interior.length&&random()<.75?interior:visible;
     return candidates.length?candidates[Math.floor(random()*candidates.length)]:-1;
   }
