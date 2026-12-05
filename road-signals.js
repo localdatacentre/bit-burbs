@@ -1,7 +1,7 @@
 // One set of lamp phases and original native-pixel sprites for the game and Studio.
 (() => {
   'use strict';
-  const greenSeconds=6.5, amberSeconds=1.5, halfCycle=9.5;
+  const greenSeconds=16, amberSeconds=3, halfCycle=greenSeconds+amberSeconds+2;
   const directions=[[1,0],[0,1],[-1,0],[0,-1]];
   const on=['#FC594D','#FFBE43','#55D994'];
   const off=['#623931','#5D4930','#304F42'];
@@ -40,7 +40,7 @@
   function sprite(project,o,p,active,tint){
     // The two projected axes pick the visible side of the fixture in each camera rotation.
     const towards=project(o.x+o.dx,o.y+o.dy);
-    const frontFacing=towards.y>p.y,mirror=towards.x<p.x;
+    const frontFacing=towards.y>p.y,mirror=frontFacing?towards.x>p.x:towards.x<p.x;
     const key=tint(metal.t);
     if(lastKey!==key||lastTint!==tint){cache=new Map();lastKey=key;lastTint=tint;}
     const id=(frontFacing?1:0)*8+(mirror?4:0)+active;
@@ -60,7 +60,7 @@
   function paint(c,project,z,tint,o,active,p=project(o.x,o.y)){
     const art=sprite(project,o,p,active,tint);
     c.save();c.imageSmoothingEnabled=false;
-    c.drawImage(art,Math.round(p.x-4*z),Math.round(p.y-22*z),9*z,23*z);
+    c.drawImage(art,Math.round(p.x-3*z),Math.round(p.y-22*z),7*z,23*z);
     c.restore();
   }
   globalThis.BBTrafficSignals={phase,lamp,heads,paint,on,off};
