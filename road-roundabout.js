@@ -118,8 +118,14 @@
           ctx.closePath();ctx.fillStyle=color(fill);ctx.fill();ctx.restore();
         }
       }
-      shapeLayer(1.345,.165,concrete);
-      dot(0,0,1.237,'#789751');
+      // A concentric walk meets the straight pavement only at connected streets.
+      dot(0,0,1.39,concrete);
+      for(const d of ring.arms){
+        ctx.save();ctx.rotate(d*Math.PI/2);
+        poly([[1.25,-.50],[1.50,-.50],[1.50,.50],[1.25,.50]],concrete);
+        ctx.restore();
+      }
+      dot(0,0,1.20,'#789751');
       shapeLayer(1.171,.030,'#d1d1c3');
       shapeLayer(1.148,.010,materials.gutter||'#50595b');
       shapeLayer(1.125,-.026,asphalt);
