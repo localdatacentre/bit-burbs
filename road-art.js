@@ -284,6 +284,12 @@
         }
       }
     }
+    for(const ring of junctions?.rings||[]){
+      roundaboutArt.addStreetLayers(surface,ring);
+      const b=surface.footprint;
+      b.iMin=Math.min(b.iMin,ring.i-1);b.iMax=Math.max(b.iMax,ring.i+2);
+      b.jMin=Math.min(b.jMin,ring.j-1);b.jMax=Math.max(b.jMax,ring.j+2);
+    }
     return surface;
   }
 

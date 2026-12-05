@@ -88,12 +88,71 @@
       ctx.fillRect(base.x+(col-w*.5)*scale,base.y+(row-pixels.length)*scale,scale+.09,scale+.09);
     }
   }
+  // Parallel offsets of one kerb line keep the walk equally wide through
+  // the circular sections, the corner returns and each straight road mouth.
+  function addStreetLayers(surface,ring){
+    const cx=ring.i+.5,cy=ring.j+.5;
+    const radius=1.151,fillet=.30,side=streetHalf+fillet;
+    const along=Math.sqrt((radius+fillet)**2-side**2);
+    const tangent=Math.atan2(side,along), quarter=Math.PI/2;
+    const arms=[...ring.arms].sort((a,b)=>a-b);
+    const parts=[];
+    const circle=(start,end)=>parts.push({
+      length:(end-start)*radius,
+      at:(t,lip)=>{
+        const angle=start+(end-start)*t;
+        return [cx+(radius+lip)*Math.cos(angle),cy+(radius+lip)*Math.sin(angle)];
+      }
+    });
+    for(let n=0;n<arms.length;n++){
+      const dir=arms[n],angle=dir*quarter, [dx,dy]=dirs[dir];
+      const point=(u,v)=>[cx+u*dx-v*dy,cy+u*dy+v*dx];
+      const corner=(sign,t,lip)=>{
+        const a=tangent+(quarter-tangent)*t;
+        return point(along-(fillet-lip)*Math.cos(a),sign*(side-(fillet-lip)*Math.sin(a)));
+      };
+      const straight=(sign,t,lip)=>point(along+(1.5-along)*t,sign*(streetHalf+lip));
+      const turnLength=fillet*(quarter-tangent);
+      parts.push({length:turnLength,at:(t,l)=>corner(-1,t,l)},
+        {length:1.5-along,at:(t,l)=>straight(-1,t,l)},
+        {mouth:true,length:0,at:(t,l)=>point(1.5,(2*t-1)*(streetHalf+l))},
+        {length:1.5-along,at:(t,l)=>straight(1,1-t,l)},
+        {length:turnLength,at:(t,l)=>corner(1,1-t,l)});
+      const next=n+1<arms.length?arms[n+1]*quarter:(arms[0]+4)*quarter;
+      circle(angle+tangent,next-tangent);
+    }
+    if(!arms.length)circle(0,tau);
+    function trace(path,part,lip,start,end){
+      const count=Math.max(1,Math.ceil(Math.abs(end-start)*part.length/.04));
+      for(let k=1;k<=count;k++)path.lineTo(...part.at(start+(end-start)*k/count,lip));
+    }
+    for(const [layer,lip] of [['pavement',.165],['kerb',.030],['gutter',.010],['asphalt',-.026]]){
+      const path=surface[layer];
+      path.moveTo(...parts[0].at(0,lip));
+      for(const part of parts)trace(path,part,lip,0,1);
+      path.closePath();
+    }
+    let panel=ring.i+ring.j;
+    for(const part of parts){
+      if(part.mouth)continue;
+      const slabs=Math.max(1,Math.round(part.length/.25));
+      for(let n=0;n<slabs;n++,panel++){
+        const start=n/slabs,end=(n+1)/slabs;
+        surface.joints.moveTo(...part.at(start,.012));
+        surface.joints.lineTo(...part.at(start,.165));
+        if((panel&3)!==0)continue;
+        const path=surface.slabPanels;
+        path.moveTo(...part.at(start,.023));trace(path,part,.023,start,end);
+        path.lineTo(...part.at(end,.165));trace(path,part,.165,end,start);path.closePath();
+      }
+    }
+  }
   function paintRingSurface(ctx,rings,project,zoom,tint,materials={}){
     if(!rings?.length)return;
     const o=project(0,0),x=project(1,0),y=project(0,1);
     ctx.save();ctx.transform(x.x-o.x,x.y-o.y,y.x-o.x,y.y-o.y,o.x,o.y);
-    const color=hex=>tint(hex), asphalt=materials.asphalt||'#414b52';
-    const concrete=materials.concrete||'#b7b7a9',paintColor=materials.marking||'#cacebd';
+    const color=hex=>tint(hex);
+    const paintColor=materials.marking||'#cacebd';
     for(const ring of rings){
       ctx.save();ctx.translate(ring.i+.5,ring.j+.5);
       function dot(x,y,r,col){
@@ -102,33 +161,6 @@
       function poly(points,col){
         ctx.beginPath();ctx.moveTo(...points[0]);for(const p of points.slice(1))ctx.lineTo(...p);ctx.closePath();ctx.fillStyle=color(col);ctx.fill();
       }
-      function shapeLayer(radius,lip,fill){
-        // Each mouth joins the outer circle on its tangent. The kerb and walk
-        // share the same end widths as the adjoining ordinary road segment.
-        dot(0,0,radius,fill);
-        for(const d of ring.arms){
-          const half=streetHalf+lip;
-          const angle=.56, jx=radius*Math.cos(angle),jy=radius*Math.sin(angle);
-          const reach=.18;
-          ctx.save();ctx.rotate(d*Math.PI/2);
-          ctx.beginPath();ctx.moveTo(1.525,-half);ctx.lineTo(1.525,half);
-          ctx.bezierCurveTo(1.31,half,jx+reach*Math.sin(angle),jy-reach*Math.cos(angle),jx,jy);
-          ctx.lineTo(jx*.87,jy*.89);ctx.lineTo(jx*.87,-jy*.89);ctx.lineTo(jx,-jy);
-          ctx.bezierCurveTo(jx+reach*Math.sin(angle),-jy+reach*Math.cos(angle),1.31,-half,1.525,-half);
-          ctx.closePath();ctx.fillStyle=color(fill);ctx.fill();ctx.restore();
-        }
-      }
-      // A concentric walk meets the straight pavement only at connected streets.
-      dot(0,0,1.39,concrete);
-      for(const d of ring.arms){
-        ctx.save();ctx.rotate(d*Math.PI/2);
-        poly([[1.25,-.50],[1.50,-.50],[1.50,.50],[1.25,.50]],concrete);
-        ctx.restore();
-      }
-      dot(0,0,1.20,'#789751');
-      shapeLayer(1.171,.030,'#d1d1c3');
-      shapeLayer(1.148,.010,materials.gutter||'#50595b');
-      shapeLayer(1.125,-.026,asphalt);
       for(const d of ring.arms){
         ctx.save();ctx.rotate(d*Math.PI/2);
         const h=streetHalf-.026;
@@ -236,7 +268,7 @@
     }
     ctx.restore();
   }
-  const api={collect,surfaceRows,trafficGraph,paint};
+  const api={collect,surfaceRows,trafficGraph,addStreetLayers,paint};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   globalThis.BBRoundabout=api;
 })();
