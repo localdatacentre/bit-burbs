@@ -59,6 +59,8 @@ html = html.replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, ref) => inlin
 // The city dialog already takes the device's safe area out of the frame's viewport.
 html = html.replace('</head>', '<style>:root { --safe-top:0px; --safe-right:0px; --safe-bottom:0px; --safe-left:0px; }</style></head>');
 html = html.replace(/<script src="([^"]+)"><\/script>/g, (_, ref) => {
+  // The verified parent game owns presence for its embedded rooms.
+  if (ref.split('?')[0] === './studio-presence.js') return '';
   const script = ref.split('?')[0] === './release-account.js'
     ? '(' + connectCity.toString() + ')();\nconst cityCrateSprites = ' + JSON.stringify(sprites) + ';\n' + read('dosh-shop-schedule.js')
     : read(ref);

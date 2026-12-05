@@ -74,7 +74,7 @@
         if(mode==='login'&&!mailAvailable)description.textContent='New accounts and password resets are paused. You can still sign in to a verified account.';
         if(mode==='signup'&&guestSignup)description.textContent='Your local city can move to this account. Verify in this browser or paste the email link here in the installed game. An existing online city takes priority.';
         if(pasteLink){description.textContent='Paste the verification link from your email here to keep playing with this local city.';input('verificationLink','Verification link','url','off');}
-        if(['login','signup','link'].includes(mode))description.textContent+=' All beta progress resets at launch.';
+        if(['login','signup','link'].includes(mode))description.textContent+=' All beta progress resets at launch. While you play, the beta admin can view your city and its activity to investigate bugs.';
         submit.hidden=false;submit.textContent=label;
         if(mode==='login'||mode==='forgot')input('login','Username or email','text','username',cityName);
         if(['signup','link'].includes(mode)){

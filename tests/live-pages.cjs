@@ -28,13 +28,16 @@ async function checkAccount() {
   const local = new Map();
   const slot = 'bit-burbs:roster2:';
   const calls = [];
-  let serverStatus=200;
-  const context = {window:{addEventListener(){}}, localStorage:{getItem:key=>local.get(key)}, location:{search:'?city=fixture'},
+  let serverStatus=200, stopped=0, reloads=0;
+  const started=[];
+  const context = {window:{addEventListener(){}}, localStorage:{getItem:key=>local.get(key)}, location:{search:'?city=fixture',reload:()=>reloads++},
     URLSearchParams, AbortSignal, fetch:(url,init)=>{
       assert.equal(init.cache,'no-store');
       calls.push(JSON.parse(init.body));
-      return {status:serverStatus};
+      return {status:serverStatus,ok:serverStatus===200,json:async()=>({watching:true})};
     }};
+  context.window.top=context.window;
+  context.window.BBStudioPresence={start:options=>{started.push(options);return {stop:()=>stopped++};}};
   vm.runInNewContext(read('release-account.js'),context);
   const request = context.window.liveCityRelease;
   await assert.rejects(request('releaseExchange'), {status:401});
@@ -54,9 +57,27 @@ async function checkAccount() {
   serverStatus=401;
   assert.equal((await request('releaseShop',{offer:'fixture'})).status,401,'revoked session is denied even with a future expiry on device');
   serverStatus=200;
+  assert.equal(started.length,0,'unverified room never starts presence');
   assert.equal((await request('releaseExchange')).status,200);
   assert.equal(calls.length,3);
   assert.equal(calls[0].name,'fixture');
+  const [room]=started;
+  assert.equal(room.scene(),'room');
+  assert.equal(room.capture,undefined,'standalone room has no city or other display capture');
+  assert.equal(room.active(),true);
+  const pulse={action:'presence',visible:true,scene:'room',tab:'b'.repeat(32),seq:1};
+  assert.deepEqual(await room.send(pulse,new AbortController().signal),{watching:true});
+  assert.deepEqual(calls.at(-1),{roster:'beta-roster-2',...pulse,name:'fixture',code:'fixture-code'});
+  await request('releaseShop');
+  assert.equal(started.length,1,'repeat authenticated reads reuse presence');
+  serverStatus=403;
+  await assert.rejects(room.send(pulse,new AbortController().signal),{status:403});
+  assert.equal(stopped,1);
+  assert.equal(reloads,1,'denial closes stale room access');
+  serverStatus=200;
+  context.window.top={};
+  await request('releaseShop');
+  assert.equal(started.length,1,'an iframe relies on main game presence');
 }
 async function checkCache() {
   const events = {};

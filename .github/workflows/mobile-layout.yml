@@ -8,6 +8,8 @@ on:
       - 'tests/mobile_placement.py'
       - 'tests/camera.cjs'
       - 'player-account.js'
+      - 'studio-presence.js'
+      - 'tests/studio-presence.cjs'
       - 'tests/player-account-ui.cjs'
       - 'tests/player-session.cjs'
       - 'tests/city-render.cjs'
@@ -21,6 +23,8 @@ on:
       - 'tests/mobile_placement.py'
       - 'tests/camera.cjs'
       - 'player-account.js'
+      - 'studio-presence.js'
+      - 'tests/studio-presence.cjs'
       - 'tests/player-account-ui.cjs'
       - 'tests/player-session.cjs'
       - 'tests/city-render.cjs'
@@ -45,6 +49,7 @@ jobs:
           node tests/live-pages.cjs
           node tests/player-account-ui.cjs
           node tests/player-session.cjs
+          node tests/studio-presence.cjs
           node tests/city-render.cjs
           node tests/crate-room.cjs
           node tests/performance-paths.cjs
