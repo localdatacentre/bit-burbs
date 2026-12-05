@@ -19,10 +19,11 @@ function releaseIdentity(){
  return {name,code,account};
 }
 function releaseRequest(body,signal){
+ const leaving=body.action==='presence'&&body.visible===false;
  return fetch('https://bit-burbs-banksia-playtest.enchantingdish1.chatgpt.site/api/live-city',{
   method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
-  headers:{'Content-Type':'application/json'},body:JSON.stringify({roster:'beta-roster-2',...body}),
-  keepalive:body.action==='presence'&&body.visible===false,signal
+  headers:{'Content-Type':leaving?'text/plain;charset=UTF-8':'application/json'},body:JSON.stringify({roster:'beta-roster-2',...body}),
+  keepalive:leaving,signal
  });
 }
 const roomSessionDenied=status=>[401,403,426,428].includes(status);
@@ -37,6 +38,10 @@ function startReleasePresence(identity){
   scene:()=> 'room',
   active:()=>true,
   async send(pulse,signal){
+   if(!pulse.visible){
+    await releaseRequest({...pulse,name:identity.name,code:identity.code});
+    return;
+   }
    let current;
    try{
     current=releaseIdentity();

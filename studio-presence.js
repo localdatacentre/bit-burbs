@@ -1,7 +1,7 @@
 // Only the signed-in game publishes presence. An owner visit requests transient city frames.
 window.BBStudioPresence = (() => {
   'use strict';
-  const idleDelay = 12000;
+  const idleDelay = 5000;
   const frameDelay = 2000;
   const maxImageLength = 48640;
 
@@ -26,7 +26,7 @@ window.BBStudioPresence = (() => {
       if (stopped || document.hidden || !active()) return;
       const request = new AbortController();
       inflight = request;
-      const timeout = setTimeout(() => request.abort(), 8000);
+      const timeout = setTimeout(() => request.abort(), 5000);
       let delay = idleDelay;
       try {
         const mode = scene();
@@ -47,7 +47,7 @@ window.BBStudioPresence = (() => {
       } catch {
         watching = false;
         delay = delayAfterError;
-        delayAfterError = Math.min(60000, delayAfterError * 2);
+        delayAfterError = Math.min(10000, delayAfterError * 2);
       } finally {
         clearTimeout(timeout);
         if (inflight === request) {
