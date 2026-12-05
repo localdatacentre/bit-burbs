@@ -1,5 +1,5 @@
 {
-  "rendererSha256": "92ce185b4f10f8770f58fde701746f6514d314c7277da3499f16065d1219117b",
-  "source": "Roadworks playtest, 5 December 2026. Reviewed model concrete, shared road footpath materials and localized night lighting in the mobile game renderer.",
-  "previousRendererSha256": "0560d4fe4966cd0d49871d17ef52c4933fc0caa4f2395adca890cbebb4cc8369"
+  "rendererSha256": "8a8afee9662bb7e2fadb6ab5bdbbecc634dcd62074b913d1e5cff928086c29e0",
+  "source": "Roadworks playtest, 5 December 2026. Reviewed building lot paving and road joins across model rotations and lighting.",
+  "previousRendererSha256": "92ce185b4f10f8770f58fde701746f6514d314c7277da3499f16065d1219117b"
 }

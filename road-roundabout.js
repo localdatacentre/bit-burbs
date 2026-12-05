@@ -90,7 +90,7 @@
   }
   // Parallel offsets of one kerb line keep the walk equally wide through
   // the circular sections, the corner returns and each straight road mouth.
-  function addStreetLayers(surface,ring){
+  function addStreetLayers(surface,ring,pavementLip,kerbLip){
     const cx=ring.i+.5,cy=ring.j+.5;
     const radius=1.151,fillet=.30,side=streetHalf+fillet;
     const along=Math.sqrt((radius+fillet)**2-side**2);
@@ -126,7 +126,7 @@
       const count=Math.max(1,Math.ceil(Math.abs(end-start)*part.length/.04));
       for(let k=1;k<=count;k++)path.lineTo(...part.at(start+(end-start)*k/count,lip));
     }
-    for(const [layer,lip] of [['pavement',.165],['kerb',.030],['gutter',.010],['asphalt',-.026]]){
+    for(const [layer,lip] of [['pavement',pavementLip],['kerb',kerbLip],['gutter',.010],['asphalt',-.026]]){
       const path=surface[layer];
       path.moveTo(...parts[0].at(0,lip));
       for(const part of parts)trace(path,part,lip,0,1);
@@ -139,11 +139,11 @@
       for(let n=0;n<slabs;n++,panel++){
         const start=n/slabs,end=(n+1)/slabs;
         surface.joints.moveTo(...part.at(start,.012));
-        surface.joints.lineTo(...part.at(start,.165));
+        surface.joints.lineTo(...part.at(start,pavementLip));
         if((panel&3)!==0)continue;
         const path=surface.slabPanels;
         path.moveTo(...part.at(start,.023));trace(path,part,.023,start,end);
-        path.lineTo(...part.at(end,.165));trace(path,part,.165,end,start);path.closePath();
+        path.lineTo(...part.at(end,pavementLip));trace(path,part,pavementLip,end,start);path.closePath();
       }
     }
   }

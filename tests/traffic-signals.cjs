@@ -12,18 +12,19 @@ const ctx=vm.createContext({directions,N,traffic:[],buses:[],nextCar:1e5,S:{pop:
 const code=html.slice(html.indexOf('function carSegment('),html.indexOf('function drawParkedApproach('));
 vm.runInContext(code,ctx);
 const i=10,j=10,key=j*N+i;
+const cycleSteps=42*20;
 for(const dir of directions){
- const lamps=Array.from({length:381},(_,s)=>signals.lamp(i,j,dir[0],s*.05));
+ const lamps=Array.from({length:cycleSteps+1},(_,s)=>signals.lamp(i,j,dir[0],s*.05));
  assert.deepEqual(new Set(lamps),new Set([0,1,2]));
  for(let k=1;k<lamps.length;k++)if(lamps[k]!==lamps[k-1])assert.equal(lamps[k],(lamps[k-1]+2)%3,'green → amber → red → green');
 }
 let allRed=0;
-for(let step=0;step<380;step++){
+for(let step=0;step<cycleSteps;step++){
  const x=signals.lamp(i,j,1,step*.05),y=signals.lamp(i,j,0,step*.05);
  assert(x===0||y===0,'perpendicular traffic cannot receive green or amber simultaneously');
  if(x===0&&y===0)allRed++;
 }
-assert(allRed>=58,'two all-red clearance intervals in every 19-second cycle');
+assert.equal(allRed,80,'two 2-second all-red intervals per 42-second cycle');
 const heads=[];signals.heads(heads,i,j,[0,1,2,3]);
 assert.equal(heads.length,4);
 for(const head of heads){

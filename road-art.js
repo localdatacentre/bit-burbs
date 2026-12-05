@@ -22,6 +22,12 @@
     return value==='roundabout' ? 'roundabout' : 'street';
   }
 
+  // Paved lots end on the tile boundary. Take the outer slab up to that same
+  // edge so a strip of the underlying terrain cannot show through the join.
+  const kerbLip=.030;
+  const pavementLip=style=>.5-widths[styleOf(style)];
+  const pavementWidth=pavementLip('street')-kerbLip;
+
   function asphaltInset(style) {
     return .5-widths[styleOf(style)]+.026;
   }
@@ -266,8 +272,8 @@
       }
       // A fully paved facility forecourt joins the existing lot at full width.
       if(road.unmarked)surface.pavement.rect(i,j,1,1);
-      else shape(surface.pavement,Math.min(.165,.486-baseHalf));
-      shape(surface.kerb,.03);shape(surface.gutter,.010);shape(surface.asphalt,-.026);
+      else shape(surface.pavement,pavementLip(style));
+      shape(surface.kerb,kerbLip);shape(surface.gutter,.010);shape(surface.asphalt,-.026);
       const traffic=road.throughArms || road.arms || arms;
       laneLines(surface,road,style,traffic,half,junctionControl(road,getRoad));
       if(!road.unmarked){
@@ -285,7 +291,7 @@
       }
     }
     for(const ring of junctions?.rings||[]){
-      roundaboutArt.addStreetLayers(surface,ring);
+      roundaboutArt.addStreetLayers(surface,ring,pavementLip('street'),kerbLip);
       const b=surface.footprint;
       b.iMin=Math.min(b.iMin,ring.i-1);b.iMax=Math.max(b.iMax,ring.i+2);
       b.jMin=Math.min(b.jMin,ring.j-1);b.jMax=Math.max(b.jMax,ring.j+2);
@@ -300,6 +306,12 @@
     function fill(path,color){ctx.fillStyle=tint(color);ctx.fill(path);}
     function stroke(path,color,width){ctx.strokeStyle=tint(color);ctx.lineWidth=width;ctx.stroke(path);}
     ctx.save();ctx.translate(.027,.027);fill(surface.pavement,'#768077');ctx.restore();
+    if(surface.lotContacts){
+      // Extend only an existing pavement edge. A curved street beside a lot
+      // keeps its curved silhouette through the uncovered part of the tile.
+      ctx.save();ctx.clip(surface.lotContacts);
+      stroke(surface.pavement,materials.concrete,.11);ctx.restore();
+    }
     fill(surface.pavement, materials.concrete);
     ctx.save();ctx.clip(surface.pavement);
     fill(surface.slabPanels,materials.slab);fill(surface.ramps,'#c7c5b6');
@@ -426,7 +438,7 @@
     ctx.restore();
   }
 
-  const art={materials,footpathColour,asphaltInset,junctionControl,stopLine,yieldLine,makeRoadSurface,paintRoadSurface,drawThumb};
+  const art={materials,pavementWidth,footpathColour,asphaltInset,junctionControl,stopLine,yieldLine,makeRoadSurface,paintRoadSurface,drawThumb};
   if(typeof module!=='undefined'&&module.exports)module.exports=art;
   else globalThis.BBStreetArt=art;
 })();
