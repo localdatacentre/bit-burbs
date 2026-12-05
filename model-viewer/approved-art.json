@@ -1,5 +1,5 @@
 {
-  "rendererSha256": "0560d4fe4966cd0d49871d17ef52c4933fc0caa4f2395adca890cbebb4cc8369",
-  "source": "Roadworks staging candidate, 5 December 2026. Reviewed changes are the drive-through kerb openings and lane markings, Zip Fuel forecourt and car park paving, markings and fixtures.",
-  "previousRendererSha256": "7b7d32a66040e3d441804aa60389f4d7e8550fa87c58b7ca216a8407a15d7cda"
+  "rendererSha256": "92ce185b4f10f8770f58fde701746f6514d314c7277da3499f16065d1219117b",
+  "source": "Roadworks playtest, 5 December 2026. Reviewed model concrete, shared road footpath materials and localized night lighting in the mobile game renderer.",
+  "previousRendererSha256": "0560d4fe4966cd0d49871d17ef52c4933fc0caa4f2395adca890cbebb4cc8369"
 }

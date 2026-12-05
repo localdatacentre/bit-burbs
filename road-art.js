@@ -4,7 +4,15 @@
   'use strict';
   const directions = [[1,0], [0,1], [-1,0], [0,-1]];
   const widths = {street:.30, roundabout:.343};
-  const materials = Object.freeze({concrete:'#b7b7a9', kerb:'#868e88', asphalt:'#414b52', marking:'#cacebd', slab:'#c2c2b6', gutter:'#50595b', shadow:'#858d87'});
+  const materials = Object.freeze({concrete:'#b7b7a9', kerb:'#868e88', asphalt:'#414b52', marking:'#cacebd', slab:'#c2c2b6', joint:'#89938c', gutter:'#50595b', shadow:'#858d87'});
+  // Model coordinates use 16 units per city tile. Straight footpaths have
+  // four slab divisions per tile, which also keeps joints aligned across lots.
+  function footpathColour(x,y){
+    const col=Math.floor(x/4),row=Math.floor(y/4);
+    if(x-col*4<.4||y-row*4<.4)return materials.joint;
+    return ((col+3*row)%5===0)?materials.slab:materials.concrete;
+  }
+
   const stopLine=.442, yieldLine=.444;
   const quarter = Math.PI / 2;
   const bezier = .55228475;
@@ -289,7 +297,7 @@
     fill(surface.pavement, materials.concrete);
     ctx.save();ctx.clip(surface.pavement);
     fill(surface.slabPanels,materials.slab);fill(surface.ramps,'#c7c5b6');
-    stroke(surface.joints,'#89938c',.029);
+    stroke(surface.joints,materials.joint,.029);
     ctx.restore();
     fill(surface.kerb,'#d1d1c3');
     ctx.save();ctx.translate(-.009,-.009);fill(surface.gutter,materials.kerb);ctx.restore();
@@ -308,7 +316,7 @@
   // coverage to our small material palette once at bake time so stretched
   // kerbs do not become a smooth blurry strip next to those models.
   function snapPixels(ctx,w,h,tint){
-    const colors=[...new Set([...Object.values(materials),'#768077','#89938c','#c7c5b6','#d1d1c3','#49545b','#354149','#313d42','#78817e','#788279','#c4c5b6','#8da568','#597f56'].map(tint))];
+    const colors=[...new Set([...Object.values(materials),'#768077','#c7c5b6','#d1d1c3','#49545b','#354149','#313d42','#78817e','#788279','#c4c5b6','#8da568','#597f56'].map(tint))];
     if(colors.some(c=>!/^#[0-9a-f]{6}$/i.test(c)))return;
     const palette=colors.map(c=>Number.parseInt(c.slice(1),16));
     const image=ctx.getImageData(0,0,w,h), data=image.data, matches=new Map(palette.map(rgb=>[rgb,rgb]));
@@ -412,7 +420,7 @@
     ctx.restore();
   }
 
-  const art={materials,asphaltInset,junctionControl,stopLine,yieldLine,makeRoadSurface,paintRoadSurface,drawThumb};
+  const art={materials,footpathColour,asphaltInset,junctionControl,stopLine,yieldLine,makeRoadSurface,paintRoadSurface,drawThumb};
   if(typeof module!=='undefined'&&module.exports)module.exports=art;
   else globalThis.BBStreetArt=art;
 })();

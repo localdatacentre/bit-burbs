@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {makeRoadSurface,paintRoadSurface,materials,junctionControl}=require('../road-art.js');
+const {makeRoadSurface,paintRoadSurface,materials,footpathColour,junctionControl}=require('../road-art.js');
 class Path {
   constructor(){this.ops=[];}
 }
@@ -29,6 +29,14 @@ for(const style of ['street','avenue','lane','roundabout']){
     }
   }
 }
+// Lot boundaries, public footpaths and forecourts use the same physical slab size.
+for(const offset of [0,16,32,48]){
+  assert.equal(footpathColour(offset+.2,6),materials.joint);
+  assert.equal(footpathColour(6,offset+.2),materials.joint);
+}
+assert.deepEqual(new Set(Array.from({length:20},(_,n)=>footpathColour(n*4+2,2))),
+  new Set([materials.concrete,materials.slab]));
+
 const straight=tile([0,2]),bend=tile([0,1]);
 assert.equal(straight.markings.ops.length,2,'one short centre dash on the two-way road');
 assert.equal(bend.markings.ops.at(-1)[0],'arc','centre paint follows connected corners');
