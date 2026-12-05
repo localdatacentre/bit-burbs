@@ -50,6 +50,14 @@ async function setup(profile={emailAccounts:true,signIn:true}){
  other.setCloud({emailLinked:true});
  await vm.runInContext("openPlayerCity(credentials,false,'legacy')",other.ctx);
  assert(other.local.getItem('city:'+name+':email-session'),'linked identity follows server authorization');
+ const legacy=await setup();
+ legacy.ctx.legacyKey=key;
+ await vm.runInContext("offerLegacyLink('city:tester','tester',legacyKey)",legacy.ctx);
+ assert.equal(legacy.choices[0].mode,'link');assert.equal(legacy.choices[0].cityKey,key);
+ await vm.runInContext("offerLegacyLink('city:tester','tester',legacyKey)",legacy.ctx);
+ assert.equal(legacy.choices.length,1,'dismissal snoozes the prompt');
+ legacy.local.setItem('city:linked:email-session','0');
+ await vm.runInContext("offerLegacyLink('city:linked','linked',legacyKey)",legacy.ctx);assert.equal(legacy.choices.length,1);
  const outage=await setup({signIn:true,emailAccounts:false});
  await vm.runInContext('choosePlayerCity(null)',outage.ctx);
  assert.equal(outage.choices.length,1);

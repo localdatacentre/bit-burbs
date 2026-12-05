@@ -9030,6 +9030,16 @@ async function choosePlayerCity(link){
  }
  return chooseCity();
 }
+async function offerLegacyLink(slot,name,code){
+ if(!code||localStorage.getItem(slot+':email-session'))return;
+ const reminder=slot+':next-link-reminder';
+ if(Number(localStorage.getItem(reminder))>Date.now())return;
+ await emailAvailability;
+ if(!emailAccountsAvailable)return;
+ localStorage.setItem(reminder,String(Date.now()+7*24*60*60*1000));
+ await window.BBPlayerAccount.dialog({mode:'link',cityName:name,cityKey:code,open:openPlayerCity,cancel:true});
+}
+
 async function chooseCity(){
  const d=document.createElement('dialog');d.className='city-auth city-welcome';
  d.innerHTML='<div class="beta-shell"><header class="beta-brand"><img src="./bitburbs-icon.svg" width="32" height="32" alt=""><span>BIT-BURBS<small>BANKSIA BAY · BETA</small></span></header><div class="beta-scroll"><div class="beta-card"><h2 tabindex="-1" autofocus>Welcome,<br>beta testers.</h2><p class="beta-intro">Build your own little corner of Banksia Bay. Help us find bugs and fine-tune the city before our iOS and Android release.</p><ul class="beta-info"><li><b>Your city, wherever you play.</b><span>Progress autosaves online. Sign in on your other devices.</span></li><li><b>Help shape the game.</b><span>Saved progression helps us balance levels, prices and rewards.</span></li><li><b>At launch</b><span>All beta progress resets. Everyone starts with a new city.</span></li></ul><form><label for="betaUsername">Your username</label><input id="betaUsername" name="user" required minlength="1" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Enter your username" aria-describedby="betaUserHelp"><p id="betaUserHelp" class="beta-help">On a new device, enter the recovery key from your city settings.</p><label for="cityRecoveryInput">City recovery key</label><input id="cityRecoveryInput" name="cityKey" type="password" maxlength="45" autocomplete="current-password" spellcheck="false" placeholder="For an existing city"><div class="beta-actions"><button class="pixel-btn primary" type="submit" value="open">Log in</button><button type="button" data-local-play>Play on this device</button></div><p class="beta-status" role="status" aria-live="polite"></p></form><p class="beta-access">Beta access · 1–24 letters, numbers, underscores or hyphens</p></div></div></div>';
@@ -9107,6 +9117,7 @@ if(namedPlay){
      }
      if(data.emailLinked===true&&!localStorage.getItem(slot+':email-session'))localStorage.setItem(slot+':email-session','0');
      localStorage.setItem(slot+':cloud-key',cityCode);localStorage.setItem(slot+':login-name',username);
+     if(!playerLink)await offerLegacyLink(slot,username,cityCode);
    }catch(err){starterEligible=localStorage.getItem(slot+':starter-eligible')==='true';try{roomRecord=JSON.parse(localStorage.getItem(slot+':room-record'));}catch{}
      cityCode=oldCode;cityRevision=localStorage.getItem(slot+':cloud-revision');if([401,403,404,428].includes(err.status)||!cityCode||!localStorage.getItem(slot))throw err}
    }
