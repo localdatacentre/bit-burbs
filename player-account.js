@@ -26,24 +26,27 @@
   }
 
   const copy={
-    login:['Sign in','Open your city on this device.','Sign in'],
+    login:['Sign in','Sign in to your verified player account to play the beta.','Sign in'],
     signup:['Create player account','Verify your email to start a cloud city.','Send verification email'],
-    link:['Link your city','Add an email and password to keep this city on your other devices.','Send verification email'],
+    link:['Link your city','Add an email and password, then verify your email to continue playing with this city.','Send verification email'],
     verify:['Verify your email','Enter the password you chose for this player account.','Verify and open city'],
     forgot:['Reset your password','Enter your username or email to request a reset link.','Send reset email'],
-    reset:['Choose a new password','Changing your password signs out your other devices.','Save password and open city'],
-    legacy:['Open legacy city','Use your original username and city recovery key.','Open city']
+    reset:['Choose a new password','Changing your password signs out your other devices.','Save password and open city']
   };
 
-  function dialog({mode='login',token,cityName='',cityKey='',open,allowGuest=false,cancel=false,mailAvailable=true,guestSignup}) {
+  function dialog({mode='login',token,cityName='',cityKey='',open,settings=false,mailAvailable=true,guestSignup,notice='',retry}) {
     return new Promise(resolve=>{
       const d=document.createElement('dialog');
+      if(!settings){
+        d.setAttribute('closedby','none');
+        d.onkeydown=event=>{if(event.key==='Escape')event.preventDefault();};
+      }
       d.className='player-account-dialog';d.setAttribute('aria-labelledby','player-account-heading');
       d.innerHTML='<form><small>BIT-BURBS</small><h1 id="player-account-heading" tabindex="-1"></h1><p data-intro></p><div data-fields></div><p role="status" aria-live="polite"></p><button class="account-submit" type="submit"></button><div data-nav></div></form>';
       document.body.append(d);
       const form=d.querySelector('form'), heading=form.querySelector('h1'),status=form.querySelector('[role=status]'),
         fields=form.querySelector('[data-fields]'),nav=form.querySelector('[data-nav]'),submit=form.querySelector('[type=submit]');
-      let busy=false,pendingEmail=false;
+      let busy=false,pendingEmail=false,pendingSession=null,pasteLink=false;
       const finish=value=>{form.reset();d.close();d.remove();resolve(value);};
       function input(name,label,type,autocomplete,value='') {
         const holder=document.createElement('label'),el=document.createElement('input');
@@ -63,17 +66,18 @@
         const el=document.createElement('button');el.type='button';el.textContent=title;
         el.onclick=()=>{if(!busy)fn();};nav.append(el);
       }
-      function show(next) {
-        mode=next;pendingEmail=false;form.reset();fields.replaceChildren();nav.replaceChildren();status.textContent='';
+      function show(next,paste=false) {
+        pasteLink=paste;mode=next;pendingEmail=false;pendingSession=null;form.reset();fields.replaceChildren();nav.replaceChildren();status.textContent='';
         const [title,intro,label]=copy[mode],description=form.querySelector('[data-intro]');
         heading.textContent=title;
         description.textContent=intro;
-        if(mode==='login'&&!mailAvailable)description.textContent='New accounts and password resets are paused. Sign in to an existing city or play on this device.';
-        if(mode==='signup'&&guestSignup)description.textContent='To bring your local city, open the verification link in this browser. An existing online save always opens first.';
-        if(['login','signup','link','legacy'].includes(mode))description.textContent+=' All beta progress resets at launch.';
+        if(mode==='login'&&!mailAvailable)description.textContent='New accounts and password resets are paused. You can still sign in to a verified account.';
+        if(mode==='signup'&&guestSignup)description.textContent='Your local city can move to this account. Verify in this browser or paste the email link here in the installed game. An existing online city takes priority.';
+        if(pasteLink){description.textContent='Paste the verification link from your email here to keep playing with this local city.';input('verificationLink','Verification link','url','off');}
+        if(['login','signup','link'].includes(mode))description.textContent+=' All beta progress resets at launch.';
         submit.hidden=false;submit.textContent=label;
         if(mode==='login'||mode==='forgot')input('login','Username or email','text','username',cityName);
-        if(['signup','link','legacy'].includes(mode)){
+        if(['signup','link'].includes(mode)){
           const name=input('name','Username','text','username',cityName);name.readOnly=mode==='link'&&!!cityName;
         }
         if(['signup','link'].includes(mode))input('email','Email','email','email');
@@ -81,19 +85,18 @@
           const fresh=['signup','link','reset'].includes(mode);
           input('password',mode==='reset'?'New password':'Password','password',fresh?'new-password':'current-password');
         }
-        if(mode==='legacy'||(mode==='link'&&!cityKey))input('cityKey','Original city recovery key','password','off');
+        if(mode==='link'&&!cityKey)input('cityKey','Original city recovery key','password','off');
         if(mode==='login'){
           if(mailAvailable){
             button('Create player account',()=>show('signup'));
+            button('Link an existing city',()=>show('link'));
             button('Forgot password?',()=>show('forgot'));
           }
-          button('Open legacy city with a key',()=>show('legacy'));
+          if(retry)button('Retry connection',retry);
         }
-        if(mode==='legacy'&&mailAvailable)button('Link a legacy city to email',()=>show('link'));
         if(mode==='signup')button('Link an existing city',()=>show('link'));
-        if(mode!=='login'&&!cancel)button('Back to sign in',()=>show('login'));
-        if(allowGuest)button('Play on this device',()=>finish({guest:true}));
-        if(cancel)button('Back to city',()=>finish(null));
+        if(mode!=='login'&&!settings)button('Back to sign in',()=>show('login'));
+        if(settings)button('Back to city',()=>finish(null));
         heading.focus({preventScroll:true});
       }
       function sent() {
@@ -103,8 +106,12 @@
           ?'If that account has a verified email, a password reset link will arrive shortly.'
           :'If your account can be verified, an email with a verification link will arrive shortly.';
         status.textContent='';
-        if(cancel)button('Back to city',()=>finish(null));
-        else{button('Back to sign in',()=>show('login'));if(allowGuest)button('Play on this device',()=>finish({guest:true}));}
+        if(mode==='signup'&&guestSignup){
+          form.querySelector('[data-intro]').textContent='To keep this city, open the email in this browser. If you installed the game, copy the verification link from the email and paste it here.';
+          button('Paste verification link',()=>show('verify',true));
+        }
+        if(settings)button('Back to city',()=>finish(null));
+        else button('Back to sign in',()=>show('login'));
         heading.focus({preventScroll:true});
       }
       form.onsubmit=async event=>{
@@ -113,10 +120,17 @@
           login=(f.namedItem('login')?.value||'').trim(),email=(f.namedItem('email')?.value||'').trim(),
           password=f.namedItem('password')?.value||'';
         const legacyKey=(cityKey||f.namedItem('cityKey')?.value||'').trim().toLowerCase().replace(/[\s-]/g,'');
+        if(pasteLink){
+          try{
+            const url=new URL(f.namedItem('verificationLink').value.trim()),base=new URL('.',location.href);
+            if(url.origin!==base.origin||![base.pathname,base.pathname+'index.html'].includes(url.pathname))throw Error();
+            token=new URLSearchParams(url.hash.slice(1)).get('verifyEmail');
+          }catch{token=null;}
+        }
         if(['verify','reset'].includes(mode)&&!/^[a-f0-9]{64}$/.test(token||'')){
           status.textContent='This link is invalid. Request a new email.';return;
         }
-        if((mode==='link'||mode==='legacy')&&!/^[a-f0-9]{32}$/.test(legacyKey)){
+        if(mode==='link'&&!/^[a-f0-9]{32}$/.test(legacyKey)){
           status.textContent='Enter the 32-character key from the original city’s Settings.';return;
         }
         if(['signup','link','reset'].includes(mode)&&new TextEncoder().encode(password).length>256){
@@ -131,14 +145,16 @@
             sent();
           }else if(mode==='forgot'){await request('forgot',{login});sent();}
           else{
-            const result=mode==='legacy'?{name,code:legacyKey}:mode==='login'?await request('login',{login,password}):await request(mode,{token,password});
-            const city=await open(result,mode!=='legacy',mode);finish(city);
+            // A successful verification consumes its link. Retry the city load with the issued session.
+            if(mode==='login')pendingSession=await request('login',{login,password});
+            else pendingSession ||= await request(mode,{token,password});
+            const city=await open(pendingSession,mode);finish(city);
           }
-        }catch(error){status.textContent=error.message;}
+        }catch(error){if([401,403,426,428].includes(error.status))pendingSession=null;status.textContent=error.message;}
         finally{busy=false;form.removeAttribute('aria-busy');for(const b of form.querySelectorAll('button'))b.disabled=false;}
       };
-      d.oncancel=e=>{e.preventDefault();if(!busy&&cancel)finish(null);};
-      d.showModal();show(mode);
+      d.oncancel=e=>{e.preventDefault();if(!busy&&settings)finish(null);};
+      d.showModal();show(mode);status.textContent=notice;
     });
   }
   window.BBPlayerAccount=Object.freeze({request,dialog,takeLink(){const value=link;link=null;return value;}});

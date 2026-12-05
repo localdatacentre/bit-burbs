@@ -46,7 +46,7 @@ function fixture(fragment = '') {
   const window = {};
   const document = {body, createElement: name => new Element(name), createTextNode: value => Object.assign(new Element('#text'), {textContent: value})};
   vm.runInNewContext(source, {
-    URLSearchParams, window, location, history: {replaceState: (_, __, url) => { location.href = new URL(url, location).href; }},
+    URL, URLSearchParams, window, location, history: {replaceState: (_, __, url) => { location.href = new URL(url, location).href; }},
     document, AbortController, TextEncoder, setTimeout, clearTimeout,
     fetch: async (url, init) => {
       const data = JSON.parse(init.body);
@@ -62,13 +62,17 @@ function fixture(fragment = '') {
   const form = () => body.querySelector('form');
   return {
     api, calls, opens, location, body, form,
-    start: options => api.dialog({...options, open: async (result, authenticated) => { opens.push({result, authenticated}); return result.name; }}),
+    start: (options={}) => api.dialog({...options, open: async (result, mode) => {
+      opens.push({result, mode});
+      return options.open ? options.open(result, mode) : result.name;
+    }}),
     respond: fn => { response = fn; },
     click: label => {
       const button = form().querySelectorAll('button').find(el => el.textContent === label);
       assert(button, 'Missing action: ' + label);
       button.onclick();
     },
+    actions: () => form().querySelectorAll('button').map(el=>el.textContent),
     field: name => form().elements.namedItem(name),
     set: values => { for (const [key, value] of Object.entries(values)) form().elements.namedItem(key).value = value; },
     submit: () => form().onsubmit({preventDefault() {}}),
@@ -77,93 +81,139 @@ function fixture(fragment = '') {
   };
 }
 
+function assertRequired(f) {
+  const dialog=f.body.querySelector('dialog');
+  assert(dialog.open);
+  assert.equal(dialog.attrs.closedby,'none');
+  const escaped={key:'Escape',preventDefault(){this.prevented=true;}};
+  dialog.onkeydown(escaped);assert(escaped.prevented);
+  const dismissed={preventDefault(){this.prevented=true;}};
+  dialog.oncancel(dismissed);assert(dismissed.prevented);
+  assert(f.body.querySelector('dialog')?.open,'cancel leaves the account gate open');
+  for(const label of ['Play on this device','Open legacy city with a key','Back to city','Do it later']){
+    assert(!f.actions().includes(label),'unexpected entry action: '+label);
+  }
+}
+
 (async () => {
-  const token = 'a'.repeat(64), cityKey = 'c'.repeat(32), password = 'fixture password only';
-  const partial = fixture();
-  const endPartial = partial.start({allowGuest:true,mailAvailable:false});
+  const token='a'.repeat(64),cityKey='c'.repeat(32),password='fixture password only';
+  const partial=fixture();
+  let retries=0;
+  const endPartial=partial.start({mailAvailable:false,retry:()=>{retries++;}});
   assert.match(partial.form().querySelector('[data-intro]').textContent,/New accounts and password resets are paused/);
-  assert(partial.field('password'),'existing account login remains available during an email outage');
-  const actions = partial.form().querySelectorAll('button').map(el=>el.textContent);
-  assert(!actions.includes('Create player account') && !actions.includes('Forgot password?'));
-  partial.click('Play on this device'); assert.equal((await endPartial).guest,true);
-  const signup = fixture();
-  const endSignup = signup.start({allowGuest: true});
+  assertRequired(partial);
+  assert(!partial.actions().includes('Create player account')&&!partial.actions().includes('Forgot password?'));
+  partial.click('Retry connection');assert.equal(retries,1);assertRequired(partial);
+  partial.set({login:'demo',password});await partial.submit();
+  assert.equal(await endPartial,'demo','verified accounts can sign in during an email outage');
+
+  const signup=fixture(),intents=[];
+  const endSignup=signup.start({guestSignup:name=>intents.push(name)});
   signup.click('Create player account');
   assert.match(signup.form().querySelector('[data-intro]').textContent,/All beta progress resets at launch/);
-  assert.equal(signup.field('password').minLength, 12);
-  assert.equal(signup.field('email').autocomplete, 'email');
-  signup.set({name: ' DEMO ', email: ' demo@example.test ', password});
+  assert.equal(signup.field('password').minLength,12);
+  assert.equal(signup.field('email').autocomplete,'email');
+  assertRequired(signup);
+  signup.set({name:' DEMO ',email:' demo@example.test ',password});
   await signup.submit();
-  assert.deepEqual(signup.calls, [{action: 'signup', name: 'demo', email: 'demo@example.test', password}]);
-  assert.equal(signup.title(), 'Check your email');
-  assert.equal(signup.field('password'), undefined);
-  await signup.submit();
-  assert.equal(signup.calls.length, 1);
-  signup.click('Play on this device');
-  assert.equal((await endSignup).guest, true);
-  assert.equal(signup.body.children.length, 0);
+  assert.deepEqual(signup.calls,[{action:'signup',name:'demo',email:'demo@example.test',password}]);
+  assert.deepEqual(intents,['demo']);
+  assert.equal(signup.title(),'Check your email');
+  assert.equal(signup.field('password'),undefined);
+  await signup.submit();assert.equal(signup.calls.length,1);
+  assert.equal(signup.opens.length,0,'signup alone cannot open a city');
+  assertRequired(signup);
 
-  const recovery = fixture();
-  const endRecovery = recovery.start({allowGuest: true});
+  signup.click('Paste verification link');
+  for(const url of ['https://other.test/bit-burbs/#verifyEmail='+token,'https://example.test/elsewhere/#verifyEmail='+token,
+      'https://example.test/bit-burbs/#resetPassword='+token,'https://example.test/bit-burbs/#verifyEmail=bad']){
+    signup.set({verificationLink:url,password});await signup.submit();
+    assert.match(signup.message(),/invalid/);
+    assert.equal(signup.calls.length,1);
+    assertRequired(signup);
+  }
+  signup.set({verificationLink:'https://example.test/bit-burbs/index.html#verifyEmail='+token,password});
+  await signup.submit();
+  assert.deepEqual(signup.calls[1],{action:'verify',token,password});
+  assert.equal(await endSignup,'demo');
+  assert.equal(signup.opens[0].mode,'verify');
+
+  const recovery=fixture(),endRecovery=recovery.start();
   recovery.click('Forgot password?');
   recovery.set({login:'test@example.test'});
   await recovery.submit();
-  assert.deepEqual(recovery.calls, [{action:'forgot',login:'test@example.test'}]);
-  assert.equal(recovery.title(), 'Check your email');
+  assert.deepEqual(recovery.calls,[{action:'forgot',login:'test@example.test'}]);
+  assert.equal(recovery.title(),'Check your email');
+  assertRequired(recovery);
   recovery.click('Back to sign in');
-  recovery.respond(async () => ({ok:false,status:401,json:async () => ({error:'Could not sign in.'})}));
+  recovery.respond(async()=>({ok:false,status:401,json:async()=>({error:'Could not sign in.'})}));
   recovery.set({login:'demo',password});
   await recovery.submit();
-  assert.equal(recovery.message(), 'Could not sign in.');
+  assert.equal(recovery.message(),'Could not sign in.');
+  assert.equal(recovery.opens.length,0);
   let completeLogin;
-  recovery.respond(() => new Promise(resolve => { completeLogin = resolve; }));
-  const inFlight = recovery.submit();
+  recovery.respond(()=>new Promise(resolve=>{completeLogin=resolve;}));
+  const inFlight=recovery.submit();
   await recovery.submit();
-  assert.equal(recovery.calls.filter(call => call.action === 'login').length, 2);
-  completeLogin({ok:true,json:async () => ({name:'demo',code:'sample-code'})});
+  assert.equal(recovery.calls.filter(call=>call.action==='login').length,2);
+  completeLogin({ok:true,json:async()=>({name:'demo',code:'sample-code'})});
   await inFlight;
-  assert.equal(await endRecovery, 'demo');
-  assert.equal(recovery.opens[0].authenticated, true);
+  assert.equal(await endRecovery,'demo');
+  assert.equal(recovery.opens[0].mode,'login');
 
-  for (const [key, action] of [['verifyEmail','verify'], ['resetPassword','reset']]) {
-    const f = fixture('#' + key + '=' + token);
-    assert.equal(f.location.hash, '');
-    assert.equal(f.location.search, '?view=city');
-    const link = f.api.takeLink();
-    assert.equal(link.action, action);
-    assert.equal(link.token, token);
-    assert.equal(f.api.takeLink(), null);
-    const end = f.start({mode:link.action,token:link.token});
-    f.set({password}); await f.submit();
-    assert.deepEqual(f.calls, [{action,token,password}]);
-    assert.equal(await end, 'demo');
-    assert.equal(f.opens[0].authenticated, true);
+  for(const [field,action] of [['verifyEmail','verify'],['resetPassword','reset']]){
+    const f=fixture('#'+field+'='+token);
+    assert.equal(f.location.hash,'');
+    assert.equal(f.location.search,'?view=city');
+    const link=f.api.takeLink();
+    assert.equal(link.action,action);assert.equal(link.token,token);assert.equal(f.api.takeLink(),null);
+    let attempts=0;
+    const end=f.start({mode:link.action,token:link.token,open:async result=>{
+      if(++attempts===1)throw Error('Could not reach city.');
+      return result.name;
+    }});
+    f.set({password});
+    f.respond(async()=>({ok:false,status:400,json:async()=>({error:'Invalid or expired email link.'})}));
+    await f.submit();
+    assert.equal(f.opens.length,0);assertRequired(f);
+    f.respond(async()=>({ok:true,json:async()=>({name:'demo',code:cityKey})}));
+    await f.submit();assert.equal(f.message(),'Could not reach city.');
+    assertRequired(f);
+    await f.submit();
+    assert.equal(await end,'demo');assert.equal(attempts,2);
+    assert.deepEqual(f.calls,[{action,token,password},{action,token,password}],'retrying the city read reuses the issued session');
+    assert.equal(f.opens[1].mode,action);
   }
 
-  const bad = fixture();
-  const endBad = bad.start({mode:'verify',token:'bad',cancel:true});
-  bad.set({password}); await bad.submit();
+  const bad=fixture();void bad.start({mode:'verify',token:'bad'});
+  bad.set({password});await bad.submit();
   assert.match(bad.message(),/invalid/);
   assert.equal(bad.calls.length,0);
-  bad.click('Back to city'); assert.equal(await endBad,null);
+  assertRequired(bad);
 
-  const legacy = fixture();
-  const endLegacy = legacy.start({allowGuest:true});
-  legacy.click('Open legacy city with a key');
-  legacy.set({name:'DEMO',cityKey:'invalid'}); await legacy.submit();
-  assert.match(legacy.message(), /32-character/);
-  legacy.set({cityKey:cityKey.toUpperCase()}); await legacy.submit();
-  assert.equal(await endLegacy,'demo');
-  assert.equal(legacy.opens[0].authenticated,false);
-  assert.equal(legacy.opens[0].result.code,cityKey);
-  assert.equal(legacy.calls.length,0);
+  for(const remembered of [false,true]){
+    const legacy=fixture();
+    void legacy.start(remembered?{mode:'link',cityName:'demo',cityKey}:{});
+    if(remembered){
+      assert(legacy.field('name').readOnly);
+      assert.equal(legacy.field('cityKey'),undefined,'a recovery key stored on the device is used privately');
+    }else{
+      legacy.click('Link an existing city');
+      legacy.set({name:'DEMO',cityKey:'invalid',email:'demo@example.test',password});
+      await legacy.submit();assert.match(legacy.message(),/32-character/);assert.equal(legacy.calls.length,0);
+      legacy.set({cityKey:cityKey.toUpperCase()});
+    }
+    legacy.set({email:'demo@example.test',password});await legacy.submit();
+    assert.deepEqual(legacy.calls,[{action:'signup',name:'demo',email:'demo@example.test',password,cityKey}]);
+    assert.equal(legacy.title(),'Check your email');assert.equal(legacy.opens.length,0);
+    assertRequired(legacy);
+    legacy.click('Back to sign in');assertRequired(legacy);
+  }
 
-  const linked = fixture();
-  const endLink = linked.start({mode:'link',cityName:'demo',cityKey,cancel:true});
-  assert(linked.field('name').readOnly);
-  assert.equal(linked.field('cityKey'),undefined);
-  linked.set({email:'demo@example.test',password}); await linked.submit();
-  assert.deepEqual(linked.calls,[{action:'signup',name:'demo',email:'demo@example.test',password,cityKey}]);
-  linked.click('Back to city'); assert.equal(await endLink,null);
-  console.log('PASS: player dialog sign-up, verification/reset links, email reset, account login/retry, concurrent submission, legacy city, linking, guest and cancellation');
-})().catch(error => { console.error(error); process.exitCode = 1; });
+  const settings=fixture(),endSettings=settings.start({mode:'forgot',settings:true,cityName:'demo'});
+  settings.click('Back to city');assert.equal(await endSettings,null);
+  assert.equal(settings.opens.length,0);
+  const reset=fixture(),endReset=reset.start({mode:'forgot',settings:true});
+  reset.set({login:'demo'});await reset.submit();reset.click('Back to city');assert.equal(await endReset,null);
+  console.log('PASS: mandatory verified account dialogs, legacy linking, email outage, guest transfer links, verification retries, reset and settings cancellation');
+})().catch(error=>{console.error(error);process.exitCode=1;});

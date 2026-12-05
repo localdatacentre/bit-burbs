@@ -28,7 +28,7 @@ run(`
   S.tiles=D.list.map(b=>b.t);
   D.list.forEach(b=>{b.t._=b;});
 `);
-run(section('let dashboardStatsReady =', 'let progressBusy=') +
+run(section('let dashboardStatsReady =', 'function lastSyncLabel(') +
     section('const boostOn =', 'const boostMul =').trim() + '\n' +
     html.match(/^const boostMul = .*;$/m)[0] + '\n' +
     section('function utilityNotices(', 'let noticeShopSchedule=') +

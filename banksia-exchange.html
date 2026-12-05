@@ -23,7 +23,7 @@ function wheelAmount(tier,floor,cpm){return Math.max(floor,Math.round(Math.max(0
 const api={cityRate,crateRange,wheelAmount,crateMinutes};root.BBCityRewards=api;
 if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
-</script><script>window.BBStage={liveRelease:true};</script><script src="./release-account.js?v=live-pages2"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta id="room-theme" name="theme-color" content="#081426"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>Banksia Exchange · Bit-Burbs</title>
+</script><script>window.BBStage={liveRelease:true};</script><script src="./release-account.js?v=verified-beta1"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta id="room-theme" name="theme-color" content="#081426"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>Banksia Exchange · Bit-Burbs</title>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/vt323-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <style>
@@ -851,7 +851,11 @@ function startDoshShop(){
    });
   }else if(offerLayout!==null){menu.replaceChildren();offerLayout=null;}
   retry.hidden=Boolean(shop||reading||needsCity);
-  $('#dosh-shop-status').textContent=shop?'':message||(reading?'Checking shop…':'');
+  const status=$('#dosh-shop-status');
+  status.textContent=shop?'':message||(reading?'Checking shop…':'');
+  if(needsCity&&!cityRoom){
+   const signIn=document.createElement('a');signIn.href='./';signIn.textContent='Sign in to your city';status.append(' ',signIn);
+  }
   if(message&&shop)toast(message);
  }
  async function update(offer){
@@ -869,17 +873,17 @@ function startDoshShop(){
    }:{cache:'no-store'});
    const result=await response.json();
    if(request!==sequence)return;
-   if(response.status===401||response.status===403)throw Object.assign(new Error(result.error||'Sign in to your city to continue.'),{status:response.status});
+   if([401,403,426,428].includes(response.status))throw Object.assign(new Error(result.error||'Sign in to your city to continue.'),{status:response.status});
    needsCity=false;
-   if(result.offers){
+   if(response.ok&&result.offers){
     shop=result;
-    if(response.ok)markVisited(cityRoom?cityRoom.snapshot().cityName:cityView.get('city'));
+    markVisited(cityRoom?cityRoom.snapshot().cityName:cityView.get('city'));
    }
    if(!response.ok)message=result.error||'Could not load the shop.';
    else if(offer)message='Rewards added to your city.';
   }catch(error){
    if(request!==sequence)return;
-   needsCity=error.status===401||error.status===403;
+   needsCity=[401,403,426,428].includes(error.status);
    if(needsCity){shop=null;$('#wallet').replaceChildren();}
    message=needsCity?error.message:'Connection interrupted. Try again.';
   }
@@ -1092,10 +1096,10 @@ if(shopPreview && globalThis.BBStage)startDoshShop();
 else if(shopPreview||testWallet)render();
 else{
  const bar=document.getElementById('exchangeAccount');
- if(globalThis.BBStage){bar.textContent=data.crateInventoryError||'';render(!embeddedCrates);}
+ if(embeddedCrates){bar.textContent=data.crateInventoryError||'';render(false);}
  else bar.textContent='Loading your Exchange…';
  const accountScript=document.createElement('script');
- accountScript.src='./exchange-account.js?v=random-roll1';
+ accountScript.src='./exchange-account.js?v=verified-beta1';
  accountScript.onerror=()=>{bar.textContent='Exchange could not load. ';const retry=document.createElement('button');retry.textContent='Retry';retry.onclick=()=>location.reload();bar.append(retry);};
  document.body.append(accountScript);
 }

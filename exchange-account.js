@@ -20,6 +20,13 @@ async function exchangeFetch(body){
  if(!res.ok)throw Object.assign(new Error(result.error||'Exchange unavailable.'),{status:res.status});
  return result;
 }
+const accountAccessDenied=status=>[401,403,426,428].includes(status);
+function requireCitySignIn(message){
+ leaveSharedView();
+ showExchangeControls(false);
+ accountBar.textContent=message+' ';
+ const city=document.createElement('a');city.href='./';city.textContent='Sign in to your city';accountBar.append(city);
+}
 function addRefreshButton(){
  const button=document.createElement('button');
  button.textContent='Retry';
@@ -83,6 +90,7 @@ async function loadExchange(background=false){
   const view=await exchangeFetch(token?{action:'link',token}:null);
   if(generation!==viewGeneration)return;
   if(token){sessionStorage.removeItem('exchange-invite');history.replaceState(null,'',location.pathname+location.search);}
+  if(view.linked===false&&globalThis.BBStage?.liveRelease){requireCitySignIn('A verified beta account is required.');return;}
   if(view.linked===false){leaveSharedView();accountBar.textContent=requestedCity?'Open the owner dashboard invite for '+requestedCity+' to link your city.':'Practice mode · Open your city invite from the owner dashboard to link this account.';return;}
   if(passive){
    const changed=displayKey(view)!==viewDisplayKey;
@@ -111,14 +119,11 @@ async function loadExchange(background=false){
   return !saved;
  }catch(err){
   if(generation!==viewGeneration)return;
-  if(passive&&err.status!==401&&err.status!==403)return;
-  if(err.status===401||err.status===403)leaveSharedView();
+  if(passive&&!accountAccessDenied(err.status))return;
   if(err.status===409)sessionStorage.removeItem('exchange-invite');
   if(shared||requestedCity||globalThis.BBStage)showExchangeControls(false);
-  if(err.status===401||err.status===403){
-   accountBar.textContent=err.message+' ';
-   const city=document.createElement('a');city.href='./';city.textContent='Back to city';accountBar.append(city);
-  }else{
+  if(accountAccessDenied(err.status))requireCitySignIn(err.message);
+  else{
    accountBar.textContent='Could not load your crates. '+err.message+' ';
    addRefreshButton();
   }
@@ -150,6 +155,7 @@ async function settle(command,button,pendingOpening){
  }catch(err){
   pendingOpening?.finish();pendingOpening=null;
   if(startedIn!==visit||!roomActive())return;
+  if(accountAccessDenied(err.status)){requireCitySignIn(err.message);return;}
   if(err.status===409){
    try{useShared(await exchangeFetch());closeModal();render();if(!data.opening)toast(err.message);return;}catch{}
   }

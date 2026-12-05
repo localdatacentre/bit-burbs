@@ -4,6 +4,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from itertools import combinations
 from math import isqrt
 from pathlib import Path
+import re
+from time import time
 from shutil import which
 from threading import Thread
 
@@ -143,10 +145,9 @@ def check_layout(page, base, viewport, insets):
         return rect
 
     page.goto(base + "/", wait_until="domcontentloaded")
-    check(".beta-brand img", True)
+    check("dialog[open] h1", True)
     check_home_menu(page, False)
-    check_pinned(".beta-scroll", ".beta-brand")
-    check(".beta-actions button:last-child", True)
+    assert not page.locator("body.city-ready").count()
 
     for room in ["shop", "vault", "storage", "opening"]:
         page.goto(f"{base}/banksia-exchange.html?page={room}", wait_until="domcontentloaded")
@@ -331,10 +332,15 @@ def check_single_taps(page, session, base):
         requests.append(action)
         data = {'name': 'fixture', 'progress': 'fixture', 'revision': '1'}
         if action == 'capabilities':
-            data = {'emailAccounts': False}
+            data = {'signIn': True, 'emailAccounts': True}
+        if action == 'login':
+            assert route.request.post_data_json['login'] == 'fixture'
+            assert route.request.post_data_json['password'] == 'fixture-passphrase'
+            data.update(code=fixture_key, expires=int(time() * 1000) + 86400000)
         if action == 'username':
             assert route.request.post_data_json['code'] == fixture_key
-            data.update(city=city, code=fixture_key, crateExchange={
+            data.update(city=city, code=fixture_key, verified=True, emailLinked=True,
+                        expires=int(time() * 1000) + 86400000, crateExchange={
                 'stock': [3, 0, 0, 0, 0], 'revision': 2, 'opening': None,
             })
         route.fulfill(json=data, headers={'access-control-allow-origin': '*'})
@@ -351,12 +357,13 @@ def check_single_taps(page, session, base):
     page.add_locator_handler(page.locator('#modal.show #bagLater'), acknowledge)
     page.add_locator_handler(page.locator('#modal.show #modalOk'), acknowledge)
     page.goto(base + '/', wait_until='domcontentloaded')
-    page.locator('#betaUsername').fill('fixture')
-    page.locator('#cityRecoveryInput').fill(fixture_key)
-    page.get_by_role('button', name='Log in', exact=True).tap()
+    sign_in = page.get_by_role('dialog')
+    sign_in.get_by_label('Username or email', exact=True).fill('fixture')
+    sign_in.get_by_label('Password', exact=True).fill('fixture-passphrase')
+    sign_in.get_by_role('button', name='Sign in', exact=True).tap()
     has_city = "level => document.querySelector('#lvlNum')?.textContent === String(level)"
     page.wait_for_function(has_city, arg=city['level'])
-    assert requests.count('username') == 1, requests
+    assert requests.count('login') == requests.count('username') == 1, requests
 
     # Count final composites on the actual city canvas. This measures render
     # work independently of the runner's frame rate or screenshot timing.
@@ -383,10 +390,11 @@ def check_single_taps(page, session, base):
     toggle.tap()
     assert toggle.get_attribute('aria-pressed') == ('false' if before == 'true' else 'true')
     check_city_covered()
-    page.get_by_role('button', name='Change username', exact=True).tap()
-    page.locator('dialog[open] [name="nextName"]').wait_for()
+    page.get_by_role('button', name='Reset password', exact=True).tap()
+    reset_dialog = page.get_by_role('dialog')
+    reset_dialog.get_by_label('Username or email').wait_for()
     check_home_menu(page, False)
-    page.locator('dialog[open] [data-cancel]').tap()
+    reset_dialog.get_by_role('button', name='Back to city').tap()
     check_home_menu(page, False)
     page.locator('#sheet [data-act="closeSheet"]').tap()
     check_home_menu(page, True)
@@ -515,6 +523,7 @@ def check_local_reset_labels(browser, base):
         check_time(".shop-reset", shop_time)
         page.goto(base + "/?demo=full-city", wait_until="domcontentloaded")
         page.add_locator_handler(page.locator("#modal.show #bagLater"), lambda button: button.click())
+        page.add_locator_handler(page.locator("#modal.show #repairDone"), lambda button: button.click())
         page.get_by_role("button", name="Tasks", exact=True).click()
         check_time("#sheet .mission-summary small", "6:00 pm")
         rows = page.locator(".mission-row")
@@ -715,8 +724,7 @@ def check_small_tasks(browser, base):
 
 
 def check_beta_account_entry(browser, base):
-    # The game may open an existing city while mail is down. New cloud cities
-    # require verification even if the account service is unreachable.
+    bypass = re.compile(r"play on this device|play as guest|do this later|maybe later|back to city|open legacy city with a key", re.I)
     for width, height in ((390, 844), (1366, 850)):
         for availability in ("working", "paused", "offline"):
             context = browser.new_context(viewport={"width": width, "height": height},
@@ -730,24 +738,76 @@ def check_beta_account_entry(browser, base):
                     headers={"Access-Control-Allow-Origin": "*",
                              "Access-Control-Allow-Headers": "Content-Type",
                              "Access-Control-Allow-Methods": "POST, OPTIONS"}))
+            if availability == "offline":
+                # A device which played as a guest must remain at the account gate
+                # during an outage, without modifying its original city.
+                page.add_init_script("""localStorage.setItem('bit-burbs:local-play', '1');
+                    localStorage.setItem('bit-burbs:guest-city', '{"v":2,"tiles":[],"cash":173}');""")
             page.goto(base, wait_until="domcontentloaded")
             dialog = page.locator("dialog[open]")
             dialog.wait_for()
+
+            def check_locked():
+                assert not dialog.get_by_role("button", name=bypass).count()
+                assert not page.locator("body.city-ready").count()
+                check_home_menu(page, False)
+                page.keyboard.press("Escape")
+                assert dialog.is_visible()
+                assert not page.locator("body.city-ready").count()
+
+            check_locked()
             create = dialog.get_by_role("button", name="Create player account", exact=True)
+            if availability == "offline":
+                assert dialog.get_by_role("button", name="Retry connection").is_visible()
+            else:
+                assert dialog.get_by_role("button", name="Sign in", exact=True).is_visible()
             if availability == "working":
                 create.click()
                 assert dialog.get_by_label("Email", exact=True).is_visible()
-            elif availability == "paused":
-                assert "New accounts and password resets are paused" in dialog.inner_text()
-                assert not create.count()
+                check_locked()
+                dialog.get_by_label("Username", exact=True).fill("tester")
+                dialog.get_by_label("Email", exact=True).fill("tester@example.invalid")
+                dialog.get_by_label("Password").fill("testing-verification")
+                dialog.get_by_role("button", name="Send verification email").click()
+                dialog.get_by_role("heading", name="Check your email").wait_for()
+                check_locked()
             else:
-                assert not dialog.get_by_role("button", name="Create city").count()
-                assert dialog.get_by_role("button", name="Log in", exact=True).is_visible()
-            assert "All beta progress resets" in dialog.inner_text()
-            assert dialog.get_by_role("button", name="Play on this device").is_visible()
+                assert not create.count()
+                if availability == "offline":
+                    assert page.evaluate("JSON.parse(localStorage.getItem('bit-burbs:guest-city')).cash") == 173
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             context.close()
-    print("Beta account entry passed on phone and desktop, with email ready, paused and offline", flush=True)
+    # Reopen a real old-style storage layout. Even a previously snoozed prompt
+    # must keep the city locked and preserve its key until the link is verified.
+    with browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block") as context:
+        page = context.new_page()
+        page.route("https://**/*", lambda route: route.abort())
+        page.route("**/api/player-account", lambda route: route.fulfill(
+            json={"signIn": True, "emailAccounts": True}, headers={
+                "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type",
+                "Access-Control-Allow-Methods": "POST, OPTIONS"}))
+        page.route("**/api/live-city", lambda route: route.fulfill(
+            status=426, json={"accountRequired": True, "canLink": True, "name": "returning",
+                              "error": "Link your city."}, headers={
+                "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type",
+                "Access-Control-Allow-Methods": "POST, OPTIONS"}))
+        page.add_init_script("""const roster = 'bit-burbs:roster2:', slot = roster + 'returning';
+            localStorage.setItem(roster + 'ready', '1');
+            localStorage.setItem(roster + 'last-username', 'returning');
+            localStorage.setItem(slot, '{"v":2,"tiles":[],"cash":941}');
+            localStorage.setItem(slot + ':cloud-key', 'ab'.repeat(16));
+            localStorage.setItem(slot + ':next-link-reminder', String(Date.now() + 86400000));""")
+        page.goto(base, wait_until="domcontentloaded")
+        dialog = page.get_by_role("dialog")
+        dialog.wait_for()
+        assert dialog.get_by_label("Email", exact=True).is_visible()
+        assert dialog.get_by_label("Username", exact=True).input_value() == "returning"
+        assert not dialog.get_by_role("button", name=bypass).count()
+        page.keyboard.press("Escape")
+        assert dialog.is_visible() and not page.locator("body.city-ready").count()
+        assert page.evaluate("JSON.parse(localStorage.getItem('bit-burbs:roster2:returning')).cash") == 941
+        assert page.evaluate("localStorage.getItem('bit-burbs:roster2:returning:cloud-key')") == "ab" * 16
+    print("Required beta account gate passed on phone and desktop with email ready, paused and offline", flush=True)
 
 
 def main():

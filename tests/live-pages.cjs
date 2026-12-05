@@ -28,8 +28,13 @@ async function checkAccount() {
   const local = new Map();
   const slot = 'bit-burbs:roster2:';
   const calls = [];
-  const context = {window:{}, localStorage:{getItem:key=>local.get(key)}, location:{search:'?city=fixture'},
-    URLSearchParams, AbortSignal, fetch:(url,init)=>calls.push(JSON.parse(init.body))};
+  let serverStatus=200;
+  const context = {window:{addEventListener(){}}, localStorage:{getItem:key=>local.get(key)}, location:{search:'?city=fixture'},
+    URLSearchParams, AbortSignal, fetch:(url,init)=>{
+      assert.equal(init.cache,'no-store');
+      calls.push(JSON.parse(init.body));
+      return {status:serverStatus};
+    }};
   vm.runInNewContext(read('release-account.js'),context);
   const request = context.window.liveCityRelease;
   await assert.rejects(request('releaseExchange'), {status:401});
@@ -39,8 +44,18 @@ async function checkAccount() {
   assert.equal(calls.length,0);
   local.set(slot+'last-username','fixture');
   local.set(slot+'fixture:cloud-key','fixture-code');
-  await request('releaseExchange');
-  assert.equal(calls.length,1);
+  local.set(slot+'fixture:email-session',String(Date.now()-1000));
+  await assert.rejects(request('releaseExchange'), {status:401});
+  assert.equal(calls.length,0);
+  local.delete(slot+'fixture:email-session');
+  serverStatus=426;
+  assert.equal((await request('releaseExchange')).status,426,'server decides access for old credentials');
+  local.set(slot+'fixture:email-session',String(Date.now()+60000));
+  serverStatus=401;
+  assert.equal((await request('releaseShop',{offer:'fixture'})).status,401,'revoked session is denied even with a future expiry on device');
+  serverStatus=200;
+  assert.equal((await request('releaseExchange')).status,200);
+  assert.equal(calls.length,3);
   assert.equal(calls[0].name,'fixture');
 }
 async function checkCache() {
