@@ -744,6 +744,7 @@ def check_beta_account_entry(browser, base):
                 page.add_init_script("""localStorage.setItem('bit-burbs:local-play', '1');
                     localStorage.setItem('bit-burbs:guest-city', '{"v":2,"tiles":[],"cash":173}');""")
             page.goto(base, wait_until="domcontentloaded")
+            page.get_by_role("button", name="Load game", exact=True).click()
             dialog = page.locator("dialog[open]")
             dialog.wait_for()
 
@@ -798,7 +799,8 @@ def check_beta_account_entry(browser, base):
             localStorage.setItem(slot + ':cloud-key', 'ab'.repeat(16));
             localStorage.setItem(slot + ':next-link-reminder', String(Date.now() + 86400000));""")
         page.goto(base, wait_until="domcontentloaded")
-        dialog = page.get_by_role("dialog")
+        page.get_by_role("button", name="Resume game", exact=True).click()
+        dialog = page.locator("dialog[open]")
         dialog.wait_for()
         assert dialog.get_by_label("Email", exact=True).is_visible()
         assert dialog.get_by_label("Username", exact=True).input_value() == "returning"
