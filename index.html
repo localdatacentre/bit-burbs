@@ -6,7 +6,7 @@
 <script>if(location.pathname==='/beta/play.html')document.write('<base href="/"><link rel="apple-touch-icon" href="/beta/icon-180.png">');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bit-Burbs — Build Your Block</title>
-<meta name="theme-color" content="#081426">
+<meta name="theme-color" content="#25302d">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Bit-Burbs">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2925,7 +2925,7 @@ body.sheet-open #smallTask,body:has(> #card.show, > #mg.show, > #modal.show, > d
 </style>
 </head>
 <body>
-<link rel="stylesheet" href="./title-menu.css?v=3">
+<link rel="stylesheet" href="./title-menu.css?v=4">
 <div id="cityMenu" role="dialog" aria-modal="true" aria-labelledby="cityMenuTitle">
   <img class="title-pan" src="./menu-city-panorama.webp" width="1800" height="1040" alt="" fetchpriority="high" draggable="false"><div class="title-scrim" aria-hidden="true"></div>
   <div class="title-bar"><span class="title-place"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg>Banksia Bay</span><span class="title-edition">Beta</span></div>
@@ -2934,7 +2934,7 @@ body.sheet-open #smallTask,body:has(> #card.show, > #mg.show, > #modal.show, > d
     <div class="title-actions">
       <button id="launchCity" type="button">Load game</button>
       <button id="menuAccount" type="button" aria-haspopup="dialog"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.3"/><path d="M5 20v-2a7 5 0 0 1 14 0v2"/></svg><span id="menuProfile">Account</span></button>
-      <button id="menuSettings" type="button" aria-haspopup="dialog"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h6m4 0h6M4 17h10m4 0h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg>Settings</button>
+      <button id="menuSettings" type="button" aria-haspopup="dialog"><img width="24" height="24" src="./sprites/settings.png" alt="">Settings</button>
       <button id="menuSave" type="button" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h13l3 3v13H4z"/><path d="M8 4v6h7V4M8 20v-6h8v6"/></svg>Save game</button>
       <p id="menuStatus" role="status"></p>
     </div>
@@ -2955,6 +2955,13 @@ body.sheet-open #smallTask,body:has(> #card.show, > #mg.show, > #modal.show, > d
 </dialog>
 <script>
 const cityMenu=document.getElementById('cityMenu'),launchCity=document.getElementById('launchCity'),menuStatus=document.getElementById('menuStatus');
+function updateBrowserTint(){
+ const rootStyle=getComputedStyle(document.documentElement);
+ document.querySelector('meta[name="theme-color"]').content=cityMenu.hidden
+   ? rootStyle.getPropertyValue('--navy-bg').trim()||'#081426'
+   : '#25302d';
+}
+new MutationObserver(updateBrowserTint).observe(cityMenu,{attributes:true,attributeFilter:['hidden']});
 const menuAccount=document.getElementById('menuAccount'),menuSettings=document.getElementById('menuSettings');
 const menuPrefs=document.getElementById('menuPrefs'),menuAccountPanel=document.getElementById('menuAccountPanel');
 const menuSound=document.getElementById('menuAudio')||document.getElementById('menuSound');
@@ -3080,7 +3087,7 @@ function cityFailed(message){
 <div id="legend"></div>
 <div hidden id="coach" role="status" aria-live="polite"><div class="coach-top"><span id="coachStep" class="coach-step">TUTORIAL</span></div><b id="coachT"></b><p id="coachD"></p></div>
 <div id="mapctl">
-  <button class="pixel-btn pb sq" id="settingsBtn" data-open="settings" aria-label="Settings" title="Settings"><img class="dock-icon" width="24" height="24" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAsklEQVR4nGOcMG0eAy0BE01NZ2BgYMEmuHLx7P/oYuGxqYxkW4DNwK1bt8LZ3t7eWNXgAzAHwX1QWFgIl+zv72d48uQJigZkeUKgv78fzmbBJkhIEymAEVsqonocUMswbGBgkikhQEoQ4kymhAChZIw3mRIChJIxWcmUGEuxAazJlBAgOQ5IBaQk44FPppTmaqKSKTklK9HJlJySleJkSopagsmUKnGAD1BastI8mdLcAgBVxWRtJt/S/AAAAABJRU5ErkJggg=="></button>
+  <button class="pixel-btn pb sq" id="settingsBtn" data-open="settings" aria-label="Settings" title="Settings"><img class="dock-icon" width="24" height="24" alt="" src="./sprites/settings.png"></button>
   <button class="pixel-btn pb purple sq" id="zin" aria-label="Zoom in"><canvas data-icon="plus" width="56" height="56" style="width:22px;height:22px" aria-hidden="true"></canvas></button>
   <button class="pixel-btn pb purple sq" id="zout" aria-label="Zoom out"><canvas data-icon="minus" width="56" height="56" style="width:22px;height:22px" aria-hidden="true"></canvas></button>
   <button class="pixel-btn pb sq" id="moveTool" aria-label="Move buildings" aria-pressed="false" title="Move buildings"><canvas data-icon="moveTurn" width="48" height="48" style="width:28px;height:28px" aria-hidden="true"></canvas></button>
@@ -14066,8 +14073,7 @@ function syncPageChrome(view) {
   if (view) document.body.dataset.menuPage = view;
   else delete document.body.dataset.menuPage;
   if ($('#toast').classList.contains('show')) positionToast();
-  const surface = getComputedStyle(document.documentElement).getPropertyValue('--navy-bg').trim();
-  document.querySelector('meta[name="theme-color"]').content = surface || '#081426';
+  updateBrowserTint();
 }
 function openSheet(name) { if(starterLocked()&&name!=='settings'){starterGate();return;} cityNeedsOpen=false;$('#advisor').setAttribute('aria-expanded','false');managingProperty=false;pickingMove=false; snd('open'); document.body.classList.add('sheet-open'); $('#coach').classList.remove('show'); document.body.classList.remove('tut-on'); setHL(null); closeMg(); sheet = name; resetArm = false; card.classList.remove('show'); renderSheet(true); sheetEl.classList.add('open'); scrim.classList.add('open'); syncPageChrome(name); }
 let menuSheetTrigger=null;
