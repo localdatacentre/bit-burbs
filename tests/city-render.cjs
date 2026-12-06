@@ -105,3 +105,30 @@ map.pinchC = null;
 drawFrame();
 assert.equal(baked.z, map.V.z);
 console.log('PASS: sprite bounds, scenery invalidation, and ground coverage during camera gestures');
+
+// Raster facilities use an Image, while procedural models use a canvas.
+// A transparent foreground pixel must continue hit testing the building behind it.
+const raster = {width: 3, height: 1};
+const procedural = {getContext: () => pixelContext};
+const pixelContext = {
+  alpha: 0,
+  clearRect() { this.alpha = 0; },
+  drawImage(source, x, y) {
+    assert.ok(source === raster || source === procedural);
+    this.alpha = [31, 32, 255][x];
+  },
+  getImageData() { return {data: [0,0,0,this.alpha]}; }
+};
+const picks = vm.createContext({document: {createElement: () => ({getContext: () => pixelContext})}});
+load(picks, 'function spriteHit(', 'function startPlacementDrag(');
+for (const img of [raster,procedural]) {
+  const box = {x: 10, y: 5, s: 2, sp: {img, w: 3, h: 1}};
+  assert.equal(picks.spriteHit(14, 5, box), true);
+  assert.equal(picks.spriteHit(10, 5, box), false);
+  assert.equal(picks.spriteHit(12, 5, box), true);
+  box.mir = true;
+  assert.equal(picks.spriteHit(14, 5, box), false);
+  assert.equal(picks.spriteHit(10, 5, box), true);
+  assert.equal(picks.spriteHit(16, 5, box), false);
+}
+console.log('PASS: transparent and mirrored picking for raster and procedural buildings');

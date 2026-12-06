@@ -2925,28 +2925,108 @@ body.sheet-open #smallTask,body:has(> #card.show, > #mg.show, > #modal.show, > d
 </style>
 </head>
 <body>
-<style>
-#cityMenu{position:fixed;inset:0;z-index:2000;display:grid;align-content:end;justify-items:center;overflow:auto;padding:24px 20px max(7vh,env(safe-area-inset-bottom));box-sizing:border-box;color:#fff;background:linear-gradient(0deg,#0c2431 0%,#15303cc2 25%,transparent 65%),#406e78 url('./menu-island.webp') center 25% / auto min(87vh,83vw) no-repeat}
-#cityMenu[hidden],#cityMenu button[hidden]{display:none}
-#cityMenu section{width:min(100%,300px);text-align:center}
-#cityMenu h1{font:700 clamp(36px,8vw,58px)/1 system-ui;letter-spacing:-.06em;margin:0 0 20px;text-shadow:0 2px 10px #173443}
-#cityMenu button{display:block;width:100%;min-height:48px;margin:8px 0;border:1px solid #b1c2bc;border-radius:9px;background:#233d49;color:white;font:650 17px system-ui}
-#cityMenu #launchCity{background:#ffda87;color:#27343b;border-color:#ffe9b8}
-#cityMenu button:focus-visible{outline:3px solid white;outline-offset:3px}
-#cityMenu button:disabled{opacity:.7}
-#cityMenu p{font:15px/1.4 system-ui;color:white;margin:10px 0}
-@media(max-aspect-ratio:3/4){#cityMenu{background-size:auto,150% auto;background-position:center,center 28%}}
-</style>
+<link rel="stylesheet" href="./title-menu.css?v=1">
 <div id="cityMenu" role="dialog" aria-modal="true" aria-labelledby="cityMenuTitle">
-<section><h1 id="cityMenuTitle">Bit-Burbs</h1><button id="launchCity" type="button">Load game</button><button id="menuSave" type="button" hidden>Save game</button><p id="menuStatus" role="status"></p></section>
+  <img class="title-pan" src="./menu-city-panorama.webp" width="1800" height="1040" alt="" fetchpriority="high" draggable="false"><div class="title-scrim" aria-hidden="true"></div>
+  <div class="title-bar"><span class="title-place"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg>Banksia Bay</span><span class="title-edition">Beta</span></div>
+  <div class="title-body">
+    <h1 id="cityMenuTitle">Bit<span>-</span>Burbs</h1>
+    <div class="title-actions">
+      <button id="launchCity" type="button">Load game</button>
+      <button id="menuAccount" type="button" aria-haspopup="dialog"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.3"/><path d="M5 20v-2a7 5 0 0 1 14 0v2"/></svg><span id="menuProfile">Account</span></button>
+      <button id="menuSettings" type="button" aria-haspopup="dialog"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h6m4 0h6M4 17h10m4 0h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg>Settings</button>
+      <button id="menuSave" type="button" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h13l3 3v13H4z"/><path d="M8 4v6h7V4M8 20v-6h8v6"/></svg>Save game</button>
+      <p id="menuStatus" role="status"></p>
+    </div>
+  </div>
+  <div class="title-credit"><img src="./bitburbs-icon.svg" alt="">localdatacentre</div>
 </div>
+<dialog id="menuPrefs" class="title-dialog" aria-labelledby="menuPrefsHeading">
+  <header><h2 id="menuPrefsHeading">Settings</h2><button id="menuPrefsClose" type="button" class="title-close" aria-label="Close"></button></header>
+  <label>Animate backdrop<input type="checkbox" id="menuMotion"></label>
+  <label>Game sounds<input type="checkbox" id="menuAudio"></label>
+  <button id="menuGameOptions" type="button" hidden>Game settings</button>
+</dialog>
+<dialog id="menuAccountPanel" class="title-dialog" aria-labelledby="menuAccountHeading">
+  <header><h2 id="menuAccountHeading">Account</h2><button id="menuAccountClose" type="button" class="title-close" aria-label="Close"></button></header>
+  <p id="menuAccountName"></p>
+  <button id="menuManageAccount" type="button" hidden>Manage account</button>
+  <button id="menuSignIn" type="button">Sign in</button>
+</dialog>
 <script>
 const cityMenu=document.getElementById('cityMenu'),launchCity=document.getElementById('launchCity'),menuStatus=document.getElementById('menuStatus');
-const beginCity=new Promise(resolve=>{launchCity.onclick=()=>{launchCity.disabled=true;menuStatus.textContent='Opening your city…';resolve();};});
-try{if(localStorage.getItem('bit-burbs:roster2:last-username'))launchCity.textContent='Resume game';}catch{}
+const menuAccount=document.getElementById('menuAccount'),menuSettings=document.getElementById('menuSettings');
+const menuPrefs=document.getElementById('menuPrefs'),menuAccountPanel=document.getElementById('menuAccountPanel');
+const menuSound=document.getElementById('menuAudio')||document.getElementById('menuSound');
+const menuMotion=document.getElementById('menuMotion'),menuGameOptions=document.getElementById('menuGameOptions');
+const motionKey='bit-burbs:menu:motion', reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function menuStored(key){try{return localStorage.getItem(key);}catch{return null;}}
+function storeMenuPref(key,value){try{localStorage.setItem(key,value);}catch{}}
+function updateMenuMotion(){
+ const choice=menuStored(motionKey);
+ menuMotion.checked=choice===null?!reducedMotion.matches:choice==='on';
+ document.documentElement.dataset.menuMotion=menuMotion.checked?'on':'off';
+}
+updateMenuMotion();
+reducedMotion.addEventListener?.('change',updateMenuMotion);
+menuMotion.onchange=()=>{
+ const setting=menuMotion.checked?'on':'off';
+ document.documentElement.dataset.menuMotion=setting;storeMenuPref(motionKey,setting);
+};
+let menuIntent='play';
+const rememberedMayor=menuStored('bit-burbs:roster2:last-username');
+const hasMayor=/^[a-z0-9_-]{1,24}$/.test(rememberedMayor||'');
+function setMenuMayor(name){
+ document.getElementById('menuProfile').textContent=name||'Account';
+ document.getElementById('menuAccountName').textContent=name||'No account selected';
+ document.getElementById('menuManageAccount').hidden=!name;
+ document.getElementById('menuSignIn').textContent=name?'Switch account':'Sign in';
+}
+setMenuMayor(hasMayor?rememberedMayor:'');
+if(hasMayor)launchCity.textContent='Resume game';
+menuAccount.onclick=()=>menuAccountPanel.showModal();
+menuSettings.onclick=()=>menuPrefs.showModal();
+document.getElementById('menuAccountClose').onclick=()=>menuAccountPanel.close();
+document.getElementById('menuPrefsClose').onclick=()=>menuPrefs.close();
+const soundTarget=hasMayor?rememberedMayor:'';
+const soundChoiceKey='bit-burbs:menu:pending-sound:'+soundTarget;
+menuSound.checked=(menuStored(soundChoiceKey)||menuStored('bit-burbs:menu:sound:'+soundTarget))!=='off';
+let pendingMenuSound=menuStored(soundChoiceKey);
+menuSound.onchange=()=>{
+ pendingMenuSound=menuSound.checked?'on':'off';
+ storeMenuPref(soundChoiceKey,pendingMenuSound);
+};
+document.addEventListener('keydown',event=>{
+ if(event.key!=='Tab'||cityMenu.hidden||document.querySelector('dialog[open]'))return;
+ const buttons=[...cityMenu.querySelectorAll('button:not(:disabled):not([hidden])')].filter(button=>button.offsetWidth);
+ const first=buttons[0],last=buttons[buttons.length-1];
+ if(!first)return;
+ if(!buttons.includes(document.activeElement)||(event.shiftKey?document.activeElement===first:document.activeElement===last)){
+   event.preventDefault();(event.shiftKey?last:first).focus();
+ }
+});
+function waitForMenuAction(){
+ launchCity.disabled=menuAccount.disabled=menuSettings.disabled=false;
+ menuStatus.textContent='';
+ return new Promise(resolve=>{
+   function start(intent){
+     if(menuAccountPanel.open)menuAccountPanel.close();
+     menuIntent=intent;
+     launchCity.disabled=menuAccount.disabled=menuSettings.disabled=true;
+     menuStatus.textContent=intent==='sign-in'?'Opening sign-in…':'Opening your city…';
+     resolve();
+   }
+   launchCity.onclick=()=>start('play');
+   document.getElementById('menuManageAccount').onclick=()=>start('account');
+   document.getElementById('menuSignIn').onclick=()=>start('sign-in');
+ });
+}
+const beginCity=waitForMenuAction();
 function cityFailed(message){
+  for(const panel of [menuPrefs,menuAccountPanel])if(panel.open)panel.close();
   cityMenu.hidden=false;
   menuStatus.textContent=message;
+  menuAccount.disabled=menuSettings.disabled=true;
   document.getElementById('menuSave').hidden=true;
   launchCity.disabled=false;launchCity.textContent='Retry';launchCity.onclick=()=>location.reload();
   launchCity.focus();
@@ -2968,7 +3048,7 @@ function cityFailed(message){
 <script src="./road-signals.js?v=2"></script>
 <script src="./studio-presence.js?v=2"></script>
 <script src="./owner-gift.js?v=1"></script>
-<script src="./player-account.js?v=presence1"></script>
+<script src="./player-account.js?v=menu2"></script>
 <canvas id="game" aria-label="Your city. Drag to move around, pinch to zoom, tap buildings to manage them."></canvas>
 
 
@@ -9061,8 +9141,8 @@ async function openPlayerCity(session,mode){
  sessionStorage.removeItem('bit-burbs:link-guest');
  return {...data,name:resolved,code,expires};
 }
-async function requirePlayerCity(link,notice=''){
- const stored=localStorage.getItem(lastUser);
+async function requirePlayerCity(link,notice='',switchAccount=false){
+ const stored=switchAccount?null:localStorage.getItem(lastUser);
  let name=validName(stored)?stored:'',legacy=false;
  const slot=localSlot(name),code=name&&localStorage.getItem(slot+':cloud-key');
  if(!link&&code){
@@ -9080,7 +9160,7 @@ async function requirePlayerCity(link,notice=''){
  else if(legacy&&!emailAccountsAvailable&&!link)notice='Your city is saved. Retry when verification email is available to link it.';
  return window.BBPlayerAccount.dialog({
    mode:link?.action||(legacy&&emailAccountsAvailable?'link':'login'),token:link?.token,cityName:name,
-   cityKey:legacy?code:'',mailAvailable:emailAccountsAvailable,open:openPlayerCity,
+   cityKey:legacy?code:'',mailAvailable:emailAccountsAvailable,open:openPlayerCity,returnToMenu:true,
    guestSignup:guestSignupIntent(),notice,retry:!reached||!emailAccountsAvailable||notice?()=>location.reload():null
  });
 }
@@ -9102,7 +9182,13 @@ if(namedPlay){
      localStorage.setItem(lastUser,name);sessionStorage.removeItem(slot+':creating-key');
    }catch(error){notice=error.message;}
  }
- const data=await requirePlayerCity(playerLink,notice);
+ let data=await requirePlayerCity(playerLink,notice,menuIntent==='sign-in');
+ while(!data){
+   const action=waitForMenuAction();
+   launchCity.focus();
+   await action;
+   data=await requirePlayerCity(null,'',menuIntent==='sign-in');
+ }
  username=data.name;cityCode=data.code;cityRevision=data.revision||null;
  playerSessionExpires=data.expires;
  startCityPresence();
@@ -13109,8 +13195,15 @@ function spriteHit(sx,sy,box){
   if(!box)return false;
   const {sp,s,mir}=box,u=Math.floor((sx-box.x)/s),v=Math.floor((sy-box.y)/s);
   if(v<0||v>=sp.h||u<0||u>=sp.w)return false;
-  if(!sp.hitPixels)sp.hitPixels=sp.img.getContext('2d').getImageData(0,0,sp.w,sp.h).data;
-  return sp.hitPixels[4*(v*sp.w+(mir?sp.w-1-u:u))+3]>=32;
+  // Both image-backed and canvas-backed models can draw one source pixel into this sampler.
+  if(!spriteHit.pixel){
+    const sample=document.createElement('canvas');sample.width=sample.height=1;
+    spriteHit.pixel=sample.getContext('2d',{willReadFrequently:true});
+  }
+  const pixel=spriteHit.pixel;
+  pixel.clearRect(0,0,1,1);
+  pixel.drawImage(sp.img,mir?sp.w-1-u:u,v,1,1,0,0,1,1);
+  return pixel.getImageData(0,0,1,1).data[3]>=32;
 }
 function startPlacementDrag(point){
   if(!placing?.ghost||placing.id==='road'||placing.action==='choose')return;
@@ -13977,7 +14070,15 @@ function syncPageChrome(view) {
   document.querySelector('meta[name="theme-color"]').content = surface || '#081426';
 }
 function openSheet(name) { if(starterLocked()&&name!=='settings'){starterGate();return;} cityNeedsOpen=false;$('#advisor').setAttribute('aria-expanded','false');managingProperty=false;pickingMove=false; snd('open'); document.body.classList.add('sheet-open'); $('#coach').classList.remove('show'); document.body.classList.remove('tut-on'); setHL(null); closeMg(); sheet = name; resetArm = false; card.classList.remove('show'); renderSheet(true); sheetEl.classList.add('open'); scrim.classList.add('open'); syncPageChrome(name); }
-function closeSheet() { snd('close'); document.body.classList.remove('sheet-open'); sheet = null; buildTarget = null; sheetEl.classList.remove('open'); scrim.classList.remove('open'); syncPageChrome(null); renderCard(true); }
+let menuSheetTrigger=null;
+function openMenuSettings(section,trigger){
+  menuSheetTrigger=trigger;cityMenu.hidden=true;openSheet('settings');
+  const control=section==='account'?sheetBody.querySelector('[data-act="saveCityNow"]'):sheetBody.querySelector('[data-act="sound"]');
+  control?.focus({preventScroll:true});control?.closest('.sect')?.scrollIntoView({block:'start'});
+}
+function closeSheet() { snd('close'); document.body.classList.remove('sheet-open'); sheet = null; buildTarget = null; sheetEl.classList.remove('open'); scrim.classList.remove('open'); syncPageChrome(null); renderCard(true);
+ if(menuSheetTrigger){cityMenu.hidden=false;menuSheetTrigger.focus();menuSheetTrigger=null;}
+}
 scrim.addEventListener('click', closeSheet);
 function sheetKey() {
   if(sheet==='depot')return depotHTML();
@@ -14462,7 +14563,7 @@ sheetEl.addEventListener('click', e => {
   if(a==='sound'||a==='rewardSound'){
     if(a==='sound'){
       S.rewardSound=rewardSoundEnabled();
-      S.sound=S.sound===false;
+      S.sound=S.sound===false;refreshMenuSound();
     }else S.rewardSound=!rewardSoundEnabled();
     snd('toggle');changed();save();renderSheet(true);return;
   }
@@ -15421,7 +15522,7 @@ mgPanel.addEventListener('click', e => {
   else if (a === 'info') showInfo(b.dataset.k);
 });
 document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { placing = null; const n = b.dataset.open; if (n === 'bag') { openItemBag(); return; } if (n === 'build' || n === 'tasks' || n === 'settings') { closeMg(); openSheet(n); } else openMg(n); }));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (mg) closeMg(); else if (sheet) closeSheet(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (mg) closeMg(); else if (sheet) closeSheet(); } });
 
 
 
@@ -16581,6 +16682,23 @@ if (!testCity && !micksDriveDemo && !facilityRoadDemo && (S.upgraded || S.firstR
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { resize(); paintStaticIcons(); lastClockKind = ''; lastFace = -1; });
 cityMenu.hidden=true;
 launchCity.disabled=false;launchCity.textContent='Resume game';launchCity.onclick=()=>{cityMenu.hidden=true;cv.focus();};
+menuAccount.disabled=menuSettings.disabled=false;
+if(namedPlay)setMenuMayor(username);
+if(namedPlay&&pendingMenuSound&&(!soundTarget||soundTarget===username)){
+ S.rewardSound=rewardSoundEnabled();S.sound=pendingMenuSound==='on';save();
+ try{localStorage.removeItem(soundChoiceKey);}catch{}
+}
+function refreshMenuSound(){
+ menuSound.checked=S.sound!==false;
+ if(namedPlay)storeMenuPref('bit-burbs:menu:sound:'+username,menuSound.checked?'on':'off');
+}
+refreshMenuSound();
+menuSound.onchange=()=>{
+ S.rewardSound=rewardSoundEnabled();S.sound=menuSound.checked;refreshMenuSound();changed();save();
+};
+menuAccount.onclick=()=>openMenuSettings('account',menuAccount);
+menuGameOptions.hidden=false;
+menuGameOptions.onclick=()=>{menuPrefs.close();openMenuSettings('game',menuSettings);};
 const menuSave=document.getElementById('menuSave');
 menuSave.hidden=!namedPlay;
 menuSave.onclick=async()=>{menuSave.disabled=true;try{await manualCitySave(message=>menuStatus.textContent=message);}finally{menuSave.disabled=false;}};
@@ -16589,6 +16707,7 @@ for(const surface of [cv,mid,groundCanvas])surface.addEventListener('contextlost
  cityFailed('The city display was interrupted. Reopen it to continue from your save.');
 });
 document.body.classList.add('city-ready');
+if(namedPlay&&menuIntent==='account')openMenuSettings('account',menuAccount);
 requestAnimationFrame(frame);
 if(cityPresence){
   const actorIds=new WeakMap();

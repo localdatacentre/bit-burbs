@@ -34,7 +34,7 @@
     reset:['Choose a new password','Changing your password signs out your other devices.','Save password and open city']
   };
 
-  function dialog({mode='login',token,cityName='',cityKey='',open,settings=false,mailAvailable=true,guestSignup,notice='',retry}) {
+  function dialog({mode='login',token,cityName='',cityKey='',open,settings=false,returnToMenu=false,mailAvailable=true,guestSignup,notice='',retry}) {
     return new Promise(resolve=>{
       const d=document.createElement('dialog');
       if(!settings){
@@ -97,6 +97,7 @@
         if(mode==='signup')button('Link an existing city',()=>show('link'));
         if(mode!=='login'&&!settings)button('Back to sign in',()=>show('login'));
         if(settings)button('Back to city',()=>finish(null));
+        else if(returnToMenu)button('Back to main menu',()=>finish(null));
         heading.focus({preventScroll:true});
       }
       function sent() {
@@ -111,6 +112,7 @@
           button('Paste verification link',()=>show('verify',true));
         }
         if(settings)button('Back to city',()=>finish(null));
+        else if(returnToMenu)button('Back to main menu',()=>finish(null));
         else button('Back to sign in',()=>show('login'));
         heading.focus({preventScroll:true});
       }

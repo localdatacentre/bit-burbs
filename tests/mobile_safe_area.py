@@ -145,6 +145,7 @@ def check_layout(page, base, viewport, insets):
         return rect
 
     page.goto(base + "/", wait_until="domcontentloaded")
+    page.locator("#launchCity").click()
     check("dialog[open] h1", True)
     check_home_menu(page, False)
     assert not page.locator("body.city-ready").count()
@@ -357,7 +358,8 @@ def check_single_taps(page, session, base):
     page.add_locator_handler(page.locator('#modal.show #bagLater'), acknowledge)
     page.add_locator_handler(page.locator('#modal.show #modalOk'), acknowledge)
     page.goto(base + '/', wait_until='domcontentloaded')
-    sign_in = page.get_by_role('dialog')
+    page.locator('#launchCity').click()
+    sign_in = page.locator('dialog[open]')
     sign_in.get_by_label('Username or email', exact=True).fill('fixture')
     sign_in.get_by_label('Password', exact=True).fill('fixture-passphrase')
     sign_in.get_by_role('button', name='Sign in', exact=True).tap()

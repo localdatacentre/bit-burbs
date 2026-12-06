@@ -1,0 +1,123 @@
+/* The title screen uses a single flattened daytime view of the test city. */
+#cityMenu {
+  --title-ivory: #fff8e8;
+  --title-gold: #ffda79;
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  color: var(--title-ivory);
+  background: #254444;
+  font: 500 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+#cityMenu[hidden], #cityMenu [hidden], .title-dialog [hidden] {display:none}
+.title-pan, .title-scrim {position:absolute;inset:0;z-index:-1;pointer-events:none}
+.title-pan {
+  inset:-3% auto auto 0;
+  width:max(118%,184vh);height:106%;max-width:none;
+  object-fit:cover;object-position:56% 47%;
+  transform:translate3d(calc(68vw - 68%),0,0);
+  animation:city-pan 48s ease-in-out infinite alternate;
+}
+@keyframes city-pan {
+  from {transform:translate3d(calc(80vw - 80%),1%,0) scale(1.015)}
+  to {transform:translate3d(calc(21vw - 21%),-1%,0) scale(1.035)}
+}
+@media(prefers-reduced-motion:reduce){html:not([data-menu-motion="on"]) .title-pan{animation:none}}
+html[data-menu-motion="off"] .title-pan {animation:none}
+.title-scrim {
+  background: linear-gradient(180deg,rgba(8,28,31,.46),transparent 29%,rgba(9,28,32,.1) 52%,rgba(7,24,30,.82)),
+              radial-gradient(ellipse at 53% 26%,transparent 2%,rgba(12,35,37,.2) 64%,rgba(9,29,32,.6));
+}
+.title-bar, .title-credit {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding-inline:max(5vw,env(safe-area-inset-left),20px) max(5vw,env(safe-area-inset-right),20px);
+}
+.title-bar {padding-top:max(25px,calc(env(safe-area-inset-top) + 12px));}
+.title-place {display:flex;gap:9px;align-items:center;font-size:14px;font-weight:650;letter-spacing:.015em;text-shadow:0 1px 6px #132a30}
+.title-place svg {width:21px;height:21px;color:#ffe095}
+.title-edition {border:1px solid #ffffe85e;border-radius:4px;padding:4px 8px;color:#ffedbf;background:#122b3388;font:400 12px/1 Silkscreen,monospace;letter-spacing:.09em}
+.title-body {
+  box-sizing:border-box;display:grid;align-content:center;justify-items:center;padding:20px;
+  min-height:0;overflow:auto;overscroll-behavior:contain;
+}
+#cityMenuTitle {
+  color:var(--title-ivory);font:700 clamp(46px,8.8vw,146px)/1 Silkscreen,monospace;
+  letter-spacing:-.085em;white-space:nowrap;margin:0 0 clamp(28px,5.5vh,65px);
+  padding-right:.085em;text-align:center;
+  text-shadow:0 .036em 0 #e0d8b8,0 .072em 0 #274147,0 .11em 0 #19323a,0 .16em .17em #0c252a99;
+}
+#cityMenuTitle span {color:var(--title-gold);text-shadow:0 .036em 0 #d7ac4c,0 .072em 0 #274147,0 .11em 0 #19323a}
+.title-actions {width:min(100%,352px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;position:relative}
+.title-actions button, .title-dialog button {
+  -webkit-appearance:none;appearance:none;box-sizing:border-box;min-width:0;cursor:pointer;
+  color:#fff8e8;font:650 16px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  border:1px solid #aec6bd66;border-radius:6px;background:#142e33f2;
+  box-shadow:inset 0 1px 0 #ffffff12,0 3px 0 #0f242aab;touch-action:manipulation;
+}
+.title-actions button {display:flex;align-items:center;justify-content:center;gap:10px;min-height:51px;padding:10px 14px;}
+.title-actions button:hover,.title-dialog button:hover {background-color:#26464b}
+.title-actions button:active,.title-dialog button:active {transform:translateY(1px)}
+#cityMenu button:focus-visible,.title-dialog :focus-visible {outline:3px solid #fff9db;outline-offset:4px}
+.title-actions button:disabled,.title-dialog button:disabled {cursor:wait;opacity:.72}
+#cityMenu #launchCity {grid-column:1/-1;position:relative;justify-content:flex-start;min-height:60px;padding-inline:25px 48px;gap:15px;background:#ffda79;color:#27352f;border-color:#ffe8a6;box-shadow:inset 0 1px 0 #fff4c4,0 4px 0 #a97a33,0 6px 14px #0b20284d;font-size:20px;letter-spacing:-.025em}
+#launchCity::before {content:'';width:0;height:0;border-block:8px solid transparent;border-left:13px solid currentColor}
+#launchCity::after {content:'';position:absolute;right:22px;width:7px;height:7px;border:solid #47533d;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+#cityMenu #launchCity:hover {background:#ffe195}
+.title-actions svg {width:19px;height:19px;flex:none;color:#dbe6d9}
+#menuProfile {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#menuSave {grid-column:1/-1}
+#menuStatus {min-height:0;margin:0;position:absolute;top:100%;inset-inline:0;padding:0 4px;text-align:center;color:white;font-size:14px;line-height:1.35;text-shadow:0 1px 5px #061a20}
+#menuStatus:not(:empty){margin-top:14px}
+.title-credit {justify-content:flex-start;padding-bottom:max(22px,calc(env(safe-area-inset-bottom) + 10px));color:#e3e9de;gap:8px;font-size:12px;letter-spacing:.035em;}
+.title-credit img {width:22px;height:22px;border-radius:5px}
+.title-dialog {
+  box-sizing:border-box;width:min(360px,calc(100vw - 36px));max-height:calc(100dvh - 40px);overflow:auto;
+  padding:24px;border:1px solid #718882;border-radius:12px;background:#162e32;color:#fff7e8;color-scheme:dark;
+  box-shadow:0 18px 66px #071b2280;font:500 16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+.title-dialog::backdrop {background:#081e25b3}
+.title-dialog header {display:flex;position:static;align-items:center;justify-content:space-between;margin:0 0 14px;background:none}
+.title-dialog h2 {font:700 24px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.04em;margin:0}
+.title-dialog p {margin:0 0 14px;color:#d5e0d8;overflow-wrap:anywhere}
+.title-dialog button {width:100%;min-height:46px;margin:4px 0;padding:9px 12px}
+.title-dialog .title-close {width:44px;height:44px;position:relative;margin:-6px -6px -6px 0;background:none;border:0;box-shadow:none}
+.title-close::before,.title-close::after {content:'';position:absolute;inset:50% auto auto 50%;width:18px;height:2px;background:currentColor;transform:translate(-50%,-50%) rotate(45deg)}
+.title-close::after {transform:translate(-50%,-50%) rotate(-45deg)}
+.title-dialog label {min-height:54px;border-top:1px solid #ffffff25;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.title-dialog input[type="checkbox"] {appearance:none;width:42px;height:25px;background:#395054;border:1px solid #78918d;border-radius:20px;position:relative;cursor:pointer;margin:0}
+.title-dialog input[type="checkbox"]::after {content:'';position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:100%;background:#f1f3e8}
+.title-dialog input[type="checkbox"]:checked {background:#f5cb70;border-color:#f5cb70}
+.title-dialog input[type="checkbox"]:checked::after {transform:translateX(16px);background:#20383a}
+@media(max-width:540px) and (min-height:550px) {
+  .title-body {align-content:end;padding-bottom:clamp(64px,13vh,152px)}
+  #cityMenuTitle {font-size:clamp(41px,11.9vw,64px);margin-bottom:30px}
+  .title-bar {padding-inline:max(22px,env(safe-area-inset-left)) max(22px,env(safe-area-inset-right))}
+  .title-scrim {background:linear-gradient(180deg,#0a262d75,transparent 23%,#112d3024 40%,#102a32cd 75%,#10262eeb),linear-gradient(90deg,#13313536,transparent 50%)}
+}
+@media(max-height:525px) {
+  .title-bar {padding-top:max(8px,env(safe-area-inset-top))}
+  .title-body {padding:8px 20px;align-content:safe center}
+  #cityMenuTitle {font-size:clamp(32px,10vh,48px);margin-bottom:12px}
+  .title-actions {gap:6px}
+  .title-actions button,#cityMenu #launchCity {min-height:44px}
+  #menuStatus {position:static;grid-column:1/-1}
+  #menuStatus:not(:empty){margin-top:2px}
+  .title-credit {padding-bottom:max(6px,env(safe-area-inset-bottom))}
+}
+
+/* Carry the title palette into the existing verified-account form. */
+body:has(#cityMenu:not([hidden])) .player-account-dialog {
+  width:min(380px,calc(100vw - 32px));padding:24px;
+  color:#fff8e8;background:#162e32;border:1px solid #718882;border-radius:12px;
+  box-shadow:0 18px 66px #071b2280;font:500 15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+body:has(#cityMenu:not([hidden])) .player-account-dialog::backdrop {background:#081e25b3}
+body:has(#cityMenu:not([hidden])) .player-account-dialog small {color:#ffda79;font:400 12px Silkscreen,monospace}
+body:has(#cityMenu:not([hidden])) .player-account-dialog h1 {color:#fff8e8;font:700 28px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.035em}
+body:has(#cityMenu:not([hidden])) .player-account-dialog input {padding:10px 12px;font-size:16px;border-color:#738d84;background:#0d252a}
+body:has(#cityMenu:not([hidden])) .player-account-dialog button {border-color:#667f76;background:#203e42;color:#fff8e8;font-weight:600}
+body:has(#cityMenu:not([hidden])) .player-account-dialog .account-submit {background:#ffda79;border-color:#ffe8a6;color:#243630}
