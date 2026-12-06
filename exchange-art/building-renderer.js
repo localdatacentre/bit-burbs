@@ -321,6 +321,47 @@ function K(ctx,modelKey){
  k.lit=(c,t)=>sh(c,t<-.45?1.1:t<.1?1:t<.55?.87:.75);
  return k;}
 const FONT={A:['010','101','111','101','101'],C:['111','100','100','100','111'],E:['111','100','110','100','111'],I:['111','010','010','010','111'],M:['101','111','111','101','101'],N:['101','111','111','111','101'],O:['111','101','101','101','111'],R:['110','101','110','101','101'],S:['111','100','111','001','111'],G:['111','100','101','101','111'],Y:['101','101','010','010','010'],K:['101','110','100','110','101'],B:['110','101','110','101','110'],H:['101','101','111','101','101'],T:['111','010','010','010','010'],P:['110','101','110','100','100'],L:['100','100','100','100','111'],D:['110','101','101','101','110'],F:['111','100','110','100','100'],W:['101','101','111','111','101'],U:['101','101','101','101','111'],V:['101','101','101','101','010'],X:['101','101','010','101','101'],Z:['111','001','010','100','111']};
+// Letter shapes match the Squeeze fascia. Text is sampled on the final pixel grid.
+const SIGN_SPECIAL={Q:['111','101','101','111','001'],"'":['1','1','0','0','0'],' ':['0','0','0','0','0']};
+const signMasks=new Map();
+function signRows(text){
+ if(!signMasks.has(text)){
+  const letters=Array.from(text,ch=>FONT[ch]||SIGN_SPECIAL[ch]||SIGN_SPECIAL[' ']);
+  signMasks.set(text,Array.from({length:5},(_,row)=>letters.map(g=>g[row]).join('0')));
+ }
+ return signMasks.get(text);
+}
+function projectedWordmark(k,text,a,b,height,ink,background=null){
+ const left=a.x<b.x?a:b,right=a.x<b.x?b:a,span=right.x-left.x;
+ if(span<1||height<1)return;
+ const rows=signRows(text),width=rows[0].length;
+ const margin=background?1:0,body=Math.max(1,height-2*margin);
+ k.hasFascia=true;
+ for(let x=Math.ceil(left.x);x<Math.ceil(right.x);x++){
+  const t=Math.max(0,Math.min(1,(x+.5-left.x)/span));
+  const top=Math.round(left.y+t*(right.y-left.y));
+  const pos=(x+.5-left.x-margin)/Math.max(1,span-2*margin);
+  const col=Math.floor((k.mirrorSigns?1-pos:pos)*width);
+  for(let y=0;y<height;y++){
+   const row=Math.floor((y-margin)*5/body);
+   const paint=rows[row]?.[col]==='1'?ink:background;
+   if(paint)k.px(x,top+y,paint);
+  }
+ }
+}
+function faceWordmark(k,face,wall,text,u,top,width,height,ink,background=null){
+ const point=offset=>face===k.L?k.sc(wall.x0+offset/2,wall.y1,wall.z0+top):
+                                  k.sc(wall.x1,wall.y1-offset/2,wall.z0+top);
+ projectedWordmark(k,text,point(u),point(u+width),Math.max(1,Math.round(height*SC)),ink,background);
+}
+// Depth-tested models draw glyph cells in their own world plane so lamps, columns
+// and canopies still occlude lettering correctly from the opposite side.
+function panelWordmark(text,x,z,width,height,panel){
+ const rows=signRows(text),cols=rows[0].length;
+ for(let r=0;r<5;r++)for(let c=0;c<cols;c++)if(rows[r][c]==='1'){
+  panel(x+c*width/cols,z+(4-r)*height/5,x+(c+1)*width/cols,z+(5-r)*height/5);
+ }
+}
 function textF(k,f,b,u,v,str,col){let x=u;for(const ch of str){const g=FONT[ch];if(g)for(let r=0;r<5;r++)for(let c=0;c<3;c++)if(g[r][c]==='1')f(b,x+c,v+4-r,col);x+=4;}}
 
 /* icon painted on a face: each map column spans 2 face columns so it shears cleanly with the wall */
@@ -549,7 +590,13 @@ function awning(k,x0,x1,y,z,cA,cB,depth=1.6){
  k.box(x0,y,z,x1,y+depth,z+1,{top:sh(cA,1.08),L:cA,R:sh(cA,.75),noRim:true});
  k.box(x0,y+depth-.25,z-1.5,x1,y+depth,z,{Lfn:(u,v)=>(Math.floor(u/3)%2?cB:cA),R:sh(cA,.8),top:cA,noRim:true});
  const b={x0,y0:y+depth-.25,z0:z-1.5,x1,y1:y+depth,W:Math.round((x1-x0)*2),h:2};for(let u=0;u<b.W;u+=3)if(Math.floor(u/3)%2)k.L(b,u+1,-1,null);}
-function signBoard(k,f,b,u,v,w,h,bg,fg,txt){k.rect(f,b,u,v,u+w-1,v+h-1,INK);k.rect(f,b,u+1,v+1,u+w-2,v+h-2,bg);if(txt)textF(k,f,b,u+Math.floor((w-txt.length*4+1)/2),v+Math.floor((h-5)/2),txt,fg);}
+function signBoard(k,face,wall,u,v,w,h,bg,fg,text){
+ const span=face===k.L?wall.W:wall.D,width=Math.min(w,span-u),height=Math.min(h,wall.h-v);
+ k.rect(face,wall,u,v,u+width-1,v+height-1,INK);
+ if(!text){k.rect(face,wall,u+1,v+1,u+width-2,v+height-2,bg);return;}
+ const ink=typeof fg==='string'&&parseInt(fg.slice(1,3),16)>160?k.light(fg,'#FFE8BE'):fg;
+ faceWordmark(k,face,wall,text,u+.65,v+height-.5,width-1.3,height-1,ink,bg);
+}
 const shopLot=(k,paveFrom=10.5)=>k.ground(k.lot((wx,wy)=>wy>=paveFrom?k.walk(wx,wy):k.grass(wx,wy)));
 M.bakery={fx:1,fy:1,H:40,name:'Bakery',d(k){shopLot(k);
  k.add(3,3,13,10.5,()=>{const b=k.box(3,3,0,13,10.5,28,{Lfn:k.brick('#C25A40'),Rfn:k.brick('#A2482F'),top:'#5A4E48'});
@@ -895,16 +942,11 @@ function grandTownHall(k,turn){
   box(14.9,30.55,33.1,32.45,19.9,26.45,moulding);
   if(porticoFront){
    const w=wallPlane(14.9,30.55,33.1,32.45,0),mid=w.width/2;
-   const word='TOWN HALL',pitch=.5,height=1,letters=(word.length*4-1)*pitch;
-   const lettering=k.light('#F0DFB7','#CDBB94');
+   const width=w.width-1.15,ink=k.light('#FFF3D6','#FFE6B8');
    w.panel(.2,20.0,w.width-.2,20.5,gold.side);
-   w.panel(mid-letters/2-.75,20.52,mid+letters/2+.75,26.22,'#36574B');
-   for(let n=0;n<word.length;n++){
-    const glyph=FONT[word[n]];if(!glyph)continue;
-    const u=mid-letters/2+n*4*pitch;
-    for(let row=0;row<5;row++)for(let col=0;col<3;col++)if(glyph[row][col]==='1')
-     w.panel(u+col*pitch,20.85+(4-row)*height,u+(col+1)*pitch,20.85+(5-row)*height,lettering);
-   }
+   w.panel(.22,20.52,w.width-.22,26.22,'#264B40');
+   panelWordmark('TOWN HALL',mid-width/2,20.9,width,5.0,
+    (x,z,X,Z)=>w.panel(x,z,X,Z,ink));
   }
   const x=14.8,X=33.2,mid=24,y=32.55,Y=24,z=26.45,peak=33.25;
   const front=[[x,y,z],[X,y,z],[mid,y,peak]],rear=[[x,Y,z],[X,Y,z],[mid,Y,peak]];
@@ -1168,10 +1210,7 @@ function southerlyResidences(k,turn){
    const u=x<24?x+2.91:x+.3;insetPanel(u,3.05,u+.22,6.1,'#6E624E');
   }
   // Use the same crown wordmark at the street entrance.
-  const signage=['10001/11011/10101/10001/10001','01110/10001/11111/10001/10001','10001/11001/10101/10011/10001','11111/00100/00100/00100/00100','01110/10001/11111/10001/10001'];
-  signage.forEach((letter,j)=>letter.split('/').forEach((row,r)=>[...row].forEach((v,col)=>{
-   if(v==='1'){const x=13.85+(j*6+col)*.7,z=13.25+(4-r)*.91;insetPanel(x,z,x+.7,z+.91,gold);}
-  })));
+  panelWordmark('MANTA',13.3,13.05,21.1,5.05,(x,z,X,Z)=>insetPanel(x,z,X,Z,gold));
   box(11.5,31.7,36.5,37,18.8,19.45,brass);
   box(16.9,36.8,31.1,43.5,0,.42,stone);
   // The flat canopy and its square columns share the door jamb centre lines.
@@ -1217,15 +1256,11 @@ function southerlyResidences(k,turn){
   const roof=base+levels*step;
   face([0,1,2,3].map(s=>edge(levels,s,0,roof)),stone[2]);
   // The crown repeats the Manta name and ray emblem on all four faces.
-  const letters=['10001/11011/10101/10001/10001','01110/10001/11111/10001/10001','10001/11001/10101/10011/10001','11111/00100/00100/00100/00100','01110/10001/11111/10001/10001'];
   for(let s=0;s<4;s++){
    const pt=(u,h)=>edge(levels,s,u,roof+h);
    const sign=(a,b,l,h,c)=>face([pt(a,l),pt(b,l),pt(b,h),pt(a,h)],c);
    sign(0,1,0,8,teal[s%2]);sign(0,1,7.55,8,brass[2]);sign(0,1,0,.48,brass[1]);
-   const scale=.023;
-   letters.forEach((letter,j)=>letter.split('/').forEach((row,y)=>[...row].forEach((cell,x)=>{
-    if(cell==='1'){const a=.246+(6*j+x)*scale;sign(a,a+scale,2+(4-y)*.81,2+(5-y)*.81,gold);}
-   })));
+   panelWordmark('MANTA',.235,.95,.73,6.0,(u,z,U,Z)=>sign(u,U,z,Z,gold));
    face([[.04,5.25],[.13,4.65],[.21,5.8],[.17,3.62],[.137,3.16],[.106,2.1],[.112,3.6]].map(([u,h])=>pt(u,h)),gold);
   }
   face([0,1,2,3].map(s=>edge(levels,s,0,roof+8)),stone[2]);
@@ -1345,13 +1380,7 @@ function micksBurgers(k,turn,layer){
   for(const y of [9.8,13.45,17.1])box(3.03,y,3.09,y+3.12,2.6,15.2,[glass,glass,glass]);
   box(3.1,7.8,13.1,22.25,20.5,21.05,steel);
   box(13.05,18.6,31.9,22.15,12.05,19.75,steel);
-  const glyphs=['10001/11011/10101/10001/10001','111/010/010/010/111','1111/1000/1000/1000/1111','1001/1010/1100/1010/1001','1/1/0/0/0','1111/1000/1111/0001/1111'];
-  let pen=13.52;
-  for(const glyph of glyphs){
-   const rows=glyph.split('/');
-   rows.forEach((row,r)=>[...row].forEach((ch,c)=>{if(ch==='1')panel(pen+c*.60,pen+(c+1)*.60,14.22+(4-r)*.91,14.22+(5-r)*.91,22.17,letters);}));
-   pen+=(rows[0].length+1)*.60;
-  }
+  panelWordmark("MICK'S",13.55,12.85,17.85,6.0,(x,z,X,Z)=>panel(x,X,z,Z,22.17,letters));
   // A red corner blade carries the illuminated burger badge on both street elevations.
   box(31.85,15.9,38.95,22.22,.9,25.35,red);
   burgerBadge(35.4,22.24,12.65,.44,1.02);
@@ -1825,12 +1854,8 @@ function spaceEx(k,turn){
  const box=(x,y,X,Y,z,Z,L,R,top)=>{const [a,b,c,d]=bounds(x,y,X,Y);return k.box(a,b,z,c,d,Z,{L,R,top});};
  function faces(w,fn){fn(k.L,turn,w.W);fn(k.Rf,(turn+1)%4,w.D);}
  function letters(f,w,u,v,word,size,col){
-  for(const ch of word){
-   const glyph=FONT[ch];
-   if(glyph)for(let y=0;y<5;y++)for(let x=0;x<3;x++)if(glyph[y][x]==='1')
-    k.rect(f,w,u+x*size,v+(4-y)*size,u+(x+1)*size-1,v+(5-y)*size-1,col);
-   u+=4*size;
-  }
+  const limit=Math.min((f===k.L?w.W:w.D)-u-1,(word.length*4-1)*size*1.17);
+  faceWordmark(k,f,w,word,u,v+5.5*size,limit,5.5*size,col);
  }
  const rx=114,ry=36,parking=parkSpec('space');
  groundKit.ground((x,y)=>{
@@ -2887,11 +2912,10 @@ function fascia(k,x,y,z,width,height,rows,bg,fg){
  }
 }
 function brandSign(k,b,label,bg,fg,z=17){
- const rows=Array.from({length:5},(_,r)=>'.'+[...label].map(ch=>(FONT[ch]||['000','000','000','000','000'])[r].replace(/1/g,'X')).join('.')+'.');
- rows.unshift('.'.repeat(rows[0].length));rows.push(rows[0]);
- const height=Math.min(7,b.h-0.5),width=Math.min(b.x1-b.x0-.5,rows[0].length*.55);
- const bottom=Math.max(0,Math.min(z,b.h-height-.5));
- fascia(k,(b.x0+b.x1)/2,b.y1+.06,b.z0+bottom,width,height,rows,bg,fg);
+ const width=b.W-1,height=Math.min(8,b.h-1);
+ const bottom=Math.max(.5,Math.min(z,b.h-height-.5));
+ const ink=parseInt(fg.slice(1,3),16)>160?k.light(fg,'#FFE8BE'):fg;
+ faceWordmark(k,k.L,b,label,.5,bottom+height,width,height,ink,bg);
 }
 function levelMark(k,x,y,z,bg,fg,rows){
  const width=rows[0].length*.6+1,height=rows.length+2;
@@ -2926,12 +2950,7 @@ function grumbies(k,turn){
     for(const u of [1,16])k.win(face,wall,u,2,9,10,{glass:'#9BC8DF',frame:'#795044'});
     k.door(face,wall,11,4,12,'#73443A',{glass:'#9BC8DF',frame:'#F5E4C6'});
     for(const u of [2,5,7,17,20,22]){face(wall,u,4,'#AF693B');face(wall,u+1,4,'#D89150');face(wall,u+1,5,'#EDB870');}
-    const glyphs=[[14,17,16,23,17,17,14],[30,17,17,30,20,18,17],[17,17,17,17,17,17,14],[17,27,21,21,17,17,17],[30,17,17,30,17,17,30],[14,4,4,4,4,4,14],[31,16,16,30,16,16,31],[15,16,16,14,1,1,30]];
-    shopSignPixels(k,face,band,54,13,23,(x,y)=>{
-     if(x<2||x>52)return face===k.L?'#893B40':'#77323A';
-     const col=x-4,bits=glyphs[Math.floor(col/6)]?.[y-3];
-     return bits&(16>>(col%6))?'#652935':k.light('#F8E8C7','#F3D4A4');
-    });
+    faceWordmark(k,face,band,'GRUMBIES',.8,8.35,25.4,7.7,k.light('#FFF5D9','#FFE8B7'),'#79313E');
    }else{
     k.win(face,wall,2,5,5,7,{glass:'#9BC8DF',frame:'#F7E7CA'});
     if(side===2)k.door(face,wall,16,5,12,'#7A6155',{frame:'#65473F'});
@@ -2982,11 +3001,7 @@ function starquacks(k,turn,layer){
   box(37.5,21.6,39.15,32.3,12.52,13.16,green);
   for(const y of [18.6,24.1,29.6])box(4.9,y,5.1,y+4.1,2.5,12.2,[glass,glass,glass]);
   box(4.85,16.12,37.85,34.98,14.35,21,green);
-  let pen=6.4;
-  for(const letter of 'STARQUACKS'){
-   const glyph=letter==='Q'?['111','101','101','111','001']:FONT[letter];
-   glyph.forEach((r,row)=>{for(let c=0;c<3;c++)if(r[c]==='1')sign(pen+c*.75,pen+(c+1)*.75,15.45+(4-row)*.83,15.45+(5-row)*.83,35,lit);});pen+=3;
-  }
+  panelWordmark('STARQUACKS',5.55,14.95,31.6,5.5,(x,z,X,Z)=>sign(x,X,z,Z,35,lit));
   // A slim timber lantern marks the handoff bay from the ordering lane.
   box(33.9,22.4,38.1,31.4,20.9,25.8,oak);
   for(let y=22.85;y<31.2;y+=.92)box(38.1,y,38.25,y+.22,21.5,25.8,trim);
@@ -3085,7 +3100,7 @@ function zipFuel(k,turn){
  add(1,27,8,29,()=>{
   box(3.8,27.4,0,4.6,28.2,24.5,{L:'#62787A',R:'#495C61',top:cream});
   const sign=box(1,27,24,7.5,28.6,32,{L:teal,R:'#176874',top:gold});
-  faces((f,s)=>{if(s%2===0)textF(k,f,sign,1,2,'ZIP',k.light(cream,'#FFF2C7'))});
+  faces((f,s)=>{if(s%2===0)faceWordmark(k,f,sign,'ZIP',.7,7.35,(f===k.L?sign.W:sign.D)-1.4,6.8,k.light('#FFF4D8','#FFEABC'))});
  });
  k.planter(...bounds(23,26,29,29),'banksia');k.flush();
 }
@@ -3334,15 +3349,15 @@ function waxLane(k,turn){
     k.rect(f,wall,3,4,width-4,21,green);
     for(let j=0;j<3;j++)k.rect(f,wall,4,8+j*4,10,9+j*4,['#BD7350','#E9B373',cream][j]);
     disc(f,wall,11,12,6);
-    textF(k,f,wall,20,13,'WAX',cream);
-    textF(k,f,wall,20,6,'LANE',cream);
+    faceWordmark(k,f,wall,'WAX',18.6,21.0,width-23,7,k.light(cream,'#F5D394'));
+    faceWordmark(k,f,wall,'LANE',18.6,12.7,width-23,7,k.light(cream,'#F5D394'));
    }else if(side===2){
     k.door(f,wall,8,10,14,'#51635C',{frame:ink});exteriorLamp(k,f,wall,20,13);
     for(let x=29;x<43;x+=7)k.win(f,wall,x,13,6,6,{frame:ink,glass:'#92ABA2'});
    }else{
     for(const x of [5,23])display(f,wall,x,1);
     k.rect(f,wall,2,16,width-3,23,green);
-    textF(k,f,wall,5,18,'WAX LANE',cream);
+    faceWordmark(k,f,wall,'WAX LANE',3.6,23.5,width-7.2,6.8,k.light(cream,'#F5D394'));
     k.rect(f,wall,2,16,width-3,16,orange);
 
    }
@@ -3352,8 +3367,8 @@ function waxLane(k,turn){
   faces(lintel,(f,side)=>{
    if(side!==0)return;
    disc(f,lintel,7,7,5);
-   textF(k,f,lintel,15,8,'WAX LANE',k.light(cream,'#F5D394'));
-   textF(k,f,lintel,17,1,'RECORDS','#E7AF72');
+   faceWordmark(k,f,lintel,'WAX LANE',14.2,14.7,lintel.W-16,6.8,k.light('#FFF0CE','#FFE4AD'));
+   faceWordmark(k,f,lintel,'RECORDS',14.2,7.0,lintel.W-16,5.8,k.light('#F5C684','#F8CD8F'));
   });
   if(turn===0||turn===3){
    const poly=(pts,c)=>polyW(k,pts.map(([x,y,z])=>[...point(x,y),z]),c);
@@ -3850,8 +3865,6 @@ for(let turn=0;turn<4;turn++) M[turn?'orbitalGym-turn'+turn:'orbitalGym']={fx:tu
   const [a,b,c,d]=bounds(x,y,X,Y);
   return k.box(a,b,z,c,d,Z,material);
  }
- const glyph={O:'111101101101111',R:'110101110101101',B:'110101110101110',I:'111010010010111',T:'111010010010010',A:'010101111101101',L:'100100100100111',G:'111100101101111',Y:'101101010010010',M:'1000111011101011000110001',' ':'00000'};
- const rows=Array.from({length:5},(_,i)=>[...'ORBITAL GYM'].map(c=>{const g=glyph[c],w=g.length/5;return g.slice(i*w,(i+1)*w)}).join('0'));
  const faces=[[k.L,turn],[k.Rf,(turn+1)%4]];
  const wall=block(2,2,30,11.8,0,26,{Lfn:k.brick('#986451'),Rfn:k.brick('#754B40'),top:'#62686B'});
  for(const [face,side] of faces){
@@ -3870,7 +3883,7 @@ for(let turn=0;turn<4;turn++) M[turn?'orbitalGym-turn'+turn:'orbitalGym']={fx:tu
  }
  const sign=block(1.9,1.9,30.1,12,16,25.5,{L:'#263749',R:'#213040',top:'#829398'});
  for(const [face,side] of faces){
-  if(side===0)shopSignPixels(k,face,sign,112,18,25.4,(x,y)=>rows[Math.floor((y-4)/2)]?.[Math.floor((x-12)/2)]==='1'?k.light('#FFF2D1','#FFDBA2'):'#263749');
+  if(side===0)faceWordmark(k,face,sign,'ORBITAL GYM',1.5,9,53.4,8.2,k.light('#FFF4D8','#FFEABC'));
   if(side===1||side===3)shopSignPixels(k,face,sign,40,17,25.4,(x,y)=>{const u=x-20,v=y-8,r=u*u+v*v,e=u*u/140+(v+u*.28)**2/9;return e>.65&&e<1.45?k.light('#F0BD70','#FFD589'):r<28?'#8BC5CD':'#213040'});
  }
  // A short cantilever shades the entrance without posts across the footpath.
@@ -4021,14 +4034,8 @@ function patchRepairsView(k,turn){
   k.rect(face,band,0,0,width-1,0,'#AE9167');
  }
  if(turn===0||turn===3){
-  const a=k.sc(...point(5.1,23.12),21.7),b=k.sc(...point(26.9,23.12),21.7);
-  const left=a.x<b.x?a:b,right=a.x<b.x?b:a,word='PATCH REPAIRS';
-  for(let x=Math.ceil(left.x);x<right.x;x++){
-   const t=(x+.5-left.x)/(right.x-left.x),u=Math.floor(t*(word.length*4-1));
-   const glyph=FONT[word[Math.floor(u/4)]];if(!glyph||u%4===3)continue;
-   const y=Math.round(left.y+t*(right.y-left.y));
-   for(let v=0;v<8;v++)if(glyph[Math.floor(v*5/8)][u%4]==='1')k.px(x,y+v,k.light('#F2D9A2','#FFDE9C'));
-  }
+  const a=k.sc(...point(3.7,23.12),21.9),b=k.sc(...point(28.3,23.12),21.9);
+  projectedWordmark(k,'PATCH REPAIRS',a,b,Math.round(4.2*SC),k.light('#FFF2D0','#FFE4AC'));
  }
  // A folded metal drip edge laps over the fascia. Seams follow the building as it turns.
  const roofX=(x,y)=>[x,y,32-x,32-y][turn];
@@ -4062,13 +4069,7 @@ function ironbarkHardware(k,turn){
  function word(text,x,X,y,z,height,colour){
   if(turn!==0&&turn!==3)return;
   const a=k.sc(...point(x,y),z),b=k.sc(...point(X,y),z);
-  const left=a.x<b.x?a:b,right=a.x<b.x?b:a,width=text.length*4-1;
-  for(let sx=Math.ceil(left.x);sx<right.x;sx++){
-   const t=(sx+.5-left.x)/(right.x-left.x),u=Math.floor(t*width);
-   const glyph=text[Math.floor(u/4)]==='K'?['101','110','100','110','101']:FONT[text[Math.floor(u/4)]];
-   const top=Math.round(left.y+t*(right.y-left.y));
-   for(let v=0;v<height;v++)if(glyph[Math.floor(5*v/height)][u%4]==='1')k.px(sx,top+v,colour);
-  }
+  projectedWordmark(k,text,a,b,height,colour);
  }
  groundKit.ground((x,y)=>{
   if(y>23&&x<34)return k.walk(x,y);
@@ -4095,7 +4096,7 @@ function ironbarkHardware(k,turn){
     k.rect(face,wall,2,0,2,22,'#667B72');
    }
   }
-  word('IRONBARK',7.5,28.5,23.03,22.5,14,k.light(cream,'#FFDEA4'));
+  word('IRONBARK',6.1,30.0,23.03,23.0,16,k.light('#FFF3D6','#FFE2AF'));
   box(1.65,2.65,34.35,23.35,24,25.3,{top:'#8C9B90',L:'#48655C',R:'#41584F'});
   box(2.2,3.2,33.8,22.8,25.3,26.1,{topFn:(x,y)=>Math.floor(x*2)%9===0?'#70817B':'#778882',L:'#63746B',R:'#58685F'});
   for(const x of [6,19]){
@@ -4203,13 +4204,8 @@ function schoolCampus(k,turn){
    }
   }
   if(turn===0||turn===3){
-   const a=k.sc(...point(12.6,19.53),18.8),b=k.sc(...point(21.4,19.53),18.8);
-   const left=a.x<b.x?a:b,right=a.x<b.x?b:a;
-   for(let x=Math.ceil(left.x);x<right.x;x++){
-    const t=(x+.5-left.x)/(right.x-left.x),u=Math.floor(t*23);
-    const y=Math.round(left.y+t*(right.y-left.y));
-    for(let v=0;v<7;v++)k.px(x,y+v,FONT['SCHOOL'[Math.floor(u/4)]][Math.floor(v*5/7)][u%4]==='1'?k.light('#F6E6B9','#F7DA9B'):frame);
-   }
+   const a=k.sc(...point(7.00,19.53),19.55),b=k.sc(...point(27.00,19.53),19.55);
+   projectedWordmark(k,'SCHOOL',a,b,Math.round(7.2*SC),k.light('#FFF4D8','#FFEABC'),'#234D43');
   }
   box(11.75,15.8,22.25,19.75,31.9,33,{top:'#A6AFA0',L:'#788B7D',R:'#5D7268'});
  });
@@ -4277,14 +4273,7 @@ function stationReview(k,turn,fire){
  function sign(x,X,y,z,word,height){
   if(turn!==0&&turn!==3)return;
   const a=k.sc(...point(x,y),z),b=k.sc(...point(X,y),z);
-  const left=a.x<b.x?a:b,right=a.x<b.x?b:a;
-  const width=word.length*4-1,ink=k.light('#FFF0CC','#F5D89C');
-  for(let sx=Math.ceil(left.x);sx<right.x;sx++){
-   const t=(sx+.5-left.x)/(right.x-left.x),col=Math.floor(t*width);
-   const glyph=FONT[word[Math.floor(col/4)]];
-   const sy=Math.round(left.y+(right.y-left.y)*t);
-   for(let dy=0;dy<height;dy++)if(glyph[Math.floor(dy*5/height)][col%4]==='1')k.px(sx,sy+dy,ink);
-  }
+  projectedWordmark(k,word,a,b,height,k.light('#FFF4D8','#FFEABC'));
  }
  const sideFaces=[[k.L,turn],[k.Rf,(turn+1)%4]];
  function coping(x,y,X,Y,z,colour){block(x-.15,y-.15,X+.15,Y+.15,z,z+1.1,{top:colour,L:sh(colour,.89),R:sh(colour,.72)});}
@@ -4315,7 +4304,7 @@ function stationReview(k,turn,fire){
     k.rect(face,w,1,0,1,h-2,metal);
    }
   }
-  if(!fire)sign(4.2,11.9,11.54,17,'POLICE',9);
+  if(!fire)sign(2.3,13.1,11.54,17.7,'POLICE',10);
   coping(1.5,2,14,11.5,h,fire?'#8A8980':'#A2ACAA');
   block(2,2.5,13.5,11,h+1,h+1.7,{top:fire?'#626D6E':'#718383',L:metal,R:'#506468'});
   if(!fire){
@@ -4337,7 +4326,7 @@ function stationReview(k,turn,fire){
   });
   part(1.5,11.45,11.4,11.9,()=>{
    block(1.5,11.45,11.4,11.9,12.3,17.6,{top:'#D8B895',L:oxide,R:'#813F33'});
-   sign(4.1,8.9,11.94,17,'FIRE',8);
+   sign(2.25,10.7,11.94,17.1,'FIRE',9);
   });
  }else{
   part(8.5,11.5,13.9,12.9,()=>block(8.5,11.4,13.9,12.9,10.4,11.4,{top:cream,L:'#9C9E8F',R:navy}));
@@ -4379,28 +4368,8 @@ function spindleWorkshop(k,turn){
   }
   facade(k.L,turn,w.W);facade(k.Rf,(turn+1)%4,w.D);
   if(turn===0||turn===3){
-   // Snap each glyph to whole screen pixels along the face of the sign.
-   const letters=[
-    ['0111','1000','1000','0110','0001','0001','1110'],
-    ['1110','1001','1001','1110','1000','1000','1000'],
-    ['111','010','010','010','010','010','111'],
-    ['10001','11001','11001','10101','10011','10011','10001'],
-    ['1110','1001','1001','1001','1001','1001','1110'],
-    ['1000','1000','1000','1000','1000','1000','1111'],
-    ['1111','1000','1000','1110','1000','1000','1111']
-   ];
-   const ink=k.light('#FFF1CD','#FFE5A9');
-   const a=k.sc(...point(2,11.02),15),b=k.sc(...point(13,11.02),15);
-   const left=a.x<b.x?a:b,right=a.x<b.x?b:a;
-   const width=letters.reduce((sum,g)=>sum+g[0].length+2,-2);
-   let start=Math.round((left.x+right.x-width)/2);
-   for(const glyph of letters){
-    for(let col=0;col<glyph[0].length;col++){
-     const x=start+col,y=Math.round(left.y+(right.y-left.y)*(x-left.x)/(right.x-left.x));
-     for(let row=0;row<7;row++)if(glyph[row][col]==='1')k.px(x,y+row,ink);
-    }
-    start+=glyph[0].length+2;
-   }
+   const a=k.sc(...point(1.85,11.02),15.95),b=k.sc(...point(13.2,11.02),15.95);
+   projectedWordmark(k,'SPINDLE',a,b,Math.round(5.15*SC),k.light('#FFF2CE','#FFE4AA'));
   }
   const roofZ=y=>21.3-(y-1.65)*.4;
   const corners=[[1.15,11.35],[13.85,11.35],[13.85,1.65],[1.15,1.65]];
@@ -4592,12 +4561,7 @@ function saltwaterBaths(k,turn){
     for(const u of [0,w-2])k.rect(f,b,u,1,u+1,6,'#F1E6C7');
     for(const u of [2,w-3]){f(b,u,4,dark);f(b,u,5,k.light('#D4C399','#FFD69B'));}
     k.rect(f,b,0,7,w-1,13,teal);
-    // Set POOL in four-column capitals so the P has a clear counter at phone size.
-    const POOL=['1110.0110.0110.100','1001.1001.1001.100','1110.1001.1001.100',
-                '1000.1001.1001.100','1000.0110.0110.111'];
-    for(let r=0;r<POOL.length;r++)for(let u=0;u<POOL[r].length;u++){
-     if(POOL[r][u]==='1')f(b,1+u,12-r,cream);
-    }
+    faceWordmark(k,f,b,'POOL',.8,13.65,w-1.6,6.2,k.light('#FFF2D0','#FFE4AD'));
    }else{
     k.rect(f,b,0,9,w-1,10,teal);
     if(side===2){k.rect(f,b,5,4,w-6,7,dark);k.rect(f,b,6,5,w-7,6,k.light('#97B7AD','#D6C89D'));}
@@ -5274,18 +5238,7 @@ function sundropFarm(k,turn){
   panels(sign,(f,side,w)=>{
    if(side!==0)return;
    k.rect(f,sign,0,0,w-1,0,'#D6AB66');
-   const letters=[
-    ['.1111','1....','1....','.111.','....1','....1','1111.'],
-    ['1...1','1...1','1...1','1...1','1...1','1...1','.111.'],
-    ['1...1','11..1','11..1','1.1.1','1..11','1..11','1...1'],
-    ['1111.','1...1','1...1','1...1','1...1','1...1','1111.'],
-    ['1111.','1...1','1...1','1111.','1.1..','1..1.','1...1'],
-    ['.111.','1...1','1...1','1...1','1...1','1...1','.111.'],
-    ['1111.','1...1','1...1','1111.','1....','1....','1....']
-   ];
-   for(const [i,glyph] of letters.entries())for(let row=0;row<7;row++)for(let col=0;col<5;col++){
-    if(glyph[row][col]==='1')f(sign,2+i*6+col,7-row,'#F8E8C4');
-   }
+   faceWordmark(k,f,sign,'SUNDROP',1.4,8.5,w-2.8,7.25,k.light('#FFF1CF','#FFE2AC'));
   });
  }
  group(33,35,72,55,()=>{

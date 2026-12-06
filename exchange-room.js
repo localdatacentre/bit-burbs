@@ -1590,7 +1590,7 @@ function paintBuildings(root){
   if(buildingArtLoading)return;
   buildingArtLoading=true;
   const script=document.createElement('script');
-  script.src='./exchange-art/building-renderer.js?v=1';
+  script.src='./exchange-art/building-renderer.js?v=wordmarks1';
   script.onload=()=>{buildingArtLoading=false;paintBuildings(document);};
   script.onerror=()=>{buildingArtLoading=false;script.remove();};
   document.head.append(script);
