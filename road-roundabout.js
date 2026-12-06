@@ -231,6 +231,7 @@
     const ax=x.x-o.x,ay=x.y-o.y,bx=y.x-o.x,by=y.y-o.y;
     const scale=Math.max(Math.abs(ax),Math.abs(bx))/32;
     if(!scale)return;
+    if(scale > 1.25){paintRingSurface(ctx,rings,project,zoom,tint,materials);return;}
     const dx=Math.sign(ax)*32,dy=Math.sign(ay)*16,ex=Math.sign(bx)*32,ey=Math.sign(by)*16;
     const stampKey=[dx,dy,ex,ey,tint('#718c53'),tint(materials.asphalt||'#414b52')].join(',');
     ctx.save();ctx.imageSmoothingEnabled=false;
