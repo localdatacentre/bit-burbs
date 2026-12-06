@@ -1,4 +1,5 @@
 {
-  "rendererSha256": "7b7d32a66040e3d441804aa60389f4d7e8550fa87c58b7ca216a8407a15d7cda",
-  "source": "approved model-test renderer, restored 18 November 2026"
+  "rendererSha256": "e62e6ded17962ebdc1ed79ffcbb34b928e1797c1536c6b3a339050834aed287f",
+  "source": "Roadworks playtest. Reviewed vehicle aprons and driveway crossovers alongside the revised pedestrian paving.",
+  "previousRendererSha256": "8a8afee9662bb7e2fadb6ab5bdbbecc634dcd62074b913d1e5cff928086c29e0"
 }

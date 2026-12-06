@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync('index.html','utf8');
 let roads=new Set(),occupied=false;
-const c=vm.createContext({DEFS:{coffee:{type:'shop'},warehouse:{type:'ind'},space:{type:'decor',fx:10},hall:{type:'hall'},wind:{type:'util'},tree:{type:'decor'}},
+const c=vm.createContext({parkSizes:{parkSmall:2,parkLarge:3,parkXL:4},DEFS:{coffee:{type:'shop'},warehouse:{type:'ind'},space:{type:'decor',fx:10},hall:{type:'hall'},wind:{type:'util'},tree:{type:'decor'}},
  isDriveShop:id=>id==='coffee',isStop:id=>id==='busShelter',isRoad:(i,j)=>roads.has(i+','+j),
  tileAt:()=>occupied?{id:'wind'}:null,fpOf:()=>[3,3],inB:(i,j)=>i>=0&&j>=0&&i<32&&j<32,
  anchorOf:(i,j)=>({i,j}),stopKerb:()=>null,completesRoadSquare:()=>false,
