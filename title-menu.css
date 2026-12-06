@@ -61,12 +61,10 @@ html[data-menu-motion="off"] .title-pan {animation:none}
   --title-icon-account: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAKCAYAAABi8KSDAAAAh0lEQVR42mNkQAKSZjb/kfnPTx1hROazICvcF6aKLMfgxMDwH1kDEwMOIGuhhCHGgi4gaWTIwMDAwPDnF6YBTMjuc1p1m4EkIGlm8x/dozDAiKyoYUIhimRDQT8DhgdhCqP/XWNgYGBgiP53jSH63zWGhgmFKMGJ4sGlTFooNFZn4HIjeuQAACfGLg/44RakAAAAAElFTkSuQmCC");
   --title-icon-settings: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAKCAYAAABi8KSDAAAAeklEQVR42mNgQAOf3p7//+nt+f8MWAATsiJsGpH5jDDBA7deYzOMwUFNlIFP2JARbjKMA5N0UBOFK0aWY0Q2FdkUbOJMDCQAuBWbju/6DzOFgYGBAWaqn6UbI0poIPv6wK3XDMiexRqMMMFNx3f9h9mCrpAJm69xiQEAY9BHJucPMMAAAAAASUVORK5CYII=");
   --title-icon-save: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAICAYAAAAvOAWIAAAAbElEQVR42mNkYGBgEDdx+M+AB7w8c4CRgYGBgQUmkFVWwsDAwMDgbCANV7T3wlMGBgYGhmldDP9fnjnAyMRAAmBBF4CZRlBxmQ2q3q4jf/CbzMDAwHD2iziU9ZSwYmOelxAnoYkzEhN0sOADANryGxZe5kLQAAAAAElFTkSuQmCC");
-  --title-icon-note: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAJCAYAAADkZNYtAAAATElEQVR42mNkQAP/n8z9z4AFMMokM7Jgk2AQtkDlvz3BwMDAwIBdMVSSIMDmDJgYEwMJgIUUW1hwSWBzDhMuCUaZZEZsbLhJuMIYBgCjSyTFUSfUGgAAAABJRU5ErkJggg==");
-  --title-icon-quiet: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAJCAYAAADkZNYtAAAATklEQVR42mNkQAPbzhz7z4AFeJlYMbJgk5CXFEbhP3z+loGBgYEBq2KYJEGAzRkwMSYGEgALKbaw4JLA5hwmXBJeJlaM2Nhwk3CFMQwAAD7pJXVpYM4iAAAAAElFTkSuQmCC");
   --title-icon-close: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAQUlEQVR42mP8/+HOfwYGBgZGARVGBiQAE2dCF0BnM6ILIANGARVGJmzGI4sxMRAATLisgDsexUFQY5HFmNAl0dkAS1EjolFw1ckAAAAASUVORK5CYII=");
 }
 .title-actions {width:min(100%,352px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;position:relative}
-.title-actions button, .title-dialog button, #menuMusicButton,
+.title-actions button, .title-dialog button,
 body:has(#cityMenu:not([hidden])) .player-account-dialog button {
   --button-frame:var(--title-frame-teal);
   appearance:none;box-sizing:border-box;min-width:0;cursor:pointer;
@@ -77,7 +75,7 @@ body:has(#cityMenu:not([hidden])) .player-account-dialog button {
 .title-actions button {
   display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:3px 4px 6px;
 }
-.title-actions button::before,#menuMusicButton::before,.title-dialog .title-close::before {
+.title-actions button::before,.title-dialog .title-close::before {
   content:'';flex:none;width:22px;height:20px;
   background:var(--button-icon) center / contain no-repeat;
 }
@@ -95,31 +93,21 @@ body:has(#cityMenu:not([hidden])) .player-account-dialog button {
   outline:3px solid #fff8db;outline-offset:2px;
 }
 @media (hover:hover) {
-  .title-actions button:not(:disabled):hover,.title-dialog button:not(:disabled):hover,#menuMusicButton:hover,
+  .title-actions button:not(:disabled):hover,.title-dialog button:not(:disabled):hover,
   body:has(#cityMenu:not([hidden])) .player-account-dialog button:not(:disabled):hover {filter:brightness(1.14)}
 }
-.title-actions button:not(:disabled):active,.title-dialog button:not(:disabled):active,#menuMusicButton:active,
+.title-actions button:not(:disabled):active,.title-dialog button:not(:disabled):active,
 body:has(#cityMenu:not([hidden])) .player-account-dialog button:not(:disabled):active {
   transform:translateY(2px);filter:brightness(.95);
 }
 .title-actions button:disabled,.title-dialog button:disabled {cursor:wait;opacity:.75}
-.title-tools {display:flex;align-items:center;justify-content:flex-end;gap:10px}
-#menuMusicButton {
-  --button-icon:var(--title-icon-quiet);
-  min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:5px;
-  padding:0 2px 4px;white-space:nowrap;font:400 13px/1.15 Silkscreen,monospace;letter-spacing:-.06em;
-}
-#menuMusicButton::before {width:22px;height:18px}
-#menuMusicButton[aria-pressed="true"],#menuMusicButton[data-playing="true"] {--button-icon:var(--title-icon-note)}
-#menuMusicButton svg {display:none}
 @media(max-width:350px) {
   .title-bar {gap:6px}
-  .title-tools,.title-place {gap:5px}
+  .title-place {gap:5px}
   .title-place {white-space:nowrap}
   .title-place svg {width:14px;height:16px}
   .title-edition {font-size:10px;padding:3px 4px}
   .title-place {font-size:12px}
-  #menuMusicButton {gap:2px;font-size:12px}
   .title-actions button {font-size:13px}
 }
 #menuProfile {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
