@@ -51,23 +51,77 @@ html[data-menu-motion="off"] .title-pan {animation:none}
   text-shadow:0 .036em 0 #e0d8b8,0 .072em 0 #274147,0 .11em 0 #19323a,0 .16em .17em #0c252a99;
 }
 #cityMenuTitle span {color:var(--title-gold);text-shadow:0 .036em 0 #d7ac4c,0 .072em 0 #274147,0 .11em 0 #19323a}
-.title-actions {width:min(100%,352px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;position:relative}
-.title-actions button, .title-dialog button {
-  -webkit-appearance:none;appearance:none;box-sizing:border-box;min-width:0;cursor:pointer;
-  color:#fff8e8;font:650 16px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  border:1px solid #aec6bd66;border-radius:6px;background:#142e33f2;
-  box-shadow:inset 0 1px 0 #ffffff12,0 3px 0 #0f242aab;touch-action:manipulation;
+/* Small stepped frames are sliced at their native pixel boundaries so every button
+   keeps the same corner shape, highlight and dark lower edge at any width. */
+:root {
+  --title-frame-teal: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAjklEQVR42mNkQALcCmr/GYgEXx/cYoSxGZE1Z2WFEWsGw7Rpq+CGwQ3xDfFluHL1JtGGSEmKMxzddxhiCDkGoBvExEAFMGrIoDfk3bsPlBty9fI1BilJcZIT2tXL1xgYGBgYWGCCVy9fY9DW1SLaEJgBKBlQQFSYZG98eP2W4euDW4xMyAKkGoDiEkrLEwD58DrZq6U3ugAAAABJRU5ErkJggg==");
+  --title-frame-gold: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAp0lEQVR42mNkQAKmehr/GYgEpy/dYISxGZE1nzrYQ6wZDGb2JXDDWGCCp9ZnMfy6v59oQ3qytRhKpl5jYGBgYGA21dP4f2p9FsOvjw8ZSAEy0oIMWtKsDFcf/W9gYqACGDVk0BtyaM8Byg05cfwuw4nT90nSeOL0fYYTx+8yMDAwMMCTPUyAaEOQ1MMzYIgRO8neWHPuJ8PpSzcYmZAFSDUAxSWUlicA8rk9WINRXqEAAAAASUVORK5CYII=");
+  --title-frame-red: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAqElEQVR42mNkQAKGmib/GYgE56+fYYSxGZE1H+8uIdYMBsvSHrhhLDDBXUXJDFcP3yDakGoLG4bWE0cYGBgYGJgNNU3+7ypKZnh05yUDKUCQm4NBV1CM4fbPPw1MDFQAo4YMekMOHrtJuSEn7txjuP/qA0ka77/6wHDizj0GBgYGBniyhwgoEW0IzACUDOgsIkWyN/a+ecZw/voZRiZkAVINQHEJpeUJALDKPchfLh53AAAAAElFTkSuQmCC");
+  --title-icon-play: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAJCAYAAAAPU20uAAAAU0lEQVR42mNgYGBg0PBw+c+AAzDBGBoeLv+xKWSBMfhlBBiQTbuxYw8jignICvllBOAKmRjwAA0Pl/94FdzYsYeRBV3w45MPDMhuYMElgWEXLmsAwUgbaXxjiiwAAAAASUVORK5CYII=");
+  --title-icon-account: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAKCAYAAABi8KSDAAAAh0lEQVR42mNkQAKSZjb/kfnPTx1hROazICvcF6aKLMfgxMDwH1kDEwMOIGuhhCHGgi4gaWTIwMDAwPDnF6YBTMjuc1p1m4EkIGlm8x/dozDAiKyoYUIhimRDQT8DhgdhCqP/XWNgYGBgiP53jSH63zWGhgmFKMGJ4sGlTFooNFZn4HIjeuQAACfGLg/44RakAAAAAElFTkSuQmCC");
+  --title-icon-settings: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAKCAYAAABi8KSDAAAAeklEQVR42mNgQAOf3p7//+nt+f8MWAATsiJsGpH5jDDBA7deYzOMwUFNlIFP2JARbjKMA5N0UBOFK0aWY0Q2FdkUbOJMDCQAuBWbju/6DzOFgYGBAWaqn6UbI0poIPv6wK3XDMiexRqMMMFNx3f9h9mCrpAJm69xiQEAY9BHJucPMMAAAAAASUVORK5CYII=");
+  --title-icon-save: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAICAYAAAAvOAWIAAAAbElEQVR42mNkYGBgEDdx+M+AB7w8c4CRgYGBgQUmkFVWwsDAwMDgbCANV7T3wlMGBgYGhmldDP9fnjnAyMRAAmBBF4CZRlBxmQ2q3q4jf/CbzMDAwHD2iziU9ZSwYmOelxAnoYkzEhN0sOADANryGxZe5kLQAAAAAElFTkSuQmCC");
+  --title-icon-note: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAJCAYAAADkZNYtAAAATElEQVR42mNkQAP/n8z9z4AFMMokM7Jgk2AQtkDlvz3BwMDAwIBdMVSSIMDmDJgYEwMJgIUUW1hwSWBzDhMuCUaZZEZsbLhJuMIYBgCjSyTFUSfUGgAAAABJRU5ErkJggg==");
+  --title-icon-quiet: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAJCAYAAADkZNYtAAAATklEQVR42mNkQAPbzhz7z4AFeJlYMbJgk5CXFEbhP3z+loGBgYEBq2KYJEGAzRkwMSYGEgALKbaw4JLA5hwmXBJeJlaM2Nhwk3CFMQwAAD7pJXVpYM4iAAAAAElFTkSuQmCC");
+  --title-icon-close: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAQUlEQVR42mP8/+HOfwYGBgZGARVGBiQAE2dCF0BnM6ILIANGARVGJmzGI4sxMRAATLisgDsexUFQY5HFmNAl0dkAS1EjolFw1ckAAAAASUVORK5CYII=");
 }
-.title-actions button {display:flex;align-items:center;justify-content:center;gap:10px;min-height:51px;padding:10px 14px;}
-.title-actions button:hover,.title-dialog button:hover {background-color:#26464b}
-.title-actions button:active,.title-dialog button:active {transform:translateY(1px)}
-#cityMenu button:focus-visible,.title-dialog :focus-visible {outline:3px solid #fff9db;outline-offset:4px}
-.title-actions button:disabled,.title-dialog button:disabled {cursor:wait;opacity:.72}
-#cityMenu #launchCity {grid-column:1/-1;position:relative;justify-content:flex-start;min-height:60px;padding-inline:25px 48px;gap:15px;background:#ffda79;color:#27352f;border-color:#ffe8a6;box-shadow:inset 0 1px 0 #fff4c4,0 4px 0 #a97a33,0 6px 14px #0b20284d;font-size:20px;letter-spacing:-.025em}
-#launchCity::before {content:'';width:0;height:0;border-block:8px solid transparent;border-left:13px solid currentColor}
-#launchCity::after {content:'';position:absolute;right:22px;width:7px;height:7px;border:solid #47533d;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
-#cityMenu #launchCity:hover {background:#ffe195}
-.title-actions svg {width:19px;height:19px;flex:none;color:#dbe6d9}
+.title-actions {width:min(100%,352px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;position:relative}
+.title-actions button, .title-dialog button, #menuMusicButton,
+body:has(#cityMenu:not([hidden])) .player-account-dialog button {
+  --button-frame:var(--title-frame-teal);
+  appearance:none;box-sizing:border-box;min-width:0;cursor:pointer;
+  border:10px solid transparent;border-radius:0;border-image:var(--button-frame) 5 fill / 10px stretch;
+  background:none;box-shadow:none;image-rendering:pixelated;touch-action:manipulation;
+  color:#fff5dc;font:400 15px/1.25 Silkscreen,monospace;
+}
+.title-actions button {
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:3px 4px 6px;
+}
+.title-actions button::before,#menuMusicButton::before,.title-dialog .title-close::before {
+  content:'';flex:none;width:22px;height:20px;
+  background:var(--button-icon) center / contain no-repeat;
+}
+.title-actions button svg {display:none}
+#menuAccount {--button-icon:var(--title-icon-account)}
+#menuSettings {--button-icon:var(--title-icon-settings)}
+#menuSave {--button-icon:var(--title-icon-save)}
+#cityMenu #launchCity {
+  --button-frame:var(--title-frame-gold);--button-icon:var(--title-icon-play);
+  grid-column:1/-1;position:relative;justify-content:center;min-height:62px;
+  gap:12px;padding:5px 8px 9px;color:#273a33;font:700 19px/1 Silkscreen,monospace;letter-spacing:-.07em;
+}
+#launchCity::before {width:16px;height:18px}
+#cityMenu button:focus-visible,.title-dialog :focus-visible {
+  outline:3px solid #fff8db;outline-offset:2px;
+}
+@media (hover:hover) {
+  .title-actions button:not(:disabled):hover,.title-dialog button:not(:disabled):hover,#menuMusicButton:hover,
+  body:has(#cityMenu:not([hidden])) .player-account-dialog button:not(:disabled):hover {filter:brightness(1.14)}
+}
+.title-actions button:not(:disabled):active,.title-dialog button:not(:disabled):active,#menuMusicButton:active,
+body:has(#cityMenu:not([hidden])) .player-account-dialog button:not(:disabled):active {
+  transform:translateY(2px);filter:brightness(.95);
+}
+.title-actions button:disabled,.title-dialog button:disabled {cursor:wait;opacity:.75}
+.title-tools {display:flex;align-items:center;justify-content:flex-end;gap:10px}
+#menuMusicButton {
+  --button-icon:var(--title-icon-quiet);
+  min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  padding:0 2px 4px;white-space:nowrap;font:400 13px/1.15 Silkscreen,monospace;letter-spacing:-.06em;
+}
+#menuMusicButton::before {width:22px;height:18px}
+#menuMusicButton[aria-pressed="true"],#menuMusicButton[data-playing="true"] {--button-icon:var(--title-icon-note)}
+#menuMusicButton svg {display:none}
+@media(max-width:350px) {
+  .title-bar {gap:6px}
+  .title-tools,.title-place {gap:5px}
+  .title-place {white-space:nowrap}
+  .title-place svg {width:14px;height:16px}
+  .title-edition {font-size:10px;padding:3px 4px}
+  .title-place {font-size:12px}
+  #menuMusicButton {gap:2px;font-size:12px}
+  .title-actions button {font-size:13px}
+}
 #menuProfile {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #menuSave {grid-column:1/-1}
 #menuStatus {min-height:0;margin:0;position:absolute;top:100%;inset-inline:0;padding:0 4px;text-align:center;color:white;font-size:14px;line-height:1.35;text-shadow:0 1px 5px #061a20}
@@ -76,20 +130,22 @@ html[data-menu-motion="off"] .title-pan {animation:none}
 .title-credit img {width:22px;height:22px;border-radius:5px}
 .title-dialog {
   box-sizing:border-box;width:min(360px,calc(100vw - 36px));max-height:calc(100dvh - 40px);overflow:auto;
-  padding:24px;border:1px solid #718882;border-radius:12px;background:#162e32;color:#fff7e8;color-scheme:dark;
+  padding:24px;border:2px solid #718882;border-radius:2px;background:#162e32;color:#fff7e8;color-scheme:dark;
   box-shadow:0 18px 66px #071b2280;font:500 16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
 }
 .title-dialog::backdrop {background:#081e25b3}
 .title-dialog header {display:flex;position:static;align-items:center;justify-content:space-between;margin:0 0 14px;background:none}
 .title-dialog h2 {font:700 24px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.04em;margin:0}
 .title-dialog p {margin:0 0 14px;color:#d5e0d8;overflow-wrap:anywhere}
-.title-dialog button {width:100%;min-height:46px;margin:4px 0;padding:9px 12px}
-.title-dialog .title-close {width:44px;height:44px;position:relative;margin:-6px -6px -6px 0;background:none;border:0;box-shadow:none}
-.title-close::before,.title-close::after {content:'';position:absolute;inset:50% auto auto 50%;width:18px;height:2px;background:currentColor;transform:translate(-50%,-50%) rotate(45deg)}
-.title-close::after {transform:translate(-50%,-50%) rotate(-45deg)}
+.title-dialog button {width:100%;min-height:48px;margin:4px 0;padding:2px 8px 5px}
+.title-dialog .title-close {
+  --button-frame:var(--title-frame-red);--button-icon:var(--title-icon-close);
+  display:grid;place-items:center;width:44px;min-height:44px;height:44px;margin:-6px -6px -6px 0;padding:0 0 3px;
+}
+.title-dialog .title-close::before {width:16px;height:16px}
 .title-dialog label {min-height:54px;border-top:1px solid #ffffff25;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.title-dialog input[type="checkbox"] {appearance:none;width:42px;height:25px;background:#395054;border:1px solid #78918d;border-radius:20px;position:relative;cursor:pointer;margin:0}
-.title-dialog input[type="checkbox"]::after {content:'';position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:100%;background:#f1f3e8}
+.title-dialog input[type="checkbox"] {appearance:none;width:42px;height:25px;background:#395054;border:1px solid #78918d;border-radius:2px;position:relative;cursor:pointer;margin:0}
+.title-dialog input[type="checkbox"]::after {content:'';position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:1px;background:#f1f3e8}
 .title-dialog input[type="checkbox"]:checked {background:#f5cb70;border-color:#f5cb70}
 .title-dialog input[type="checkbox"]:checked::after {transform:translateX(16px);background:#20383a}
 @media(max-width:540px) and (min-height:550px) {
@@ -112,12 +168,12 @@ html[data-menu-motion="off"] .title-pan {animation:none}
 /* Carry the title palette into the existing verified-account form. */
 body:has(#cityMenu:not([hidden])) .player-account-dialog {
   width:min(380px,calc(100vw - 32px));padding:24px;
-  color:#fff8e8;background:#162e32;border:1px solid #718882;border-radius:12px;
+  color:#fff8e8;background:#162e32;border:2px solid #718882;border-radius:2px;
   box-shadow:0 18px 66px #071b2280;font:500 15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
 }
 body:has(#cityMenu:not([hidden])) .player-account-dialog::backdrop {background:#081e25b3}
 body:has(#cityMenu:not([hidden])) .player-account-dialog small {color:#ffda79;font:400 12px Silkscreen,monospace}
 body:has(#cityMenu:not([hidden])) .player-account-dialog h1 {color:#fff8e8;font:700 28px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.035em}
 body:has(#cityMenu:not([hidden])) .player-account-dialog input {padding:10px 12px;font-size:16px;border-color:#738d84;background:#0d252a}
-body:has(#cityMenu:not([hidden])) .player-account-dialog button {border-color:#667f76;background:#203e42;color:#fff8e8;font-weight:600}
-body:has(#cityMenu:not([hidden])) .player-account-dialog .account-submit {background:#ffda79;border-color:#ffe8a6;color:#243630}
+body:has(#cityMenu:not([hidden])) .player-account-dialog button {min-height:46px;padding:3px 6px 5px}
+body:has(#cityMenu:not([hidden])) .player-account-dialog .account-submit {--button-frame:var(--title-frame-gold);color:#243630;font-weight:700}
