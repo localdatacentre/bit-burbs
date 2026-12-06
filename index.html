@@ -2925,10 +2925,10 @@ body.sheet-open #smallTask,body:has(> #card.show, > #mg.show, > #modal.show, > d
 </style>
 </head>
 <body>
-<link rel="stylesheet" href="./title-menu.css?v=2">
+<link rel="stylesheet" href="./title-menu.css?v=3">
 <div id="cityMenu" role="dialog" aria-modal="true" aria-labelledby="cityMenuTitle">
   <img class="title-pan" src="./menu-city-panorama.webp" width="1800" height="1040" alt="" fetchpriority="high" draggable="false"><div class="title-scrim" aria-hidden="true"></div>
-  <div class="title-bar"><span class="title-place"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg>Banksia Bay</span><div class="title-tools"><button type="button" id="menuMusicButton" data-playing="false" aria-pressed="false">Play music</button><span class="title-edition">Beta</span></div></div>
+  <div class="title-bar"><span class="title-place"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg>Banksia Bay</span><span class="title-edition">Beta</span></div>
   <div class="title-body">
     <h1 id="cityMenuTitle">Bit<span>-</span>Burbs</h1>
     <div class="title-actions">
@@ -2944,7 +2944,6 @@ body.sheet-open #smallTask,body:has(> #card.show, > #mg.show, > #modal.show, > d
 <dialog id="menuPrefs" class="title-dialog" aria-labelledby="menuPrefsHeading">
   <header><h2 id="menuPrefsHeading">Settings</h2><button id="menuPrefsClose" type="button" class="title-close" aria-label="Close"></button></header>
   <label>Animate backdrop<input type="checkbox" id="menuMotion"></label>
-  <label>Menu music<input type="checkbox" id="menuMusic"></label>
   <label>Game sounds<input type="checkbox" id="menuAudio"></label>
   <button id="menuGameOptions" type="button" hidden>Game settings</button>
 </dialog>
@@ -2954,7 +2953,6 @@ body.sheet-open #smallTask,body:has(> #card.show, > #mg.show, > #modal.show, > d
   <button id="menuManageAccount" type="button" hidden>Manage account</button>
   <button id="menuSignIn" type="button">Sign in</button>
 </dialog>
-<script src="./title-music.js?v=1"></script>
 <script>
 const cityMenu=document.getElementById('cityMenu'),launchCity=document.getElementById('launchCity'),menuStatus=document.getElementById('menuStatus');
 const menuAccount=document.getElementById('menuAccount'),menuSettings=document.getElementById('menuSettings');
@@ -2964,47 +2962,6 @@ const menuMotion=document.getElementById('menuMotion'),menuGameOptions=document.
 const motionKey='bit-burbs:menu:motion', reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function menuStored(key){try{return localStorage.getItem(key);}catch{return null;}}
 function storeMenuPref(key,value){try{localStorage.setItem(key,value);}catch{}}
-// All menu audio follows this one preference and the title screen's visibility.
-const menuMusicButton=document.getElementById('menuMusicButton'), menuMusic=document.getElementById('menuMusic');
-const musicKey='bit-burbs:menu:music';
-menuMusic.checked=menuStored(musicKey)!=='off';
-let musicGesture=false, pageAway=false;
-function showMusicState(){
- const playing=!!window.BBTitleMusic?.playing;
- menuMusicButton.dataset.playing=String(playing);
- menuMusicButton.setAttribute('aria-pressed',String(playing));
- menuMusicButton.textContent=playing?'Mute music':'Play music';
-}
-function syncTitleMusic(){
- const track=window.BBTitleMusic;
- if(!track)return;
- if(musicGesture&&menuMusic.checked&&!pageAway&&!document.hidden&&!cityMenu.hidden){
-   void track.start().then(showMusicState,showMusicState);
- }else{
-   track.stop();
- }
- showMusicState();
-}
-function chooseTitleMusic(enabled){
- musicGesture=true;
- menuMusic.checked=enabled;
- storeMenuPref(musicKey,enabled?'on':'off');
- syncTitleMusic();
-}
-menuMusicButton.onclick=()=>chooseTitleMusic(!window.BBTitleMusic?.playing);
-menuMusic.onchange=()=>chooseTitleMusic(menuMusic.checked);
-document.addEventListener('click',event=>{
- if(!event.isTrusted||cityMenu.hidden||!event.target.closest('#cityMenu,.title-dialog'))return;
- if(event.target.closest('#menuMusicButton')||event.target.closest('label')?.contains(menuMusic))return;
- musicGesture=true;
- if(event.target.closest('#launchCity'))return;
- if(!window.BBTitleMusic?.playing)syncTitleMusic();
-},true);
-new MutationObserver(syncTitleMusic).observe(cityMenu,{attributes:true,attributeFilter:['hidden']});
-document.addEventListener('visibilitychange',syncTitleMusic);
-window.addEventListener('pagehide',()=>{pageAway=true;syncTitleMusic();});
-window.addEventListener('pageshow',()=>{pageAway=false;syncTitleMusic();});
-window.addEventListener('bbtitlemusicchange',showMusicState);
 function updateMenuMotion(){
  const choice=menuStored(motionKey);
  menuMotion.checked=choice===null?!reducedMotion.matches:choice==='on';
