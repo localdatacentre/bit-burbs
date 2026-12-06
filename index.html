@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script src="./road-roundabout.js?v=5"></script>
-<script src="./road-art.js?v=5"></script>
+<script src="./road-roundabout.js?v=6"></script>
+<script src="./road-art.js?v=6"></script>
 <script src="./road-signals.js?v=2"></script>
 <script src="./studio-presence.js?v=2"></script>
 <script src="./owner-gift.js?v=1"></script>
@@ -9703,20 +9703,14 @@ function pixDraw(c, img, x, y, w, h) { const sm = c.imageSmoothingEnabled; c.ima
 /* pixelated mini-game canvases */
 const PXC = new Map(); let TXTQ = null;
 function pxBegin(cvs, w, h) {
-  let o = PXC.get(cvs); if (!o) { o = { mid: document.createElement('canvas'), low: document.createElement('canvas') }; PXC.set(cvs, o); }
-  if (o.mid.width !== w || o.mid.height !== h) { o.mid.width = w; o.mid.height = h; o.low.width = Math.ceil(w / 2); o.low.height = Math.ceil(h / 2); }
+  let o = PXC.get(cvs); if (!o) { o = { mid: document.createElement('canvas') }; PXC.set(cvs, o); }
+  if (o.mid.width !== w || o.mid.height !== h) { o.mid.width = w; o.mid.height = h; }
   const c = o.mid.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); TXTQ = []; return c;
 }
 function pxEnd(cvs) {
   const o = PXC.get(cvs); const v = cvs.getContext('2d');
   v.setTransform(1, 0, 0, 1, 0, 0); v.imageSmoothingEnabled = false; v.clearRect(0, 0, cvs.width, cvs.height);
-  if (cvs.id === 'wheel') {
-    // Render the wheel from its full-resolution drawing buffer; avoid the extra half-size resample.
-    v.drawImage(o.mid, 0, 0, cvs.width, cvs.height);
-  } else {
-    const l = o.low.getContext('2d'); l.imageSmoothingEnabled = false; l.clearRect(0, 0, o.low.width, o.low.height); l.drawImage(o.mid, 0, 0, o.low.width, o.low.height);
-    v.drawImage(o.low, 0, 0, cvs.width, cvs.height);
-  }
+  v.drawImage(o.mid, 0, 0, cvs.width, cvs.height);
   const sc = cvs.width / o.mid.width; v.setTransform(sc, 0, 0, sc, 0, 0); PXV = v;
   const q = TXTQ; TXTQ = null; (q || []).forEach(a => a());
 }
@@ -10883,8 +10877,6 @@ function pickForMove(i,j){
   renderCard(true);return true;
 }
 let PX = 3;
-const low = document.createElement('canvas');
-const lowOut = low.getContext('2d');
 const mid = document.createElement('canvas');
 const lowCtx = mid.getContext('2d');
 const cv = $('#game'); const ctx = cv.getContext('2d');
@@ -12716,7 +12708,7 @@ function maskCatScenery(c,cat,x,y,w,h,buildings,objects,seconds){
 function render() {
   const PXD = Math.max(2, Math.round(1.1 * DPR)); PX = PXD / DPR;
   const lw = Math.ceil(W / PX), lh = Math.ceil(H / PX);
-  if (low.width !== lw || low.height !== lh) { low.width = lw; low.height = lh; mid.width = lw * 2; mid.height = lh * 2; }
+  if (mid.width !== lw * 2 || mid.height !== lh * 2) { mid.width = lw * 2; mid.height = lh * 2; }
   stepZoomAnim(); const camX = V.cx, camY = V.cy; V.cx = Math.round(V.cx / PX) * PX; V.cy = Math.round(V.cy / PX) * PX;
   V.ctx = lowCtx; lowCtx.setTransform(2 / PX, 0, 0, 2 / PX, 0, 0); lowCtx.imageSmoothingEnabled = false;
   // The sea fills the viewport. Only a taller standalone canvas can expose the sky below it.
@@ -12834,9 +12826,8 @@ function render() {
       maskCatScenery(c,cat,x,y,w,h,hulls,ordered,signalSeconds);
     });
   }
-  lowOut.imageSmoothingEnabled = false; lowOut.clearRect(0, 0, lw, lh); lowOut.drawImage(mid, 0, 0, lw * 2, lh * 2, 0, 0, lw, lh);
   V.ctx = ctx; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(low, 0, 0, lw, lh, 0, 0, lw * PXD, lh * PXD);
+  ctx.drawImage(mid, 0, 0, lw * PXD, lh * PXD);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   V.cx = camX; V.cy = camY;
   if(placing?.ghost){
@@ -14234,7 +14225,7 @@ function previewInto(cvs, id) {
   {
     const pc = cvs.getContext('2d');
     const saved = { ctx: V.ctx, z: V.z, cx: V.cx, cy: V.cy, dark: DARK };
-    cvs.width = 65; cvs.height = 54; cvs.style.imageRendering = 'pixelated'; V.ctx = pc; DARK = 0; pc.setTransform(1 / 1.7, 0, 0, 1 / 1.7, 0, 0); pc.imageSmoothingEnabled = false; pc.clearRect(0, 0, 110, 92);
+    cvs.width = 110; cvs.height = 92; cvs.style.imageRendering = 'pixelated'; V.ctx = pc; DARK = 0; pc.setTransform(1, 0, 0, 1, 0, 0); pc.imageSmoothingEnabled = false; pc.clearRect(0, 0, 110, 92);
     const tall = DEFS[id].h || 12; V.z = Math.min(1.4, 74 / (tall + 34)); V.cx = 55; V.cy = 88 - TH * V.z;
     poly(diamond(0, 0), lg(0, V.cy, 0, V.cy + TH * V.z, '#8EDB5E', '#4FA236'), INK, 1);
     drawBuilding(0, 0, id);

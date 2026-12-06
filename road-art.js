@@ -367,7 +367,8 @@
     const dx=x.x-o.x,dy=x.y-o.y,ex=y.x-o.x,ey=y.y-o.y;
     const scale=Math.abs(dx)/32;
     const transform=ctx.getTransform?.();
-    if(surface.parkingPaint || !transform || !scale || Math.abs(Math.abs(dy)*2-Math.abs(dx))>.01 ||
+    // At close zoom the original paths retain the kerb curves and fine paint lines.
+    if(scale > 1.25 || surface.parkingPaint || !transform || !scale || Math.abs(Math.abs(dy)*2-Math.abs(dx))>.01 ||
        Math.abs(Math.abs(ey)*2-Math.abs(ex))>.01 || Math.abs(Math.abs(ex)-Math.abs(dx))>.01 ||
        transform.b || transform.c || transform.a<=0 || transform.d<=0 ||
        (typeof OffscreenCanvas==='undefined' && typeof document==='undefined')) {
