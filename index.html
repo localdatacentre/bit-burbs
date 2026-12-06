@@ -19,7 +19,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="icon" href="./bitburbs-icon.svg?v=fresh1" type="image/svg+xml">
 <link rel="preload" as="font" type="font/woff2" href="./fonts/vt323-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
-<link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
+<link rel="preload" as="script" href="./residential-cats.js?v=atlas3">
 <link rel="preload" as="script" href="./economy-core.js?v=water-demand10">
 <link rel="preload" as="script" href="./daily-task-core.js?v=utility-tasks">
 <link rel="preload" as="script" href="./daily-task-session.js">
@@ -3348,6 +3348,50 @@ function placeNative(k,x,y,z,kind,scale,shadow=false){
 
 const footpathWidth=16*BBStreetArt.pavementWidth;
 const unpavedLots=new Set(['park','tree','flowers','cherry','road']);
+/* ===== Shared materials: one concrete and one night light for every model ===== */
+// Driveway slabs are the footpath concrete, one step off so turned lots keep their larger saw-cut grid.
+const APRON='#b8b8aa',APRON_JOINT='#8a948d';
+const toneCache=new Map();
+function toneOf(colour){
+ let tone=toneCache.get(colour);
+ if(tone===undefined){
+  const n=parseInt(colour.slice(1),16);
+  tone=.299*(n>>16)+.587*((n>>8)&255)+.114*(n&255);
+  toneCache.set(colour,tone);
+ }
+ return tone;
+}
+const pavingCache=new Map();
+// A neutral, mid-light ground colour is concrete. Markings, coping and asphalt fall outside it.
+function pavingTone(colour){
+ if(typeof colour!=='string'||colour.length!==7||colour[0]!=='#')return false;
+ let hit=pavingCache.get(colour);
+ if(hit===undefined){
+  const n=parseInt(colour.slice(1),16),r=n>>16,g=(n>>8)&255,b=n&255;
+  const m=BBStreetArt.materials,c=colour.toLowerCase();
+  hit=![m.concrete,m.slab,m.joint,m.kerb,APRON,APRON_JOINT].includes(c)&&
+   Math.max(r,g,b)-Math.min(r,g,b)<=24&&toneOf(colour)>=148&&toneOf(colour)<=212;
+  pavingCache.set(colour,hit);
+ }
+ return hit;
+}
+function sharedPaving(colour,base){
+ const ratio=Math.max(.86,Math.min(1.07,toneOf(colour)/toneOf(base)));
+ return Math.abs(ratio-1)<.012?BBStreetArt.materials.concrete:sh(BBStreetArt.materials.concrete,ratio);
+}
+// Window, lamp and sign light share one warm brightness band at night. Cool tints are unlit rooms.
+const lightCache=new Map();
+function balancedLight(rgb){
+ let out=lightCache.get(rgb);
+ if(out!==undefined)return out;
+ const r=rgb>>16,g=(rgb>>8)&255,b=rgb&255,tone=.299*r+.587*g+.114*b;
+ if(tone<150||r<=b+20)out=rgb;
+ else{
+  const f=(186+.4*(Math.min(tone,240)-150))/tone,c=v=>Math.max(0,Math.min(255,Math.round(v*f)));
+  out=(c(r)<<16)|(c(g)<<8)|c(b);
+ }
+ lightCache.set(rgb,out);return out;
+}
 function K(ctx,modelKey){
  const k={ctx,q:[],lightPixels:new Map()};
  // Record the material beneath each light. The final colour check also respects
@@ -3418,11 +3462,23 @@ function K(ctx,modelKey){
  /* ground */
  k.ground=(paint,openEdge)=>{
   const width=16*FX,depth=16*FY;
-  const paved=!unpavedLots.has(modelKey)&&!Object.keys(parkSizes).some(id=>modelKey===id||modelKey.startsWith(id+'-turn'));
+  const paved=!unpavedLots.has(modelKey.replace(/-turn[123]$/,''))&&!Object.keys(parkSizes).some(id=>modelKey===id||modelKey.startsWith(id+'-turn'));
+  // Paint once to find the lot's own concrete, then lay it in the shared street concrete.
+  // Relative shading (saw cuts, aggregate, kerbs) survives; the base tone matches the footpath.
+  const seen=[],counts=new Map();
   fillW(0,0,width,depth,0,(x,y)=>{
    const inset=Math.min(x,y,width-x,depth-y);
-   if(paved && inset<footpathWidth && !openEdge?.(x,y))return k.walk(x,y);
-   return paint(x,y);
+   const colour=(paved && inset<footpathWidth && !openEdge?.(x,y))?k.walk(x,y):paint(x,y);
+   seen.push(colour);
+   if(pavingTone(colour))counts.set(colour,(counts.get(colour)||0)+1);
+   return null;
+  });
+  let base=null,most=0;
+  for(const [colour,n] of counts)if(n>most){most=n;base=colour;}
+  let i=0;
+  fillW(0,0,width,depth,0,()=>{
+   const colour=seen[i++];
+   return base&&pavingTone(colour)?sharedPaving(colour,base):colour;
   });
  };
  const hash=(a,b)=>{const n=Math.sin(a*127.1+b*311.7)*43758.5453;return n-Math.floor(n);};
@@ -3432,11 +3488,13 @@ function K(ctx,modelKey){
  // Vehicle slabs are larger than the adjoining pedestrian panels. Their saw cuts
  // follow the driveway as it rotates, and the material remains unlit at night.
  k.apron=(x,y,base)=>{
-  const across=x-8*Math.floor(x/8),along=y-8*Math.floor(y/8);
-  return across<.22||along<.22?sh(base,.89):base;
+  const across=x-8*Math.floor(x/8),along=y-8*Math.floor(y/8),seam=across<.22||along<.22;
+  // Driveways and yards are poured in the footpath concrete. Shadowed garage floors keep their tone.
+  if(toneOf(base)<148)return seam?sh(base,.89):base;
+  return seam?APRON_JOINT:APRON;
  };
  k.asph=(wx,wy)=>hash(Math.floor(wx*2),Math.floor(wy*2))<.15?'#4E525A':'#555A62';
- k.lot=(inner,ring=1.5)=>(wx,wy)=>{const GX=16*FX,GY=16*FY;if(unpavedLots.has(modelKey)&&(wx<ring||wy<ring||wx>=GX-ring||wy>=GY-ring))return k.walk(wx,wy);return inner(wx,wy);};
+ k.lot=(inner,ring=1.5)=>(wx,wy)=>{const GX=16*FX,GY=16*FY;if(unpavedLots.has(modelKey.replace(/-turn[123]$/,''))&&(wx<ring||wy<ring||wx>=GX-ring||wy>=GY-ring))return k.walk(wx,wy);return inner(wx,wy);};
  /* props (all queue themselves) */
  k.tree=(x,y,size=1,z=0,kind='gum')=>k.add(x-.6,y-.6,x+.6,y+.6,()=>{
   placeNative(k,x,y,z,kind,size*.87*SC/2,true);
@@ -8727,7 +8785,7 @@ function render(key,mirrorSigns=false,gateOpen=false,configureKit=null){const it
  const emission=[];
  for(const [index,mat] of kit.lightPixels){
   const off=index*4,colour=(d[off]<<16)|(d[off+1]<<8)|d[off+2];
-  if(d[off+3]===255 && colour===mat.source)emission.push(index-top*cw,mat.night);
+  if(d[off+3]===255 && colour===mat.source)emission.push(index-top*cw,balancedLight(mat.night));
  }
  // Keep only visible lens pixels. Roofs, trees and foreground props mask the rest.
  const signalHeads=(kit.signalHeads||[]).map(({sig,pixels})=>{
@@ -8817,11 +8875,360 @@ for(let turn=0;turn<4;turn++){
 }
 
 
+/* ===== Four true sides for every lot =====
+   turnKit re-lays a model's own geometry on the turned lot, so trees, planters, panels,
+   racks and props sit on their real side of the lot in each of the four island views. */
+function turnKit(k,turn,W,D){
+ if(!turn)return k;
+ const {point,bounds,groundKit}=houseView(k,turn,W,D);
+ const unproject=(x,y)=>[[x,y],[y,D-x],[W-x,D-y],[W-y,x]][turn];
+ const own={
+  turn,
+  ground:groundKit.ground,
+  add:(x0,y0,x1,y1,fn)=>k.add(...bounds(x0,y0,x1,y1),fn),
+  box:(x0,y0,z0,x1,y1,z1,c)=>{const [a,b,cc,d]=bounds(x0,y0,x1,y1);return k.box(a,b,z0,cc,d,z1,c);},
+  fillW:(x0,y0,x1,y1,z,fn)=>{const [a,b,c,d]=bounds(x0,y0,x1,y1);k.fillW(a,b,c,d,z,(x,y)=>fn(...unproject(x,y)));},
+  sc:(x,y,z)=>k.sc(...point(x,y),z),
+  cyl:(cx,cy,...rest)=>k.cyl(...point(cx,cy),...rest),
+  tree:(x,y,...rest)=>k.tree(...point(x,y),...rest),
+  bush:(x,y,...rest)=>k.bush(...point(x,y),...rest),
+  lamp:(x,y)=>k.lamp(...point(x,y)),
+  planting:(x0,y0,x1,y1,...rest)=>k.planting(...bounds(x0,y0,x1,y1),...rest),
+  planter:(x0,y0,x1,y1,kind)=>k.planter(...bounds(x0,y0,x1,y1),kind),
+  bench:(x,y,dir)=>{
+   const [a,b]=bounds(x,y,x+(dir==='x'?3:1),y+(dir==='x'?1:3));
+   k.bench(a,b,(dir==='x')===(turn%2===0)?'x':'y');
+  }
+ };
+ return new Proxy(k,{get:(t,p)=>p in own?own[p]:t[p],set:(t,p,v)=>{t[p]=v;return true;}});
+}
+function fourWay(key,W,D){
+ const base=M[key];
+ for(let turn=1;turn<4;turn++)M[key+'-turn'+turn]={...base,
+  fx:turn%2?base.fy:base.fx,fy:turn%2?base.fx:base.fy,d:k=>base.d(turnKit(k,turn,W,D))};
+}
+for(const [key,size] of [['park',[16,16]],['tree',[16,16]],['flowers',[16,16]],['cherry',[16,16]],['bull',[16,16]],
+ ['wind',[16,16]],['oldsolar',[16,16]],['solar',[32,32]],['nuclear',[112,80]]])fourWay(key,...size);
+
+// The pump house reads differently from every side: door, gauge window, louvres and switchboard.
+function pumpHouse(k,turn){
+ const {bounds,groundKit}=houseView(k,turn,16,16);
+ const tk=turnKit(k,turn,16,16);
+ groundKit.ground(k.walk);
+ const block=(x,y,X,Y,z,Z,m)=>{const [a,b,c,d]=bounds(x,y,X,Y);return k.box(a,b,z,c,d,Z,m);};
+ tk.add(7.5,2,14,8.5,()=>{tk.cyl(10.8,5.2,0,9,3.6,(t,u,z)=>z===8?(u<-.2?'#7FC4EE':'#3E8AC8'):k.lit(z===0||z===7?'#AEB8C6':'#C8D2E0',t));
+ });
+ k.add(...bounds(3,6,8,13),()=>{
+  const b=block(3,6,8,13,0,14,{Lfn:k.panel('#7FA8C8',3),Rfn:k.panel('#5E86A8',3),top:'#5E6878'});
+  for(const [face,side,w] of [[k.L,turn,b.W],[k.Rf,(turn+1)%4,b.D]]){
+   if(side===0){k.door(face,b,3,4,8,'#3A3F4A');exteriorLamp(k,face,b,8,9);}
+   else if(side===1){k.win(face,b,4,7,5,4,{});k.rect(face,b,4,3,8,4,'#4A6E8C');}
+   else if(side===2){for(let v=4;v<11;v+=2)k.rect(face,b,2,v,w-3,v,'#4E7392');k.rect(face,b,2,3,w-3,3,'#3E5C78');}
+   else{k.rect(face,b,3,2,8,8,'#3A3F4A');k.rect(face,b,4,3,7,7,'#56606C');face(b,5,6,k.light('#8FC0A0','#9BE0B0'));face(b,6,4,k.light('#C08A70','#F09070'));}
+  }
+  block(2.8,5.8,8.2,13.2,14,15.5,{top:'#3A3F4A',L:'#4A4E5A',R:'#3A3E48'});
+ });
+ tk.add(8,8.6,11.6,10.6,()=>{for(const z of [2,5])tk.box(8,9.2,z,11.2,10.2,z+1.4,{top:'#5EB8F2',L:'#3E8AC8',R:'#2E6EA8'});tk.box(10.6,8.6,0,11.6,10.6,8,{top:'#5EB8F2',L:'#3E8AC8',R:'#2E6EA8'});});
+ tk.add(12,11.6,13,12.6,()=>{tk.box(12.3,11.9,0,12.7,12.3,5,{top:'#5E6878',L:'#7A8698',R:'#5E6878'});const v=tk.sc(12.5,12.1,6);for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){const d=x*x+y*y;if(d<=5&&d>=2)k.px(v.x+x,v.y+y-1,'#E53B3B');}});
+ for(const x of [3,5,7])cabinet(tk,x,13,1.4,1.5,3,'#547D86');
+ k.flush();
+}
+for(let turn=0;turn<4;turn++)M['waterpump'+(turn?'-turn'+turn:'')]={fx:1,fy:1,H:30,name:'Water Pump',d:k=>pumpHouse(k,turn)};
+
+/* ===== Released concepts =====
+   The November concept studies, rebuilt in the live model kit at game scale, each with four
+   genuinely different walls. Fronts face the street (side 0); service sides face the back. */
+function conceptView(k,turn,W=16,D=16){
+ const view=houseView(k,turn,W,D);
+ const block=(x,y,X,Y,z,Z,m)=>{const [a,b,c,d]=view.bounds(x,y,X,Y);return k.box(a,b,z,c,d,Z,m);};
+ const part=(x,y,X,Y,fn)=>k.add(...view.bounds(x,y,X,Y),fn);
+ const faces=(b,fn)=>{fn(k.L,turn,b.W);fn(k.Rf,(turn+1)%4,b.D);};
+ const tk=turnKit(k,turn,W,D);
+ return {...view,block,part,faces,tk};
+}
+const CONCEPT={
+ stone:{top:'#E5DFCF',L:'#E2DBCB',R:'#C6BFAF'},
+ brick:{L:'#BB8067',R:'#93604F',top:'#A86E58'},
+ roof:{top:'#697472',L:'#525E60',R:'#414C50'},
+ timber:{top:'#BFA17B',L:'#AC855F',R:'#8E6D50'},
+ frame:'#334F55',glass:'#82B7C0'
+};
+function conceptSolar(block,x,y,X,Y,z){
+ block(x,y,X,Y,z,z+.6,{top:'#2B485A',L:'#203A4B',R:'#1C303E',
+  topFn:(wx,wy)=>(Math.abs(wx-x)%2.4<.3||Math.abs(wy-y)%2.8<.3)?'#648293':'#2B485A'});
+}
+function conceptLamp(k,face,b,u,v){
+ face(b,u,v+1,'#394E52');
+ face(b,u,v,k.light('#729CA4','#FFD58A'));
+}
+function downpipe(k,face,b,u,h){k.rect(face,b,u,0,u,h-1,'#71877E');}
+// Pixel lettering on any wall. Long names are sampled into the space available, like the street fascias.
+function faceText(k,face,b,u0,v0,width,str,col){
+ const glyph=ch=>FONT[ch]||['000','000','000','000','000'];
+ const spaced=str.length*4-1,tight=str.length*3;
+ if(spaced>width&&tight<=width){
+  // Too long for spaced letters: set them shoulder to shoulder in alternating tones.
+  const alt=typeof col==='string'?sh(col,.8):k.light(sh(col.day,.82),sh('#'+col.night.toString(16).padStart(6,'0'),.88));
+  const left=u0+Math.floor((width-tight)/2);
+  [...str].forEach((ch,i)=>{const g=glyph(ch);for(let r=0;r<5;r++)for(let c=0;c<3;c++)if(g[r][c]==='1')face(b,left+i*3+c,v0+4-r,i%2?alt:col);});
+  return;
+ }
+ const rows=Array.from({length:5},(_,r)=>[...str].map(ch=>glyph(ch)[r]).join('0'));
+ const cols=rows[0].length,w=Math.min(width,cols),left=u0+Math.floor((width-w)/2);
+ for(let u=0;u<w;u++){const c=Math.floor((u+.5)*cols/w);for(let r=0;r<5;r++)if(rows[r][c]==='1')face(b,left+u,v0+4-r,col);}
+}
+
+// Courtyard pavilion (Modern House): stone living wing, timber bedroom wing, shaded entry and native garden.
+function pavilionHouse(k,turn){
+ const {block,part,faces,tk,groundKit}=conceptView(k,turn);
+ const terrace=(x,y)=>x>=1.5&&x<6&&y>=11.5&&y<14.2;
+ const path=(x,y)=>x>=7&&x<8.8&&y>=11;
+ groundKit.ground((x,y)=>{
+  if(path(x,y))return (Math.floor(y*1.6)%2)?'#C9C4B6':'#B9B4A6';
+  if(terrace(x,y))return (Math.floor(x)+Math.floor(y))%2?'#C3BEB0':'#CCC7B9';
+  return k.grass(x,y);
+ },(x,y)=>path(x,y)&&y>=14);
+ const glass={frame:CONCEPT.frame,glass:CONCEPT.glass,mullion:true};
+ part(1.5,2.5,10,11,()=>{
+  const wall=block(1.5,2.5,10,11,0,12,CONCEPT.stone);
+  faces(wall,(face,side,w)=>{
+   if(side===0){k.win(face,wall,1,2,9,7,glass);k.door(face,wall,11,4,9,'#8E6D50',{frame:'#5E4A38',glass:CONCEPT.glass});conceptLamp(k,face,wall,15,8);}
+   else if(side===2){k.win(face,wall,3,5,7,4,glass);k.win(face,wall,12,7,3,2,{frame:CONCEPT.frame,glass:'#A9C6C8'});downpipe(k,face,wall,w-2,12);}
+   else if(side===3){for(const u of [3,7,11])k.win(face,wall,u,2,2,8,{frame:CONCEPT.frame,glass:CONCEPT.glass});}
+  });
+  block(1,2,10.4,11.6,12,13.3,CONCEPT.roof);
+  conceptSolar(block,2.4,3.4,7.6,7.2,13.3);
+  block(8,4,9.4,5.4,13.3,14.6,{top:'#84918C',L:'#6F7C78',R:'#5D6966'});
+ });
+ part(10,3.5,14,11,()=>{
+  const wing=block(10,3.5,14,11,0,8.5,{top:'#BFA17B',Lfn:u=>u%2?'#AC855F':'#B88F67',Rfn:u=>u%2?'#8E6D50':'#98765A'});
+  faces(wing,(face,side,w)=>{
+   if(side===0){k.rect(face,wing,1,1,w-2,7,'#35464A');for(let u=1;u<w-1;u+=2)k.rect(face,wing,u,1,u,7,'#A58160');k.rect(face,wing,2,3,w-3,5,k.light('#5D7C82','#F1CC96'));for(let u=1;u<w-1;u+=2)k.rect(face,wing,u,3,u,5,'#A58160');}
+   else if(side===1){k.win(face,wing,3,3,9,4,glass);}
+   else if(side===2){k.door(face,wing,2,4,7,'#7A6048',{frame:'#5E4A38'});k.win(face,wing,w-5,4,3,3,{frame:CONCEPT.frame,glass:CONCEPT.glass});}
+  });
+  block(9.8,3.2,14.5,11.6,8.5,9.4,CONCEPT.roof);
+ });
+ tk.planting(9,12.2,14.5,14,'correa',.6,.6);
+ tk.planting(1.6,14.4,5.8,15,'daisy',0,.55);
+ tk.tree(14.2,1.8,.62,0,'wattle');
+ tk.add(6.2,14.3,6.7,14.8,()=>{tk.box(6.25,14.35,0,6.65,14.75,3,{top:'#6A7476',L:'#566566',R:'#465355'});tk.box(6.1,14.2,3,6.8,14.9,4.2,{top:'#E1C79A',L:'#C99F5C',R:'#A87F45'});});
+ k.flush();
+}
+// Terracotta walk-up (Brick Apartments): three floors, deep balconies and a glazed central stair lantern.
+function walkUpFlats(k,turn){
+ const {block,part,faces,tk,groundKit}=conceptView(k,turn,32,32);
+ const entry=(x,y)=>x>=13.5&&x<18.5&&y>=26;
+ groundKit.ground((x,y)=>{
+  if(entry(x,y))return (Math.floor(x/2)+Math.floor(y/2))%2?'#BEBAAC':'#C6C2B4';
+  if(x>=2&&x<30&&y>=2&&y<26.5)return (Math.floor(x/4)+Math.floor(y/4))%2?'#B9B5A7':'#C1BDAF';
+  return k.grass(x,y);
+ },(x,y)=>entry(x,y)&&y>=29);
+ const floors=3,storey=9,top=floors*storey;
+ const glass={frame:CONCEPT.frame,glass:CONCEPT.glass,mullion:true};
+ const bricks={top:'#A86E58',Lfn:k.brick('#BB8067'),Rfn:k.brick('#9A6250')};
+ part(4,4,27,25,()=>{
+  const wall=block(4,4,27,25,0,top,bricks);
+  faces(wall,(face,side,w)=>{
+   for(let f=0;f<floors;f++){
+    const v=f*storey;
+    k.rect(face,wall,0,v+storey-1,w-1,v+storey-1,'#D9CFBC');
+    if(side===0){for(const u of [3,30])k.win(face,wall,u,v+2,10,5,glass);}
+    else if(side===2){for(const u of [3,11,30,38])k.win(face,wall,u,v+3,5,4,{frame:CONCEPT.frame,glass:CONCEPT.glass});}
+    else{for(const u of [4,16,30])k.win(face,wall,u,v+3,6,4,{frame:CONCEPT.frame,glass:CONCEPT.glass});}
+   }
+   if(side===2){k.door(face,wall,22,3,7,'#5E5A52');}
+   downpipe(k,face,wall,1,top);downpipe(k,face,wall,w-2,top);
+  });
+  block(3.5,3.5,27.5,25.5,top,top+1.6,CONCEPT.stone);
+  conceptSolar(block,6,6,12,16,top+1.6);
+  conceptSolar(block,19.5,6,25.5,16,top+1.6);
+ });
+ // Stair bay steps forward of the brick, glazed floor by floor; a small lantern caps it on the roof.
+ part(13.5,24,18.2,26.4,()=>{
+  const core=block(13.5,24,18.2,26.4,0,top+1.6,{top:'#B1B7AE',L:'#9AA59E',R:'#7F8D88'});
+  faces(core,(face,side,w)=>{
+   if(side===0){
+    for(let f=1;f<floors;f++)k.rect(face,core,2,f*storey+1,w-3,f*storey+storey-2,k.light('#8CB0B4','#F2D49E'));
+    for(let f=1;f<=floors;f++)k.rect(face,core,1,f*storey,w-2,f*storey,'#6D7B76');
+    k.door(face,core,2,w-4,8,'#4F6B70',{frame:'#334F55',glass:CONCEPT.glass});
+   }else if(side===1||side===3){
+    for(let f=1;f<floors;f++)k.rect(face,core,1,f*storey+2,w-2,f*storey+storey-3,k.light('#8CB0B4','#F2D49E'));
+   }
+  });
+  block(13,26.2,18.7,28.2,8.5,9.3,CONCEPT.roof);
+ });
+ part(13.8,19,17.9,24,()=>{
+  const lantern=block(13.8,19,17.9,24,top+1.6,top+5,{top:'#B1B7AE',L:'#9AA59E',R:'#7F8D88'});
+  faces(lantern,(face,side,w)=>k.rect(face,lantern,1,1,w-2,2,k.light('#9FB9B6','#EFD3A2')));
+  block(13.5,18.7,18.2,24.3,top+5,top+5.8,CONCEPT.roof);
+ });
+ // Front balconies: concrete slab, slatted balustrade, one per flat per floor.
+ for(const x of [5,19.6])for(let f=0;f<floors;f++){
+  const z=f*storey+.6;
+  part(x,25,x+7.4,28.4,()=>{
+   block(x,25,x+7.4,28.4,z,z+.9,{top:'#D9D2C2',L:'#C7BFAE',R:'#A69E8E'});
+   const rail=block(x,28.2,x+7.4,28.4,z+.9,z+3.6,{L:'#6B7B75',R:'#56645F',top:'#9AA89C',noRim:true});
+   for(let u=1;u<rail.W;u+=2)k.rect(k.L,rail,u,0,u,rail.h-1,'#9AA89C');
+   block(x+7.2,25,x+7.4,28.2,z+.9,z+3.6,{L:'#6B7B75',R:'#56645F',top:'#9AA89C'});
+  });
+ }
+ for(const [x,y,s] of [[2,9,.9],[29.4,8,1],[2.2,21,.8]])tk.tree(x,y,s,0,'gum');
+ tk.planting(3,29.2,12.5,30.4,'pilly',.8,.7);
+ tk.planting(19.5,29.2,29,30.4,'correa',.8,.7);
+ k.flush();
+}
+// Neighbourhood bakehouse (Grumbies): warm brick, cream canvas awning, bread display and a rear service door.
+function bakehouse(k,turn){
+ const {block,part,faces,tk,groundKit}=conceptView(k,turn);
+ groundKit.ground((x,y)=>y>=11.8?((Math.floor(x/2)+Math.floor(y/2))%2?'#C2BEB0':'#BAB6A8'):k.walk(x,y));
+ const glass={frame:'#3D3530',glass:CONCEPT.glass,mullion:true};
+ part(1,2,14,11.8,()=>{
+  const wall=block(1,2,14,11.8,0,16,{top:'#A86E58',Lfn:k.brick('#BB8067'),Rfn:k.brick('#97604F')});
+  faces(wall,(face,side,w)=>{
+   if(side===0){
+    k.rect(face,wall,1,1,15,8,'#3D3530');k.rect(face,wall,2,2,14,7,k.light('#8DB4B8','#F2C88C'));
+    for(let u=3;u<14;u+=2)k.rect(face,wall,u,3,u,3,'#DFB05C');k.rect(face,wall,2,4,14,4,'#8E6D50');
+    k.door(face,wall,18,5,10,'#6E4A34',{frame:'#3D3530',glass:CONCEPT.glass});
+   }else if(side===1){k.win(face,wall,4,5,9,5,glass);k.win(face,wall,w-7,5,4,5,glass);}
+   else if(side===2){
+    k.door(face,wall,w-8,4,8,'#687A73',{frame:'#4E5D58'});conceptLamp(k,face,wall,w-3,9);
+    k.win(face,wall,5,6,6,3,{frame:'#3D3530',glass:'#A9C6C8'});
+    for(let v=2;v<7;v+=1)k.rect(face,wall,14,v,17,v,v%2?'#61726C':'#7C8C86');
+   }else{k.rect(face,wall,1,7,w-2,13,'#6E3B2E');faceText(k,face,wall,2,8,w-4,'BAKED',k.light('#FFF0CC','#FFE0A1'));}
+  });
+  // Golden fascia band with lettering, then a stone cornice.
+  const band=block(1,11.8,14,12.1,10,16,{L:'#6E3B2E',R:'#552D24',top:'#7A4436'});
+  faces(band,(face,side,w)=>{if(side===0)faceText(k,face,band,1,1,w-2,'GRUMBIES',k.light('#FFF0CC','#FFE7AC'));});
+  block(.7,1.7,14.3,12.3,16,17.2,CONCEPT.stone);
+  block(4,4,8,8,17.2,17.8,CONCEPT.roof);
+  block(5,5,7,7,17.8,19.2,{top:'#84918C',L:'#6F7C78',R:'#5D6966'});
+ });
+ // Cream canvas awning with tan stripes over the display window.
+ part(1,12,14,13.9,()=>{
+  block(1,12,14,13.9,8.8,9.4,{top:'#EEE1BE',L:'#D6C7A4',R:'#BCAC90',topFn:(x,y)=>Math.floor(x/1.3)%2?'#EEE1BE':'#D7B07A'});
+  const valance=block(1,13.7,14,13.9,7.8,8.8,{Lfn:u=>Math.floor(u/3)%2?'#EEE1BE':'#B78A4C',R:'#BCAC90',noRim:true});
+  for(const x of [1.1,13.7])block(x,13.6,x+.2,13.8,0,8.8,{L:'#6B5B4E',R:'#5A4C42',top:'#6B5B4E'});
+ });
+ // Bread board out front, then a small herb bed and a bench by the door.
+ tk.add(2.4,14.1,8.6,14.6,()=>{
+  tk.box(2.4,14.1,0,8.6,14.6,2,{top:'#B28A60',L:'#9A7650',R:'#7D6042'});
+  for(let x=2.8;x<8.2;x+=1.2)tk.box(x,14.15,2,x+.8,14.45,2.8,{top:'#F2C27A',L:'#DFB05C',R:'#B98A44'});
+ });
+ tk.planting(.4,14.4,2.2,15.2,'correa',0,.55);
+ tk.bench(10.6,14.2,'x');
+ k.flush();
+}
+// Fresh market corner (Sprout Market): green parapet, wraparound glazing, produce crates and a service yard.
+function marketCorner(k,turn){
+ const {block,part,faces,tk,groundKit}=conceptView(k,turn);
+ groundKit.ground((x,y)=>y>=11.8?((Math.floor(x/2)+Math.floor(y/2))%2?'#C2BEB0':'#BAB6A8'):k.walk(x,y));
+ const glow=k.light('#8DB4B8','#F2D29A');
+ part(1,1,14.4,11.8,()=>{
+  const wall=block(1,1,14.4,11.8,0,14,CONCEPT.stone);
+  faces(wall,(face,side,w)=>{
+   if(side===0){
+    k.rect(face,wall,1,1,17,9,CONCEPT.frame);k.rect(face,wall,2,2,16,8,glow);
+    for(let u=5;u<16;u+=4)k.rect(face,wall,u,2,u,8,CONCEPT.frame);
+    for(let u=2;u<17;u++){face(wall,u,3,['#B8BD60','#B76149','#E0B96A'][Math.floor(u/2)%3]);face(wall,u,5,['#E0B96A','#B8BD60','#B76149'][Math.floor(u/2)%3]);}
+    k.door(face,wall,20,5,10,'#8DB4B8',{frame:CONCEPT.frame,glass:CONCEPT.glass});
+   }else if(side===1){
+    // The display glazing wraps the street corner.
+    k.rect(face,wall,1,1,w-3,9,CONCEPT.frame);k.rect(face,wall,2,2,w-4,8,glow);
+    for(let u=6;u<w-4;u+=5)k.rect(face,wall,u,2,u,8,CONCEPT.frame);
+   }else if(side===2){
+    k.rect(face,wall,4,0,13,9,'#5C6C66');for(let v=1;v<9;v+=2)k.rect(face,wall,5,v,12,v,'#73837C');
+    k.door(face,wall,w-7,4,8,'#687A73',{frame:'#4E5D58'});conceptLamp(k,face,wall,w-2,9);
+    for(let v=10;v<13;v++)k.rect(face,wall,16,v,19,v,v%2?'#61726C':'#7C8C86');
+   }else{
+    downpipe(k,face,wall,1,14);
+    k.rect(face,wall,4,3,w-5,10,'#4F785C');faceText(k,face,wall,3,5,w-6,'FRESH',k.light('#F4F0D8','#F5E3B0'));
+   }
+  });
+  const parapet=block(.7,.7,14.7,12.1,14,20,{top:'#5A8064',L:'#4F785C',R:'#40624D'});
+  faces(parapet,(face,side,w)=>{
+   if(side===0)faceText(k,face,parapet,1,0,w-2,'SPROUT',k.light('#FFF6DC','#FFE7AC'));
+   if(side===1)iconF(k,face,parapet,Math.floor((w-16)/2),0,ICONS.apple.m.slice(-6),ICONS.apple.p);
+  });
+  block(1.2,1.2,14.2,11.6,19.4,19.7,{top:'#6E7470',L:'#5B605D',R:'#4C514E'});
+  conceptSolar(block,3,2.5,10,7.5,19.7);
+  block(11,2.5,13,4.5,19.7,21.1,{top:'#8D9D91',L:'#728277',R:'#5F6E64'});
+ });
+ // Shallow canopy over the shopfront.
+ part(1,11.8,14.4,13.5,()=>{
+  block(1,11.8,14.4,13.5,10.2,10.9,{top:'#D4D8BF',L:'#C0C7AA',R:'#9FAE94'});
+ });
+ // Three timber produce crates out front.
+ for(let i=0;i<3;i++){
+  const x=2+i*2.4,fruit=['#B8BD60','#B76149','#E0B96A'][i];
+  tk.add(x,13.7,x+2,15,()=>{
+   tk.box(x,13.7,0,x+2,15,2.4,{top:'#7D6042',L:'#BFA17B',R:'#8E6D50'});
+   tk.box(x+.2,13.9,2.4,x+1.8,14.8,3,{top:fruit,L:sh(fruit,.85),R:sh(fruit,.7),topFn:(a,b)=>(Math.floor(a*2)+Math.floor(b*2))%2?fruit:sh(fruit,1.12)});
+  });
+ }
+ tk.planting(12.4,13.6,14.6,15,'banksia',0,.6);
+ k.flush();
+}
+// Garden health rooms (Clinic): ivory masonry, teal entry canopy, accessible path and screened plant.
+function gardenClinic(k,turn){
+ const {block,part,faces,tk,groundKit}=conceptView(k,turn);
+ const ramp=(x,y)=>x>=6.8&&x<10.2&&y>=12;
+ groundKit.ground((x,y)=>{
+  if(ramp(x,y))return (Math.floor(y*1.5)%2)?'#C9C6B8':'#BFBCAE';
+  if(y>=12&&(x<6.2||x>=10.8))return k.grass(x,y);
+  return y>=12?'#C3C0B2':k.walk(x,y);
+ },(x,y)=>ramp(x,y)&&y>=14);
+ const teal={top:'#74A6A9',L:'#5C9299',R:'#457781'};
+ const glass={frame:'#56746C',glass:'#9DC9CE',mullion:true};
+ part(1,2,14,12,()=>{
+  const wall=block(1,2,14,12,0,16,{top:'#DAE1DA',Lfn:k.brick('#E9EADF'),Rfn:k.brick('#C9CCBF')});
+  faces(wall,(face,side,w)=>{
+   if(side===0){k.win(face,wall,2,2,8,6,glass);k.door(face,wall,12,5,10,'#91B6BF',{frame:'#56746C',glass:'#9DC9CE'});k.win(face,wall,20,2,5,6,glass);}
+   else if(side===1){k.win(face,wall,3,3,9,7,glass);k.win(face,wall,w-7,5,4,4,glass);}
+   else if(side===2){k.door(face,wall,w-8,4,8,'#687A73',{frame:'#4E5D58'});conceptLamp(k,face,wall,w-3,9);k.win(face,wall,4,6,6,3,{frame:'#56746C',glass:'#A9C6C8'});for(let v=2;v<7;v++)k.rect(face,wall,13,v,16,v,v%2?'#61726C':'#7C8C86');}
+   else{downpipe(k,face,wall,2,16);for(const u of [6,12])k.win(face,wall,u,4,4,6,glass);}
+  });
+  // Teal lettering and a lit cross over the canopy.
+  const band=block(1,12,14,12.2,10.1,16,{L:'#E9EADF',R:'#C9CCBF',top:'#DAE1DA'});
+  faces(band,(face,side,w)=>{
+   if(side!==0)return;
+   const cross=k.light('#6D9B9B','#B5F4E3');
+   k.rect(face,band,1,1,5,5,'#6D9B9B');k.rect(face,band,3,2,3,4,cross);k.rect(face,band,2,3,4,3,cross);
+   faceText(k,face,band,7,1,w-8,'CLINIC',k.light('#527B7E','#9BBCB9'));
+  });
+  block(.8,1.8,14.2,12.2,16,17,{top:'#DAE1DA',L:'#B6C7C2',R:'#9CAFAC'});
+  conceptSolar(block,3,3,8,6.5,17);
+  // Plant room screened with vertical louvres.
+  const plant=block(10,3,13,6,17,19.4,CONCEPT.roof);
+  faces(plant,(face,side,w)=>{for(let u=0;u<w;u+=2)k.rect(face,plant,u,0,u,plant.h-1,'#A7B6AD');});
+ });
+ part(1,12,14,14.4,()=>{
+  block(1,12,14,14.4,9.2,10.1,teal);
+  for(const x of [6.4,10.4])block(x,14,x+.25,14.25,0,9.2,{L:'#457781',R:'#3A6870',top:'#5C9299'});
+ });
+ // Freestanding pylon sign with a lit cross at the corner.
+ tk.add(13.6,14.2,15,15,()=>{
+  const sign=tk.box(13.8,14.2,0,15,14.9,6.6,teal);
+  const white=k.light('#E9EDDF','#E5E8C7');
+  k.rect(k.L,sign,1,3,1,5,white);k.rect(k.L,sign,0,4,2,4,white);
+ });
+ tk.planting(.6,14,5.8,15.2,'pilly',0,.62);
+ tk.planting(11,14.6,13.3,15.3,'correa',0,.55);
+ k.flush();
+}
+for(const [key,name,fx,fy,H,draw] of [
+ ['pavilionHouse','Modern House',1,1,34,pavilionHouse],
+ ['walkUpFlats','Brick Apartments',2,2,52,walkUpFlats],
+ ['bakehouse','Grumbies',1,1,36,bakehouse],
+ ['marketCorner','Sprout Market',1,1,36,marketCorner],
+ ['gardenClinic','Clinic',1,1,36,gardenClinic]
+])for(let turn=0;turn<4;turn++)M[key+(turn?'-turn'+turn:'')]={fx,fy,H,name,d:k=>draw(k,turn)};
+
 return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=required1"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=required1"></script><script src="./residential-cats.js?v=atlas3"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
 <script>
 (async () => {
 'use strict';
@@ -11342,15 +11749,15 @@ const SPR_KEY = {parkSmall:'parkSmall',parkLarge:'parkLarge',parkXL:'parkXL','re
   record: 'waxLane',
   books: 'books',
   fishchips: 'fishchips',
-  house: 'm1',
+  house: 'pavilionHouse',
   house2: 'm2',
-  aptS: 'apartments',
+  aptS: 'walkUpFlats',
   aptP: 'pinkflats',
   tower: 'skytower',
   town: 'townCourt',
-  bakery: 'bakery',
+  bakery: 'bakehouse',
   coffee: 'coffee',
-  grocery: 'grocery',
+  grocery: 'marketCorner',
   'orbital-gym': 'orbitalGym',
   gym: 'gym',
   hardware: 'ironbark',
@@ -11377,12 +11784,12 @@ const SPR_KEY = {parkSmall:'parkSmall',parkLarge:'parkLarge',parkXL:'parkXL','re
   solar: 'oldsolar',
   police: 'policeReview',
   fire: 'fireReview',
-  clinic: 'clinic',
+  clinic: 'gardenClinic',
   school: 'schoolCampus',
   flowers: 'flowers',
 };
 const SPR = new Map();
-const fourSidedModels=new Set(['fishchips','factory','cinema','books','parkSmall','parkLarge','parkXL','red-ibis','southerly-tower','dune-keeper-cottage','quay','hall','pelicanLight','sunhouse','fountain','sundrop','civicClock','tidalBaths','space','record','needle','school','town','workshop','hardware','police','fire','orbital-gym','spindleCycles','skyscraper','wtower','gas','clinic','deliveryDepot','house','house2','m3','banksiaDuplex','q1','aptS','aptP','tower','bakery','coffee']);
+const fourSidedModels=new Set(['grocery','park','tree','flowers','sakura','statue','wind','pump','solar','solar2','nuclear','fishchips','factory','cinema','books','parkSmall','parkLarge','parkXL','red-ibis','southerly-tower','dune-keeper-cottage','quay','hall','pelicanLight','sunhouse','fountain','sundrop','civicClock','tidalBaths','space','record','needle','school','town','workshop','hardware','police','fire','orbital-gym','spindleCycles','skyscraper','wtower','gas','clinic','deliveryDepot','house','house2','m3','banksiaDuplex','q1','aptS','aptP','tower','bakery','coffee']);
 // Parcel Prime's catalogue and moving-traffic sprites share a fixed ground origin.
 const parcelViews=new Map(),parcelDepth=new Map();
 // Raster-authored buildings carry the same passive night shading as procedural models.
