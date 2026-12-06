@@ -10,7 +10,7 @@ env.window = env;
 vm.createContext(env);
 vm.runInContext(kit, env);
 const render = vm.runInContext('SPRK.render',env);
-const names = ['m1','m2','m3','q1','banksiaDuplex','duneKeeper','townCourt','apartments','pinkflats','skytower','quay','southerlyTower'];
+const names = ['m1','m2','m3','q1','banksiaDuplex','duneKeeper','townCourt','apartments','pinkflats','skytower','quay','southerlyTower','pavilionHouse','walkUpFlats'];
 const atlas = {};
 // Only the ground pass is sampled. Walls or roofs that share a paving colour cannot enter the map.
 const water = new Set(['3eb4e8','36a6dc','eceae4']);

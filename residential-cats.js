@@ -6,7 +6,7 @@ window.ResidentialCats = (() => {
   function loadMaps(now){
     if(atlas || loading || now<retryAt)return;
     loading=true;
-    fetch('./cats/lot-maps.json?v=1').then(r=>{
+    fetch('./cats/lot-maps.json?v=2').then(r=>{
       if(!r.ok)throw Error(r.status);
       return r.json();
     }).then(data=>{atlas=data;}).catch(()=>{retryAt=Date.now()+5000;})
