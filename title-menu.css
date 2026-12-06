@@ -35,7 +35,7 @@ body:has(> #cityMenu:not([hidden]))::after {content:none!important}
 @media(prefers-reduced-motion:reduce){html:not([data-menu-motion="on"]) .title-pan{animation:none}}
 html[data-menu-motion="off"] .title-pan {animation:none}
 .title-scrim {
-  background: linear-gradient(180deg,rgb(0 0 0 / 35%),transparent 29%,rgb(0 0 0 / 5%) 52%,rgb(0 0 0 / 62%)),
+  background: linear-gradient(180deg,rgb(0 0 0 / 35%),transparent 29%,rgb(0 0 0 / 5%) 52%,rgb(8 20 38 / 62%)),
               radial-gradient(ellipse at 53% 26%,transparent 2%,rgb(0 0 0 / 9%) 64%,rgb(0 0 0 / 35%));
 }
 .title-bar, .title-credit {
@@ -148,7 +148,7 @@ body:has(#cityMenu:not([hidden])) .player-account-dialog button:not(:disabled):a
   .title-body {align-content:end;padding-bottom:clamp(64px,13vh,152px)}
   #cityMenuTitle {font-size:clamp(41px,11.9vw,64px);margin-bottom:30px}
   .title-bar {padding-inline:max(22px,env(safe-area-inset-left)) max(22px,env(safe-area-inset-right))}
-  .title-scrim {background:linear-gradient(180deg,rgb(0 0 0 / 28%),transparent 23%,rgb(0 0 0 / 4%) 40%,rgb(0 0 0 / 45%) 75%,rgb(0 0 0 / 70%)),linear-gradient(90deg,rgb(0 0 0 / 9%),transparent 50%)}
+  .title-scrim {background:linear-gradient(180deg,rgb(0 0 0 / 28%),transparent 23%,rgb(0 0 0 / 4%) 40%,rgb(0 0 0 / 45%) 75%,rgb(8 20 38 / 70%)),linear-gradient(90deg,rgb(0 0 0 / 9%),transparent 50%)}
 }
 @media(max-height:525px) {
   .title-bar {padding-top:max(8px,env(safe-area-inset-top))}
@@ -183,5 +183,5 @@ body:has(#cityMenu:not([hidden])) .player-account-dialog .account-submit {--butt
 .ios-home-screen #cityMenu {--home-edge-height:clamp(54px,12vh,112px)}
 .title-scrim::after {
   content:"";position:absolute;inset:auto 0 0;height:var(--home-edge-height,0px);
-  background:linear-gradient(to bottom,transparent,rgba(0,0,0,.23) 35%,rgba(0,0,0,.78) 76%,#000 98%);
+  background:linear-gradient(to bottom,transparent,rgba(8,20,38,.23) 35%,rgba(8,20,38,.78) 76%,#081426 98%);
 }
