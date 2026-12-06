@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320"><rect width="320" height="320" rx="58" fill="#FFD13D"/><path fill="#063C26" fill-rule="evenodd" d="M52 110 L65 110 L65 96 L94 96 L94 80 L123 80 L123 106 L133 106 L133 60 L163 60 L163 100 L174 100 L174 80 L204 80 L204 106 L224 106 L224 56 L211 56 L211 40 L223 40 L223 24 L236 24 L236 40 L247 40 L247 56 L236 56 L236 106 L244 106 L244 116 L265 137 L265 172 L242 195 L265 219 L265 260 L235 290 L52 290 L52 256 L63 256 L63 147 L52 147 Z M127 145 L193 145 L205 157 L205 169 L191 183 L127 183 Z M127 216 L193 216 L205 228 L205 241 L191 255 L127 255 Z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Bit-Burbs</title>
+  <defs>
+    <path id="skyline-b" fill-rule="evenodd" d="M10 20h4v-4h6v-3h5v7h3V9h6v11h3v-6h4v6h3v-8l-2-2V8l3-2V4h2v2l3 2v2l-3 2v9l5 5v7l-5 5 5 5v7l-5 5H10v-6h3V27h-3z M24 27v8h14l3-3v-3l-2-2z M24 42v8h14l3-3v-3l-2-2z"/>
+  </defs>
+  <rect width="64" height="64" rx="11" fill="#29C65C"/>
+  <use href="#skyline-b" transform="translate(2 3)" fill="#0A6538"/>
+  <use href="#skyline-b" fill="#FFDD54"/>
+  <path d="M10 20h4v2h-4zm4-4h6v2h-6zm6-3h5v2h-5zm8-4h6v2h-6zm9 5h4v2h-4zm7-6h6v1h-6z" fill="#FFF09A"/>
+  <path d="M10 53h37l5-5v2l-5 5H10zm14-20h14l3-3v2l-3 3H24zm0 15h14l3-3v2l-3 3H24z" fill="#D9A92E"/>
+</svg>
