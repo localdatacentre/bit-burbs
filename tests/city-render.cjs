@@ -65,7 +65,7 @@ Object.assign(map, {
   PX: 1.5, DARK: 0, ISL: {}, placing: false, zoomAnim: {}, pinchC: null,
   groundCanvas: {}, groundContext: {setTransform() {}, clearRect() {}},
   groundBounds: () => ({left: 0, right: 0, top: 0, bottom: 0}), drawGround() {},
-  drawRoadNetwork() { paints++; baked = {...map.V}; }
+  drawCityFrontages() {}, drawRoadNetwork() { paints++; baked = {...map.V}; }
 });
 load(map, 'let groundCache=null;', '// Erase the foreground');
 map.V = {cx: -545.5, cy: -2810.25, z: 1.25, ctx: {drawImage(...args) { placement = args; }}};

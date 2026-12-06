@@ -5,7 +5,7 @@ const {createCanvas, Path2D} = require('@napi-rs/canvas');
 const html = fs.readFileSync('index.html', 'utf8');
 const kit = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
   .map(match => match[1]).find(code => code.includes('const SPRK='));
-const env = {document:{createElement:()=>createCanvas(1,1)},Path2D};
+const env = {document:{createElement:()=>createCanvas(1,1)},Path2D,BBStreetArt:require('../road-art.js')};
 env.window = env;
 vm.createContext(env);
 vm.runInContext(kit, env);
@@ -33,8 +33,8 @@ for (const name of names) for (let turn=0; turn<4; turn++) {
     const walk=new Uint8Array(width*height), depth=new Uint8Array(w*rows);
     map={width,height,w,above,rows,ox:origin.x,sc,walk,depth};
     const ground=k.ground;
-    k.ground=paint=>{
-      ground(paint);
+    k.ground=(paint,openEdge)=>{
+      ground(paint,openEdge);
       const pixels=ctx.getImageData(0,top,w,rows).data;
       for(let v=0;v<height;v++)for(let u=0;u<width;u++){
         const p=k.sc(u+.5,v+.5,0),i=4*((p.y-top)*w+p.x);

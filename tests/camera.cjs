@@ -16,7 +16,7 @@ const handlers = new Map();
 let layoutReads = 0, now = 0;
 function element(id) {
   return {
-    setPointerCapture() {},
+    dataset: {}, setPointerCapture() {}, setAttribute() {}, after() {}, append() {},
     addEventListener(type, handler) { handlers.set(id + type, handler); },
     getBoundingClientRect() {
       layoutReads++;
@@ -29,9 +29,10 @@ const game = vm.createContext({
   V: camera, cv: element('#game'), $: element, TW: 64, TH: 32, N: 192,
   performance: {now: () => now}, setTimeout, clearTimeout,
   clamp: (n, min, max) => Math.min(max, Math.max(min, n)),
-  window: {navigator: {}, matchMedia: () => ({matches: false}),
+  window: {addEventListener() {}, navigator: {}, matchMedia: () => ({matches: false}),
     visualViewport: {...bounds, offsetLeft: bounds.left, offsetTop: bounds.top}},
-  document: {documentElement: {style: {setProperty() {}}}}
+  directions: [[1,0],[0,1],[-1,0],[0,-1]],
+  document: {addEventListener() {}, createElement: element, createElementNS: (_namespace, name) => element(name), documentElement: {style: {setProperty() {}}}}
 });
 const run = code => vm.runInContext(code, game);
 run('let W=0,H=0,DPR=1,ROT=0,hudBottom=80,camAnim=null,placing=null; function layoutUI() {}');
@@ -46,7 +47,7 @@ function sameWorldPoint(a, b) {
     `World point moved from ${JSON.stringify(a)} to ${JSON.stringify(b)}`);
 }
 function pointer(type, id, x, y) {
-  handlers.get('#game' + type)({type, pointerId: id, clientX: x + bounds.left, clientY: y + bounds.top});
+  handlers.get('#game' + type)({type, target: game.cv, pointerId: id, clientX: x + bounds.left, clientY: y + bounds.top});
 }
 function finishZoom() {
   now += 200;
