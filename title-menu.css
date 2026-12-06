@@ -1,3 +1,12 @@
+/* The game body follows the camera viewport. The title needs the whole screen,
+   including the home-indicator area after returning from a smaller game viewport. */
+body:has(> #cityMenu:not([hidden])) {
+  transform:none!important;inset:0!important;width:auto!important;height:auto!important;
+}
+html:has(#cityMenu:not([hidden])),body:has(> #cityMenu:not([hidden])) {
+  background:#25302d!important;
+}
+body:has(> #cityMenu:not([hidden]))::after {content:none!important}
 /* The title screen uses a single flattened daytime view of the test city. */
 #cityMenu {
   --title-ivory: #fff8e8;
@@ -29,8 +38,8 @@
 @media(prefers-reduced-motion:reduce){html:not([data-menu-motion="on"]) .title-pan{animation:none}}
 html[data-menu-motion="off"] .title-pan {animation:none}
 .title-scrim {
-  background: linear-gradient(180deg,rgba(8,28,31,.46),transparent 29%,rgba(9,28,32,.1) 52%,rgba(7,24,30,.82)),
-              radial-gradient(ellipse at 53% 26%,transparent 2%,rgba(12,35,37,.2) 64%,rgba(9,29,32,.6));
+  background: linear-gradient(180deg,rgb(0 0 0 / 35%),transparent 29%,rgb(0 0 0 / 5%) 52%,rgb(0 0 0 / 62%)),
+              radial-gradient(ellipse at 53% 26%,transparent 2%,rgb(0 0 0 / 9%) 64%,rgb(0 0 0 / 35%));
 }
 .title-bar, .title-credit {
   display:flex;align-items:center;justify-content:space-between;gap:12px;
@@ -54,23 +63,23 @@ html[data-menu-motion="off"] .title-pan {animation:none}
 /* Small stepped frames are sliced at their native pixel boundaries so every button
    keeps the same corner shape, highlight and dark lower edge at any width. */
 :root {
-  --title-frame-teal: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAjklEQVR42mNkQALcCmr/GYgEXx/cYoSxGZE1Z2WFEWsGw7Rpq+CGwQ3xDfFluHL1JtGGSEmKMxzddxhiCDkGoBvExEAFMGrIoDfk3bsPlBty9fI1BilJcZIT2tXL1xgYGBgYWGCCVy9fY9DW1SLaEJgBKBlQQFSYZG98eP2W4euDW4xMyAKkGoDiEkrLEwD58DrZq6U3ugAAAABJRU5ErkJggg==");
+  --title-frame-blue: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAiUlEQVR42mNkQALa8V3/GYgEVxeWMcLYLMiaPWOSGUgA/2GGscBEPGOSGZ58+k20CQom1gwPzhxlYGBgYGDUju/6T6oBMPD52V2GB2eOMjAxUAGMGjLoDbl+4wZ1XPL52V2SExpK3iHXILhLri4sY4TlAVLBgzNHGa4uLGNkQhYg1QAYYKRGeQIAPwk4YEIvJ8IAAAAASUVORK5CYII=");
+  --title-frame-grey: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAh0lEQVR42u2UsQ2AMAwE34hJYAYmoAMKRs0CmSADhCZuEVKE2CBURqHDKAUFV1mWfHLhNyGj6+eEhzhrSOo6H57GAQqSyGrpTOOAdYuPDW3TIDADAKjr56QVCMceEZhRoQC/5PMS75cymxx7VB/aLTtvRdcmzhqSDGgJzHDWUJU3tAKBSvyTE1DpOSQFxxpxAAAAAElFTkSuQmCC");
   --title-frame-gold: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAp0lEQVR42mNkQAKmehr/GYgEpy/dYISxGZE1nzrYQ6wZDGb2JXDDWGCCp9ZnMfy6v59oQ3qytRhKpl5jYGBgYGA21dP4f2p9FsOvjw8ZSAEy0oIMWtKsDFcf/W9gYqACGDVk0BtyaM8Byg05cfwuw4nT90nSeOL0fYYTx+8yMDAwMMCTPUyAaEOQ1MMzYIgRO8neWHPuJ8PpSzcYmZAFSDUAxSWUlicA8rk9WINRXqEAAAAASUVORK5CYII=");
   --title-frame-red: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAqElEQVR42mNkQAKGmib/GYgE56+fYYSxGZE1H+8uIdYMBsvSHrhhLDDBXUXJDFcP3yDakGoLG4bWE0cYGBgYGJgNNU3+7ypKZnh05yUDKUCQm4NBV1CM4fbPPw1MDFQAo4YMekMOHrtJuSEn7txjuP/qA0ka77/6wHDizj0GBgYGBniyhwgoEW0IzACUDOgsIkWyN/a+ecZw/voZRiZkAVINQHEJpeUJALDKPchfLh53AAAAAElFTkSuQmCC");
   --title-icon-play: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAJCAYAAAAPU20uAAAAU0lEQVR42mNgYGBg0PBw+c+AAzDBGBoeLv+xKWSBMfhlBBiQTbuxYw8jignICvllBOAKmRjwAA0Pl/94FdzYsYeRBV3w45MPDMhuYMElgWEXLmsAwUgbaXxjiiwAAAAASUVORK5CYII=");
   --title-icon-account: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAKCAYAAABi8KSDAAAAh0lEQVR42mNkQAKSZjb/kfnPTx1hROazICvcF6aKLMfgxMDwH1kDEwMOIGuhhCHGgi4gaWTIwMDAwPDnF6YBTMjuc1p1m4EkIGlm8x/dozDAiKyoYUIhimRDQT8DhgdhCqP/XWNgYGBgiP53jSH63zWGhgmFKMGJ4sGlTFooNFZn4HIjeuQAACfGLg/44RakAAAAAElFTkSuQmCC");
-  --title-icon-settings: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAKCAYAAABi8KSDAAAAeklEQVR42mNgQAOf3p7//+nt+f8MWAATsiJsGpH5jDDBA7deYzOMwUFNlIFP2JARbjKMA5N0UBOFK0aWY0Q2FdkUbOJMDCQAuBWbju/6DzOFgYGBAWaqn6UbI0poIPv6wK3XDMiexRqMMMFNx3f9h9mCrpAJm69xiQEAY9BHJucPMMAAAAAASUVORK5CYII=");
   --title-icon-save: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAICAYAAAAvOAWIAAAAbElEQVR42mNkYGBgEDdx+M+AB7w8c4CRgYGBgQUmkFVWwsDAwMDgbCANV7T3wlMGBgYGhmldDP9fnjnAyMRAAmBBF4CZRlBxmQ2q3q4jf/CbzMDAwHD2iziU9ZSwYmOelxAnoYkzEhN0sOADANryGxZe5kLQAAAAAElFTkSuQmCC");
   --title-icon-close: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAQUlEQVR42mP8/+HOfwYGBgZGARVGBiQAE2dCF0BnM6ILIANGARVGJmzGI4sxMRAATLisgDsexUFQY5HFmNAl0dkAS1EjolFw1ckAAAAASUVORK5CYII=");
 }
 .title-actions {width:min(100%,352px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;position:relative}
 .title-actions button, .title-dialog button,
 body:has(#cityMenu:not([hidden])) .player-account-dialog button {
-  --button-frame:var(--title-frame-teal);
+  --button-frame:var(--title-frame-blue);
   appearance:none;box-sizing:border-box;min-width:0;cursor:pointer;
   border:10px solid transparent;border-radius:0;border-image:var(--button-frame) 5 fill / 10px stretch;
   background:none;box-shadow:none;image-rendering:pixelated;touch-action:manipulation;
-  color:#fff5dc;font:400 15px/1.25 Silkscreen,monospace;
+  color:var(--navy-bg);font:400 15px/1.25 Silkscreen,monospace;
 }
 .title-actions button {
   display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:3px 4px 6px;
@@ -81,7 +90,9 @@ body:has(#cityMenu:not([hidden])) .player-account-dialog button {
 }
 .title-actions button svg {display:none}
 #menuAccount {--button-icon:var(--title-icon-account)}
-#menuSettings {--button-icon:var(--title-icon-settings)}
+#menuSettings {--button-frame:var(--title-frame-grey);color:#fff}
+#menuSettings::before {display:none}
+#menuSettings img {width:24px;height:24px;flex:none;image-rendering:pixelated;pointer-events:none}
 #menuSave {--button-icon:var(--title-icon-save)}
 #cityMenu #launchCity {
   --button-frame:var(--title-frame-gold);--button-icon:var(--title-icon-play);
@@ -118,29 +129,29 @@ body:has(#cityMenu:not([hidden])) .player-account-dialog button:not(:disabled):a
 .title-credit img {width:22px;height:22px;border-radius:5px}
 .title-dialog {
   box-sizing:border-box;width:min(360px,calc(100vw - 36px));max-height:calc(100dvh - 40px);overflow:auto;
-  padding:24px;border:2px solid #718882;border-radius:2px;background:#162e32;color:#fff7e8;color-scheme:dark;
+  padding:24px;border:2px solid var(--navy-edge);border-radius:2px;background:var(--navy-panel);color:var(--navy-text);color-scheme:dark;
   box-shadow:0 18px 66px #071b2280;font:500 16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
 }
-.title-dialog::backdrop {background:#081e25b3}
+.title-dialog::backdrop {background:rgb(0 0 0 / 60%)}
 .title-dialog header {display:flex;position:static;align-items:center;justify-content:space-between;margin:0 0 14px;background:none}
 .title-dialog h2 {font:700 24px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.04em;margin:0}
-.title-dialog p {margin:0 0 14px;color:#d5e0d8;overflow-wrap:anywhere}
+.title-dialog p {margin:0 0 14px;color:var(--navy-muted);overflow-wrap:anywhere}
 .title-dialog button {width:100%;min-height:48px;margin:4px 0;padding:2px 8px 5px}
 .title-dialog .title-close {
   --button-frame:var(--title-frame-red);--button-icon:var(--title-icon-close);
   display:grid;place-items:center;width:44px;min-height:44px;height:44px;margin:-6px -6px -6px 0;padding:0 0 3px;
 }
 .title-dialog .title-close::before {width:16px;height:16px}
-.title-dialog label {min-height:54px;border-top:1px solid #ffffff25;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.title-dialog input[type="checkbox"] {appearance:none;width:42px;height:25px;background:#395054;border:1px solid #78918d;border-radius:2px;position:relative;cursor:pointer;margin:0}
+.title-dialog label {min-height:54px;border-top:1px solid var(--navy-edge);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.title-dialog input[type="checkbox"] {appearance:none;width:42px;height:25px;background:#354350;border:1px solid #687786;border-radius:2px;position:relative;cursor:pointer;margin:0}
 .title-dialog input[type="checkbox"]::after {content:'';position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:1px;background:#f1f3e8}
-.title-dialog input[type="checkbox"]:checked {background:#f5cb70;border-color:#f5cb70}
-.title-dialog input[type="checkbox"]:checked::after {transform:translateX(16px);background:#20383a}
+.title-dialog input[type="checkbox"]:checked {background:#58ade8;border-color:#74bbed}
+.title-dialog input[type="checkbox"]:checked::after {transform:translateX(16px);background:var(--navy-bg)}
 @media(max-width:540px) and (min-height:550px) {
   .title-body {align-content:end;padding-bottom:clamp(64px,13vh,152px)}
   #cityMenuTitle {font-size:clamp(41px,11.9vw,64px);margin-bottom:30px}
   .title-bar {padding-inline:max(22px,env(safe-area-inset-left)) max(22px,env(safe-area-inset-right))}
-  .title-scrim {background:linear-gradient(180deg,#0a262d75,transparent 23%,#112d3024 40%,#102a32cd 75%,#10262eeb),linear-gradient(90deg,#13313536,transparent 50%)}
+  .title-scrim {background:linear-gradient(180deg,rgb(0 0 0 / 28%),transparent 23%,rgb(0 0 0 / 4%) 40%,rgb(0 0 0 / 45%) 75%,rgb(0 0 0 / 70%)),linear-gradient(90deg,rgb(0 0 0 / 9%),transparent 50%)}
 }
 @media(max-height:525px) {
   .title-bar {padding-top:max(8px,env(safe-area-inset-top))}
@@ -156,12 +167,12 @@ body:has(#cityMenu:not([hidden])) .player-account-dialog button:not(:disabled):a
 /* Carry the title palette into the existing verified-account form. */
 body:has(#cityMenu:not([hidden])) .player-account-dialog {
   width:min(380px,calc(100vw - 32px));padding:24px;
-  color:#fff8e8;background:#162e32;border:2px solid #718882;border-radius:2px;
+  color:var(--navy-text);background:var(--navy-panel);border:2px solid var(--navy-edge);border-radius:2px;
   box-shadow:0 18px 66px #071b2280;font:500 15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
 }
-body:has(#cityMenu:not([hidden])) .player-account-dialog::backdrop {background:#081e25b3}
+body:has(#cityMenu:not([hidden])) .player-account-dialog::backdrop {background:rgb(0 0 0 / 60%)}
 body:has(#cityMenu:not([hidden])) .player-account-dialog small {color:#ffda79;font:400 12px Silkscreen,monospace}
 body:has(#cityMenu:not([hidden])) .player-account-dialog h1 {color:#fff8e8;font:700 28px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.035em}
-body:has(#cityMenu:not([hidden])) .player-account-dialog input {padding:10px 12px;font-size:16px;border-color:#738d84;background:#0d252a}
+body:has(#cityMenu:not([hidden])) .player-account-dialog input {padding:10px 12px;font-size:16px;border-color:var(--navy-edge);background:var(--navy-bg)}
 body:has(#cityMenu:not([hidden])) .player-account-dialog button {min-height:46px;padding:3px 6px 5px}
 body:has(#cityMenu:not([hidden])) .player-account-dialog .account-submit {--button-frame:var(--title-frame-gold);color:#243630;font-weight:700}
