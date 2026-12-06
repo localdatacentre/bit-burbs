@@ -125,19 +125,50 @@
     path.arc(ox,oy,r,u,v,sign<0);
   }
 
-  function junctionControl(road,mapRoadAt){
-    const arms=road.throughArms || road.arms || [];
+  function junctionControl(road,roadAt){
+    const arms=road.throughArms??road.arms??[];
     if(road.roadStyle==='roundabout')return {type:'roundabout',axis:0};
-    if(road.unmarked||arms.length<3)return {type:'none',axis:0};
-    if(arms.length===3)return {type:'priority',axis:arms.includes(0)&&arms.includes(2)?0:1};
-    // A normal four-arm crossing has lights. Joined legacy intersections
-    // share one traffic reservation, with no room for a second stop bar.
-    const compound=arms.some(dir=>{
+    if(road.unmarked||road.ringMouth||arms.length<3)return {type:'none',axis:0};
+    const neighbours=arms.map(dir=>{
       const [dx,dy]=directions[dir];
-      const near=mapRoadAt?.(road.i+dx,road.j+dy);
-      return (near?.throughArms??near?.arms)?.length>=3;
+      return roadAt?.(road.i+dx,road.j+dy);
     });
-    return {type:compound?'priority':'signals',axis:0};
+    // A gate can open the pavement without becoming a public driving approach.
+    if(arms.filter((_,n)=>!neighbours[n]?.unmarked).length<3)return {type:'none',axis:0};
+    const signalArms=arms.filter((dir,n)=>{
+      const near=neighbours[n];
+      return !near?.unmarked&&!near?.ringMouth&&near?.roadStyle!=='roundabout'
+        &&(near?.throughArms??near?.arms??[]).length<3;
+    });
+    return {type:'signals',axis:0,signalArms,phaseI:road.i,phaseJ:road.j};
+  }
+
+  function assignJunctionControls(roads,roadAt){
+    const pending=new Set();
+    for(const road of roads.values()){
+      if(road.span===3)continue;
+      road.control=junctionControl(road,roadAt);
+      if(road.control.type==='signals')pending.add(road);
+    }
+    // Connected crossings use the same clock on every exterior approach. Choose
+    // the northernmost then westernmost tile, independent of road build order.
+    for(const start of pending){
+      const group=[start];
+      let anchor=start;
+      pending.delete(start);
+      for(let n=0;n<group.length;n++){
+        const road=group[n];
+        if(road.j<anchor.j||(road.j===anchor.j&&road.i<anchor.i))anchor=road;
+        for(const dir of road.throughArms??road.arms){
+          const [dx,dy]=directions[dir],next=roadAt(road.i+dx,road.j+dy);
+          if(pending.delete(next))group.push(next);
+        }
+      }
+      for(const road of group){
+        road.control.phaseI=anchor.i;
+        road.control.phaseJ=anchor.j;
+      }
+    }
   }
 
   function laneLines(surface,road,style,arms,half,control) {
@@ -153,12 +184,9 @@
     }
     if(arms.length>=3){
       for(const dir of arms){
-        if(control.type==='signals'){
-          const pt=v=>armPoint(cx,cy,dir,stopLine,v);
-          line(surface.stopBars,...pt(.035),...pt(half(dir)-.035));
-        }else if(dir%2!==control.axis){
-          giveWay(surface.stopBars,cx,cy,dir,half(dir));
-        }
+        if(control.type!=='signals'||!control.signalArms.includes(dir))continue;
+        const pt=v=>armPoint(cx,cy,dir,stopLine,v);
+        line(surface.stopBars,...pt(.035),...pt(half(dir)-.035));
       }
     }else if(arms.length===2){
       if((arms[0]+2)%4===arms[1]){
@@ -439,7 +467,7 @@
     ctx.restore();
   }
 
-  const art={materials,pavementWidth,footpathColour,asphaltInset,junctionControl,stopLine,yieldLine,makeRoadSurface,paintRoadSurface,drawThumb};
+  const art={materials,pavementWidth,footpathColour,asphaltInset,junctionControl,assignJunctionControls,stopLine,yieldLine,makeRoadSurface,paintRoadSurface,drawThumb};
   if(typeof module!=='undefined'&&module.exports)module.exports=art;
   else globalThis.BBStreetArt=art;
 })();

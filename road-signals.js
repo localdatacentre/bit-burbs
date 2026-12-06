@@ -14,13 +14,14 @@
     const time=phase(i,j,dx,seconds);
     return time<greenSeconds?2:time<greenSeconds+amberSeconds?1:0;
   }
-  function heads(objects,i,j,arms){
-    if(arms.length!==4)return;
-    for(const dir of arms){
+  function heads(objects,i,j,arms,control){
+    if(arms.length<3||(control&&control.type!=='signals'))return;
+    const phaseI=control?.phaseI??i,phaseJ=control?.phaseJ??j;
+    for(const dir of control?.signalArms??arms){
       const [dx,dy]=directions[dir];
       // Near-side post sits alongside the left-hand incoming lane.
       const x=i+.5+.442*dx-.445*dy,y=j+.5+.442*dy+.445*dx;
-      objects.push({signal:true,i,j,x,y,dx,dy});
+      objects.push({signal:true,i,j,x,y,dx,dy,phaseI,phaseJ});
     }
   }
   const front=[

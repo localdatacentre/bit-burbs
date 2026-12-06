@@ -1,5 +1,8 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync('index.html','utf8');
+const art=require('../road-art.js');
+require('../road-signals.js');
+const signals=globalThis.BBTrafficSignals;
 const directions=[[1,0],[0,1],[-1,0],[0,-1]],N=32;
 let roads=new Set();
 const c=vm.createContext({N,directions,isRoad:(i,j)=>roads.has(j*N+i)});
@@ -18,12 +21,13 @@ console.log('PASS: road width, junction spacing and legacy crossing groups');
 // Use the actual movement loop, including reservations and distance-based interpolation.
 const carCode=html.slice(html.indexOf('function carSegment('),html.indexOf('function drawParkedApproach('));
 const ctx=vm.createContext({N,directions,traffic:[],buses:[],nextCar:999,S:{pop:0},
-  streetMap:()=>network,signalLamp:()=>0,BBStreetArt:{stopLine:.442,yieldLine:.444},startDriveVisit:()=>false,startParking:()=>false});
+  streetMap:()=>network,signalLamp:signals.lamp,BBStreetArt:art,startDriveVisit:()=>false,startParking:()=>false});
 vm.runInContext(carCode,ctx);
 function networkOf(coords,ringKey) {
   const map={roads:new Map(),starts:[],parking:new Map()};
   for(const [i,j] of coords)map.roads.set(j*N+i,{i,j,arms:[],roadStyle:j*N+i===ringKey?'roundabout':'street'});
   for(const r of map.roads.values())r.arms=directions.flatMap(([dx,dy],d)=>map.roads.has((r.j+dy)*N+r.i+dx)?[d]:[]);
+  art.assignJunctionControls(map.roads,(x,y)=>map.roads.get(y*N+x));
   return map;
 }
 const tiles=[[2,4],[3,4],[4,4],[5,4],[6,4],[4,3],[4,2],[4,5],[4,6]],key=4*N+4;
@@ -50,7 +54,7 @@ for(let from=0;from<4;from++)for(let to=0;to<4;to++){
 }
 assert.equal(ctx.nextSegment({...ring,arms:[2]},0).outDir,2,'connected dead end makes a clockwise U-turn');
 assert.equal(ctx.nextSegment({...ring,arms:[]},0),null);
-const road=network.roads.get(4*N+3),other=network.roads.get(4*N+5);
+const road=network.roads.get(4*N+3);
 const entering=carAt(road,0,0,.6);
 ctx.traffic=[entering,carAt(ring,3,0,.3)];
 assert.equal(ctx.junctionAvailable(network,ring,entering),false,'a circulating car has priority');
@@ -59,13 +63,21 @@ for(let i=0;i<13;i++)ctx.updateCars(.1,13+ i*.1);
 assert.notEqual(entering.seg.road,road,'unoccupied roundabout admits traffic regardless of signal phase');
 network=networkOf(tiles);
 const crossing=network.roads.get(key),approach=network.roads.get(4*N+3);
-crossing.control={type:'signals',axis:0};
+assert.equal(crossing.control.type,'signals');
+function timeFor(road,active,start=0){
+ const {phaseI,phaseJ}=road.control;
+ for(let t=start;t<=start+42;t+=.25)if(signals.lamp(phaseI,phaseJ,1,t)===active)return t;
+ assert.fail('unreachable signal phase');
+}
 const queued=carAt(approach,0,0,.5);ctx.traffic=[queued];
-for(let i=0;i<25;i++)ctx.updateCars(.1,13);
-assert.equal(queued.seg.road,approach,'stops before crossing at red');
-ctx.signalLamp=()=>2;
-for(let i=0;i<24;i++)ctx.updateCars(.1,0);
-assert.notEqual(queued.seg.road,approach,'proceeds on green');
+const amber=timeFor(crossing,1),red=timeFor(crossing,0,amber),green=timeFor(crossing,2,red);
+for(const at of [amber,red]){
+ for(let frame=0;frame<20;frame++)ctx.updateCars(.05,at+frame*.05);
+ assert.equal(queued.seg.road,approach,'stops before the crossing during amber and red');
+ assert(queued.committed==null);
+}
+for(let frame=0;frame<48&&queued.seg.road===approach;frame++)ctx.updateCars(.05,green+frame*.05);
+assert.equal(queued.seg.road,crossing,'proceeds into the crossing on green');
 network=networkOf([[1,4],[2,4],[3,4],[4,4],[5,4],[6,4],[3,3],[4,5]]);
 const entry=network.roads.get(4*N+3),incoming=carAt(network.roads.get(4*N+2),0,0);
 const routes=ctx.crossingRoutes(network,ctx.junctionGroup(network,entry),entry,0);
@@ -74,6 +86,30 @@ assert(across.last.previous,'plans the complete route across both adjacent junct
 const queuedExit=carAt(across.next,0,0,.8);
 assert.equal(ctx.openCrossingRoute(incoming,[incoming,queuedExit],[across]),null,'keeps both junctions clear until the tail can leave');
 assert.equal(ctx.openCrossingRoute(incoming,[incoming],[across]).length,2);
+// A saved pair of connected T-junctions is one crossing. An occupied outbound
+// lane must keep the driver outside, even when its actual entry signal is green.
+const getRoad=(i,j)=>network.roads.get(j*N+i);
+const greenStart=timeFor(entry,2,timeFor(entry,0));
+const sideQueues=[carAt(getRoad(3,3),3,3,.55),carAt(getRoad(4,5),1,1,.55)];
+ctx.buses=[...sideQueues,queuedExit];
+ctx.traffic=[incoming];
+for(let frame=0;frame<70;frame++)ctx.updateCars(.05,greenStart+frame*.05);
+assert.equal(incoming.arrival?.road,entry);
+assert.equal(incoming.seg.road,getRoad(2,4));
+assert(incoming.committed==null,'a driver cannot reserve a blocked compound on green');
+assert(incoming.speed<.01,'stopped at external entry');
+ctx.buses=sideQueues;
+for(let frame=70;frame<150&&incoming.seg.road!==entry;frame++)ctx.updateCars(.05,greenStart+frame*.05);
+assert.equal(incoming.seg.road,entry,'enters once the exit has room');
+const visited=new Set([entry]),internalRed=timeFor(entry,0,greenStart);
+for(let frame=0;frame<100&&incoming.seg.road!==across.next;frame++){
+ ctx.updateCars(.05,internalRed+frame*.05);
+ assert(ctx.traffic.includes(incoming),'the entering driver remains in traffic while clearing the group');
+ visited.add(incoming.seg.road);
+}
+assert.deepEqual([...visited],[entry,getRoad(4,4),across.next],'the driver clears both tiles against red without an internal stop');
+ctx.buses=[];
+
 console.log('PASS: left lanes, clockwise turn geometry, circulation priority, working signal phases and queue space beyond legacy intersections');
 network=networkOf([[4,4],[3,4],[5,4],[4,3],[4,5]],key);
 network.starts=[network.roads.get(key-1)];

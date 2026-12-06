@@ -3056,8 +3056,8 @@ function cityFailed(message){
 #roadHandles button:focus-visible{outline:2px solid #ffe591;outline-offset:-2px;border-radius:7px}
 </style>
 <script src="./road-roundabout.js?v=6"></script>
-<script src="./road-art.js?v=6"></script>
-<script src="./road-signals.js?v=2"></script>
+<script src="./road-art.js?v=7"></script>
+<script src="./road-signals.js?v=3"></script>
 <script src="./studio-presence.js?v=2"></script>
 <script src="./owner-gift.js?v=1"></script>
 <script src="./player-account.js?v=menu2"></script>
@@ -11195,13 +11195,13 @@ function drawRoadNetwork(network){
 function paintRoadSurface(c,surface,project,zoom,tint){
   BBStreetArt.paintRoadSurface(c,surface,project,zoom,tint);
 }
-function addJunctionSignals(objects,i,j,arms){BBTrafficSignals.heads(objects,i,j,arms);}
+function addJunctionSignals(objects,i,j,arms,control){BBTrafficSignals.heads(objects,i,j,arms,control);}
 function signalPhase(i,j,dx,seconds){return BBTrafficSignals.phase(i,j,dx,seconds);}
 function signalLamp(i,j,dx,seconds){return BBTrafficSignals.lamp(i,j,dx,seconds);}
 function drawJunctionSignal(o,seconds){
   const p=P(o.x,o.y),pad=26*V.z+4;
   if(p.x < -pad||p.x>W+pad||p.y < -pad||p.y>H+pad)return;
-  paintJunctionSignal(V.ctx,P,V.z,T,o,signalLamp(o.i,o.j,o.dx,seconds),p);
+  paintJunctionSignal(V.ctx,P,V.z,T,o,signalLamp(o.phaseI,o.phaseJ,o.dx,seconds),p);
 }
 const signalOn=BBTrafficSignals.on,signalOff=BBTrafficSignals.off;
 const signalLensColours=new Map([...signalOff,...signalOn].map((col,i)=>[parseInt(col.slice(1),16),i%3]));
@@ -12034,11 +12034,10 @@ function streetMap(){
   for(const b of buildings)if(isDriveShop(b.t.id))connectDriveThrough(b,driveRoads,surfaceRoads,gateNeighbours,drives);
   const lampRoads=roundabouts.rings.length?Array.from(surfaceRoads.values()).filter(r=>!roundabouts.cells.has(r.i+','+r.j)):surfaceRoads;
   const lamps=streetLampSites(lampRoads),signals=[];
+  const actual=(x,y)=>x>=0&&x<N&&y>=0&&y<N?driveRoads.get(y*N+x):undefined;
+  BBStreetArt.assignJunctionControls(driveRoads,actual);
   for(const road of driveRoads.values()){
-    if(road.span===3)continue;
-    const actual=(x,y)=>roads.get(y*N+x);
-    road.control=BBStreetArt.junctionControl(road,actual);
-    if(road.control.type==='signals')addJunctionSignals(signals,road.i,road.j,road.arms);
+    if(road.control?.type==='signals')addJunctionSignals(signals,road.i,road.j,road.arms,road.control);
   }
   const surface=makeRoadSurface(surfaceRoads,(x,y)=>isRoad(x,y)||gateNeighbours.has(x+','+y));
   // The street and building sprites snap to separate pixel grids. Carry the
@@ -12345,7 +12344,10 @@ function openCrossingRoute(car,vehicles,routes){
 function approachPermitted(map,next,car,dir,seconds){
  const rule=next.control;
  if(!rule||rule.type==='none')return true;
- const signalAllows=d=>rule.type!=='signals'||signalLamp(next.i,next.j,directions[d][0],seconds)===2;
+ const signalAllows=d=>{
+  if(rule.type!=='signals'||(rule.signalArms&&!rule.signalArms.includes((d+2)%4)))return true;
+  return signalLamp(rule.phaseI??next.i,rule.phaseJ??next.j,directions[d][0],seconds)===2;
+ };
  if(!signalAllows(dir))return false;
  const rank=(veh,d)=>{
   if(rule.type!=='priority'||d%2===rule.axis)return 0;

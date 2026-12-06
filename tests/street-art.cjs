@@ -25,7 +25,7 @@ for(const style of ['street','avenue','lane','roundabout']){
       assert.equal(surface.stopBars.ops.length,4*arms.length);
       assert.equal(surface.islandKerb.ops.filter(op=>op[0]==='arc').length,1);
     }else if(arms.length>2){
-      assert.equal(surface.stopBars.ops.length,arms.length===3?4:8);
+      assert.equal(surface.stopBars.ops.length,arms.length*2);
     }
   }
 }
@@ -49,11 +49,26 @@ for(const style of ['avenue','lane',undefined,'retired']){
   }
 }
 assert(straight.joints.ops.length>0 && bend.joints.ops.length>0);
-assert.deepEqual(junctionControl({i:0,j:0,arms:[0,1,2]},()=>undefined),{type:'priority',axis:0});
+assert.equal(junctionControl({i:0,j:0,arms:[0,1,2]},()=>undefined).type,'signals');
 assert.equal(junctionControl({i:0,j:0,arms:[0,1,2,3]},()=>({roadStyle:'street'})).type,'signals');
-assert.deepEqual(junctionControl({i:0,j:0,arms:[0,1,2,3]},x=>({arms:x===1?[0,1,2]:[0,2]})),{type:'priority',axis:0});
+const joinedControl=junctionControl({i:0,j:0,arms:[0,1,2,3]},x=>({arms:x===1?[0,1,2]:[0,2]}));
+assert.equal(joinedControl.type,'signals');
+assert.deepEqual(joinedControl.signalArms,[1,2,3],'the external approaches to the adjacent junction retain their lights');
 assert.equal(tile([0,1,2],'street',{throughArms:[0,2]}).stopBars.ops.length,0,'driveway does not create a signalised crossing');
 assert.equal(tile([0,1,2,3],'street',{unmarked:true}).stopBars.ops.length,0,'car park has no public-road stop bars');
+assert.deepEqual(tile([0,1,2,3],'street',{throughArms:[0,1,2]}).stopBars.ops,tile([0,1,2]).stopBars.ops,
+  'a fourth decorative arm adds no stop bar to a genuine T');
+const joined=[{i:0,j:0,arms:[0,2,3]},{i:1,j:0,arms:[0,1,2]}];
+const streetCells=new Set(['-1,0','0,0','1,0','2,0','0,-1','1,1']);
+const compound=makeRoadSurface(joined,(x,y)=>streetCells.has(x+','+y));
+const stopPairs=[];
+for(let n=0;n<compound.stopBars.ops.length;n+=2){
+  const [a,b]=compound.stopBars.ops.slice(n,n+2);
+  stopPairs.push([(a[1]+b[1])/2,(a[2]+b[2])/2]);
+}
+assert.equal(stopPairs.length,4,'one painted stop bar per external entrance');
+assert(stopPairs.every(([x,y])=>x<.5||x>1.5||y<.1||y>.9),'the street between two junctions has no stop bar');
+
 
 const composed=makeRoadSurface([{i:0,j:0,arms:[0,2],roadStyle:'lane'},
   {i:1,j:0,arms:[0,2],roadStyle:'avenue'}],(i,j)=>j===0&&i>=-1&&i<=2);
