@@ -3056,9 +3056,9 @@ function cityFailed(message){
 #roadHandles button:focus-visible{outline:2px solid #ffe591;outline-offset:-2px;border-radius:7px}
 </style>
 <script src="./road-roundabout.js?v=6"></script>
-<script src="./road-art.js?v=7"></script>
+<script src="./road-art.js?v=8"></script>
 <script src="./road-signals.js?v=3"></script>
-<script src="./studio-presence.js?v=2"></script>
+<script src="./studio-presence.js?v=3"></script>
 <script src="./owner-gift.js?v=1"></script>
 <script src="./player-account.js?v=menu2"></script>
 <canvas id="game" aria-label="Your city. Drag to move around, pinch to zoom, tap buildings to manage them."></canvas>
@@ -12450,7 +12450,10 @@ function drawShopLayer(i,j,id,turned,layer){
 // Reveal the actual map grass through each facility's lawn areas.
 function facilityGrassImage(b){
  const source=spriteImg(b.sp,b.mir);
- if(b.sp.gridGrass?.source===source)return b.sp.gridGrass.image;
+ // Mirrored and unmirrored lots of one model alternate sources within a frame.
+ // Keep a mask per source so neither repeats the pixel readback every frame.
+ const masks=(b.sp.gridGrass||=new WeakMap());
+ if(masks.has(source))return masks.get(source);
  const canvas=document.createElement('canvas');canvas.width=b.sp.w;canvas.height=b.sp.h;
  const c=canvas.getContext('2d');c.drawImage(b.sp.img,0,0);
  const material=c.getImageData(0,0,canvas.width,canvas.height).data;
@@ -12467,7 +12470,7 @@ function facilityGrassImage(b){
  for(let n=0;n<data.length;n+=4)
   if(grass.has((material[n]<<16)|(material[n+1]<<8)|material[n+2]))data[n+3]=0;
  c.putImageData(frame,0,0);
- b.sp.gridGrass={source,image:canvas};return canvas;
+ masks.set(source,canvas);return canvas;
 }
 function drawBuilding(i, j, id, turned=tileAt(i,j)?.turned, placed=tileAt(i,j), b=spriteBox(i,j,id,turned,placed)) {
   // The warehouse sprite loads asynchronously. Draw it on the next ready frame.
@@ -12628,8 +12631,9 @@ function rewardPopup(data) {
 }
 function pumpRewardPopup() { if (rewardQueue.length && !$('#modal').classList.contains('show')) rewardPopup(rewardQueue.shift()); }
 
-function groundBounds(pad){
-  const corners = [[-pad,-pad],[W+pad,-pad],[-pad,H+pad],[W+pad,H+pad]].map(([x,y]) => screenToWorld(x,y));
+// Tile range under a screen rectangle, by default the viewport plus pad.
+function groundBounds(pad,x0=-pad,y0=-pad,x1=W+pad,y1=H+pad){
+  const corners = [[x0,y0],[x1,y0],[x0,y1],[x1,y1]].map(([x,y]) => screenToWorld(x,y));
   const left = Math.max(0,Math.floor(Math.min(...corners.map(p=>p.x)))-1);
   const right = Math.min(N-1,Math.ceil(Math.max(...corners.map(p=>p.x))));
   const top = Math.max(0,Math.floor(Math.min(...corners.map(p=>p.y)))-1);
@@ -12639,28 +12643,28 @@ function groundBounds(pad){
 // Reuse the oversampled ground while moving the camera. Actors draw at the current zoom.
 const groundCanvas=document.createElement('canvas');
 const groundContext=groundCanvas.getContext('2d');
+// Panning slides the painted ground through this spare surface and repaints
+// only the strip that scrolls into view, instead of every tile and road.
+const groundSpare=document.createElement('canvas');
+const groundSpareContext=groundSpare.getContext('2d');
 let groundCache=null;
-function drawGroundLayer(network,lw,lh){
-  const gutter=48,margin=gutter*PX;
-  const width=(lw+2*gutter)*2,height=(lh+2*gutter)*2;
-  const imageWidth=width*PX/2,imageHeight=height*PX/2;
-  const shade=Math.round(DARK*20),grid=Boolean(placing);
-  const c=groundCache;
-  let scale=c?V.z/c.zoom:1;
-  let x=c?V.cx-(c.x+margin)*scale:0,y=c?V.cy-(c.y+margin)*scale:0;
-  // Scale around the map origin. Repaint at rest and when road detail changes.
-  const reuseZoom=scale===1||((pinchC||zoomAnim)&&scale>=.85&&scale<=1.2&&(c.zoom>1)===(V.z>1));
-  if(!c||c.network!==network||c.island!==ISL||!reuseZoom||c.rotation!==ROT||
-     c.shade!==shade||c.nightShallows!==(DARK>.5)||c.grid!==grid||c.pixel!==PX||
-     groundCanvas.width!==width||groundCanvas.height!==height||
-     x>0||y>0||x+imageWidth*scale<lw*PX||y+imageHeight*scale<lh*PX){
-    if(groundCanvas.width!==width||groundCanvas.height!==height){groundCanvas.width=width;groundCanvas.height=height;}
-    groundContext.setTransform(1,0,0,1,0,0);
-    groundContext.clearRect(0,0,width,height);
-    groundContext.setTransform(2/PX,0,0,2/PX,2*gutter,2*gutter);
-    const target=V.ctx;
-    V.ctx=groundContext;
-    const {left,right,top,bottom}=groundBounds(TW*V.z+margin);
+const GROUND_GUTTER=128;
+// Paint one rectangle of the ground canvas, in canvas pixels. Tiles are drawn
+// in the same depth order as a full repaint, so a strip matches its neighbours.
+function paintGroundRect(network,gutter,rx,ry,rw,rh){
+  if(rw<=0||rh<=0)return;
+  const margin=gutter*PX,g=groundContext;
+  g.save();
+  g.setTransform(1,0,0,1,0,0);
+  g.clearRect(rx,ry,rw,rh);
+  g.beginPath();g.rect(rx,ry,rw,rh);g.clip();
+  g.setTransform(2/PX,0,0,2/PX,2*gutter,2*gutter);
+  const target=V.ctx;
+  V.ctx=g;
+  try{
+    const pad=TW*V.z+8;
+    const sx=rx*PX/2-margin,sy=ry*PX/2-margin;
+    const {left,right,top,bottom}=groundBounds(pad,sx-pad,sy-pad,sx+rw*PX/2+pad,sy+rh*PX/2+pad);
     for (let sum=left+top; sum<=right+bottom; sum++) {
       for (let x=Math.max(left,sum-bottom); x<=Math.min(right,sum-top); x++) {
         const y=sum-x;
@@ -12670,8 +12674,62 @@ function drawGroundLayer(network,lw,lh){
     }
     drawRoadNetwork(network);
     drawCityFrontages(network.frontages);
+  }finally{
     V.ctx=target;
+    g.restore();
+  }
+}
+function drawGroundLayer(network,lw,lh){
+  const gutter=GROUND_GUTTER,margin=gutter*PX;
+  const width=(lw+2*gutter)*2,height=(lh+2*gutter)*2;
+  const imageWidth=width*PX/2,imageHeight=height*PX/2;
+  const shade=Math.round(DARK*20),grid=Boolean(placing);
+  const c=groundCache;
+  let scale=c?V.z/c.zoom:1;
+  let x=c?V.cx-(c.x+margin)*scale:0,y=c?V.cy-(c.y+margin)*scale:0;
+  // Scale around the map origin. Repaint at rest and when road detail changes.
+  const reuseZoom=scale===1||((pinchC||zoomAnim)&&scale>=.85&&scale<=1.2&&(c.zoom>1)===(V.z>1));
+  const stale=!c||c.network!==network||c.island!==ISL||!reuseZoom||c.rotation!==ROT||
+     c.shade!==shade||c.nightShallows!==(DARK>.5)||c.grid!==grid||c.pixel!==PX||
+     groundCanvas.width!==width||groundCanvas.height!==height;
+  const uncovered=x>0||y>0||x+imageWidth*scale<lw*PX||y+imageHeight*scale<lh*PX;
+  // Recentre before the edge comes into view, while the strip to paint is still narrow.
+  const drifted=c&&scale===1&&(Math.abs(V.cx-c.x)>margin/2||Math.abs(V.cy-c.y)>margin/2);
+  if(!stale&&scale===1&&(uncovered||drifted)){
+    const dx=Math.round((V.cx-c.x)*2/PX),dy=Math.round((V.cy-c.y)*2/PX);
+    // Slide only by whole canvas pixels. Any other offset needs a fresh paint.
+    const aligned=Math.abs(c.x+dx*PX/2-V.cx)<1e-6&&Math.abs(c.y+dy*PX/2-V.cy)<1e-6;
+    if(aligned&&Math.abs(dx)<width&&Math.abs(dy)<height){
+      if(groundSpare.width!==width||groundSpare.height!==height){groundSpare.width=width;groundSpare.height=height;}
+      groundSpareContext.setTransform(1,0,0,1,0,0);
+      groundSpareContext.globalCompositeOperation='copy';
+      groundSpareContext.drawImage(groundCanvas,0,0);
+      groundSpareContext.globalCompositeOperation='source-over';
+      groundContext.setTransform(1,0,0,1,0,0);
+      groundContext.clearRect(0,0,width,height);
+      groundContext.drawImage(groundSpare,dx,dy);
+      // The newly exposed columns, then the rows outside them. Each strip also
+      // repaints a seam band of the old picture: the old canvas edge lacks
+      // the antialiased fringe of tiles that lay beyond it.
+      const bakes=BBStreetArt.bakes;
+      const seam=32;
+      const colW=dx?Math.min(width,Math.abs(dx)+seam):0,colX=dx>0?0:width-colW;
+      paintGroundRect(network,gutter,colX,0,colW,height);
+      const rowH=dy?Math.min(height,Math.abs(dy)+seam):0;
+      paintGroundRect(network,gutter,dx>0?colW:0,dy>0?0:height-rowH,width-colW,rowH);
+      // A fresh road bake can round kerb pixels slightly differently. Repaint
+      // everything with it so no seam shows between old and new strips.
+      if(BBStreetArt.bakes!==bakes)paintGroundRect(network,gutter,0,0,width,height);
+      groundCache={...c,x:c.x+dx*PX/2,y:c.y+dy*PX/2};
+      x=V.cx-(groundCache.x+margin);y=V.cy-(groundCache.y+margin);
+      V.ctx.drawImage(groundCanvas,x,y,imageWidth,imageHeight);
+      return;
+    }
+  }
+  if(stale||uncovered||drifted){
+    if(groundCanvas.width!==width||groundCanvas.height!==height){groundCanvas.width=width;groundCanvas.height=height;}
     groundCache={network,island:ISL,zoom:V.z,rotation:ROT,shade,nightShallows:DARK>.5,grid,pixel:PX,x:V.cx,y:V.cy};
+    paintGroundRect(network,gutter,0,0,width,height);
     x=y=-margin;scale=1;
   }
   V.ctx.drawImage(groundCanvas,x,y,imageWidth*scale,imageHeight*scale);
@@ -16112,6 +16170,35 @@ function drawWalker(w){
   c.restore();
 }
 
+// Rendering or night-shading a model reads its pixels back, which stalls the
+// frame that first shows it. Prepare every model in the city between frames,
+// so sliding the camera onto a new street draws from finished art.
+let artWarmKey='',artWarmNetwork=null,artWarmQueue=[],artWarmPending=false;
+function warmCityArt(){
+  if(artWarmPending||document.hidden)return;
+  const network=streetMap(),stage=Math.round(DARK*20);
+  const key=[ROT,stage,lightsOn,streetArt.naturalWidth>0].join();
+  if(network!==artWarmNetwork||key!==artWarmKey){
+    artWarmNetwork=network;artWarmKey=key;artWarmQueue=[];
+    // Car bodies are frames 0-63 and buses 64-67 of the street sheet.
+    if((stage||lightsOn)&&streetArt.naturalWidth)for(let frame=0;frame<68;frame++)artWarmQueue.push(()=>vehicleFrame(frame,stage));
+    for(const {i,j,t} of network.buildings)artWarmQueue.push(()=>{
+      const box=spriteBox(i,j,t.id,t.turned||0,t);
+      if(box)parkSpec(t.id)?facilityGrassImage(box):spriteImg(box.sp,box.mir);
+    });
+  }
+  if(!artWarmQueue.length)return;
+  artWarmPending=true;
+  const work=deadline=>{
+    artWarmPending=false;
+    if(document.hidden||network!==artWarmNetwork)return;
+    const end=performance.now()+Math.min(6,deadline?.timeRemaining?.()??4);
+    do{try{artWarmQueue.shift()();}catch{}}while(artWarmQueue.length&&performance.now()<end);
+  };
+  if(window.requestIdleCallback)requestIdleCallback(work,{timeout:250});
+  else setTimeout(work,30);
+}
+
 let simulationAcc = 0;
 const fpsCounter=document.getElementById('fpsCounter');
 let fpsStart=null,fpsFrames=0;
@@ -16151,6 +16238,7 @@ function runFrame(t) {
     updateWildlife(dt);
     updateCars(dt,t/1000);
     render();
+    warmCityArt();
   }
   sampleFPS(t);
 

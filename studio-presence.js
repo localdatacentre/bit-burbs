@@ -80,12 +80,16 @@ window.BBStudioPresence = (() => {
 
   // The caller supplies the game's world-only offscreen raster, before any text HUD.
   // Never capture the screen, the document, or any UI layered over the city.
-  let preview;
+  let preview, fitted = 0;
+  const limits = [768, 448, 256];
   async function worldImage(world) {
     if (!world.width || !world.height) return undefined;
     try {
       preview ||= document.createElement('canvas');
-      for (const limit of [768, 448, 256]) {
+      // Start at the last size that fitted. Each attempt is a full JPEG encode
+      // on the player's device, every two seconds while the owner is watching.
+      for (let n = fitted; n < limits.length; n++) {
+        const limit = limits[n];
         const ratio = Math.min(1, limit / Math.max(world.width, world.height));
         preview.width = Math.max(1, Math.round(world.width * ratio));
         preview.height = Math.max(1, Math.round(world.height * ratio));
@@ -94,6 +98,8 @@ window.BBStudioPresence = (() => {
         const blob = await new Promise(resolve => preview.toBlob(resolve, 'image/jpeg', .68));
         if (!blob || blob.type !== 'image/jpeg') return undefined;
         if (23 + Math.ceil(blob.size / 3) * 4 > maxImageLength) continue;
+        // Retry the larger size now and then, in case the view got simpler.
+        fitted = n > 0 && Math.random() < .1 ? n - 1 : n;
         return await new Promise(resolve => {
           const reader = new FileReader();
           reader.onload = () => resolve(reader.result);
