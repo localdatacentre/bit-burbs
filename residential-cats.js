@@ -190,29 +190,45 @@ window.ResidentialCats = (() => {
   }
   // Compose a tiny isolated image in model pixels. Mask only foreground texels.
   let stamp;
-  function draw(ctx,box,p,night,zoom,eraseForeground){
+  // One stamp canvas per cat. It is reused as is while the caller's key holds
+  // (nothing moving nearby and the same pose), and redrawn in place otherwise.
+  const stamps=new WeakMap();
+  function draw(ctx,box,p,night,zoom,eraseForeground,stableKey){
     const key=(p.kind==='sweetie'?'sweetie':'megatron')+(night?'-night':'-day');
     if(!sheets.has(key)){const im=new Image();im.src='./cats/'+key+'.png';sheets.set(key,im);}
     const img=sheets.get(key);
     if(!window.CitySprites?.ready('cat')&&!img.naturalWidth)return;
     const unit=zoom/box.s,w=Math.max(1,Math.round(8.4*unit)),h=Math.max(1,Math.round(7*unit));
-    stamp ||= document.createElement('canvas');
-    if(stamp.width!==w||stamp.height!==h){stamp.width=w;stamp.height=h;}
-    const c=stamp.getContext('2d'),x0=Math.round(p.px-w/2),y0=Math.round(p.py-7*unit);
+    const x0=Math.round(p.px-w/2),y0=Math.round(p.py-7*unit);
+    const sx=box.x+x0*box.s,sy=box.y+y0*box.s;
+    // The caller names a key only when the scene around the cat is static.
+    const reuse=stableKey?.(sx,sy,w*box.s,h*box.s);
+    let slot=reuse&&stamps.get(reuse.slot);
+    if(slot&&slot.key===reuse.key){
+      ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(slot.canvas,sx,sy,w*box.s,h*box.s);ctx.restore();
+      return;
+    }
+    if(reuse&&!slot){slot={key:null,canvas:document.createElement('canvas')};stamps.set(reuse.slot,slot);}
+    const canvas=slot?slot.canvas:(stamp ||= document.createElement('canvas'));
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    const c=canvas.getContext('2d');
     c.clearRect(0,0,w,h);c.imageSmoothingEnabled=false;c.save();
     const coats={megatron:2,sweetie:5,black:0,orange:1,tuxedo:3,calico:4};
     const pose=p.frame<8?p.frame%4:p.frame===10?5:4;
     const painted=window.CitySprites?.draw(c,'cat',coats[p.kind]??0,pose,0,0,w,h,!p.left,night);
     if(!painted&&img.naturalWidth){if(p.left){c.translate(w,0);c.scale(-1,1);}c.drawImage(img,104*p.frame,0,104,88,0,0,w,h);}
     c.restore();
+    // Clear every hidden pixel in one fill rather than one clear per pixel.
+    c.beginPath();let anyHidden=false;
     for(let y=0;y<h;y++)for(let x=0;x<w;x++)
-      if(hidden(p.view,x0+x,y0+y-box.sp.gMinY+p.view.above,p.z))c.clearRect(x,y,1,1);
-    const sx=box.x+x0*box.s,sy=box.y+y0*box.s;
+      if(hidden(p.view,x0+x,y0+y-box.sp.gMinY+p.view.above,p.z)){c.rect(x,y,1,1);anyHidden=true;}
+    if(anyHidden){c.save();c.globalCompositeOperation='destination-out';c.fillStyle='#000';c.fill();c.restore();}
     if(eraseForeground){
       c.save();c.scale(1/box.s,1/box.s);c.translate(-sx,-sy);
       c.globalCompositeOperation='destination-out';eraseForeground(c,sx,sy,w*box.s,h*box.s);c.restore();
     }
-    ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(stamp,sx,sy,w*box.s,h*box.s);ctx.restore();
+    ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(canvas,sx,sy,w*box.s,h*box.s);ctx.restore();
+    if(slot)slot.key=painted||img.naturalWidth?reuse.key:null;
   }
   return {update,at:tile=>active.get(tile),pose,draw,foregroundAt};
 })();

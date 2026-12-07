@@ -387,11 +387,11 @@
 
   // Rasterise in the same fixed two-to-one grid as a building sprite. A zoom
   // enlarges the original kerb pixels; it never smooths them into a vector line.
-  // Only the screen-sized region around the camera is cached, even on old saves
-  // with roads at opposite corners of the island.
+  // Only chunks near the camera are kept, even on old saves with roads at
+  // opposite corners of the island.
   const pixels = new WeakMap();
   let bakes=0;
-  function drawPixelLayers(ctx,surface,project,zoom,tint) {
+  function drawPixelLayers(ctx,surface,project,zoom,tint,view) {
     const o=project(0,0),x=project(1,0),y=project(0,1);
     const dx=x.x-o.x,dy=x.y-o.y,ex=y.x-o.x,ey=y.y-o.y;
     const scale=Math.abs(dx)/32;
@@ -416,55 +416,62 @@
     if(right<=left||bottom<=top)return;
     const key=orientation.join(',')+tint(materials.concrete);
     let cache=pixels.get(surface);
-    if(!cache || key!==cache.key || left<cache.left || top<cache.top || right>cache.right || bottom>cache.bottom){
-      // Bake well beyond the view so panning reuses one bake. Each bake reads
-      // the pixels back to snap them, which stalls a phone GPU, so it must be rare.
-      const viewWidth=right-left,viewHeight=bottom-top;
-      let pad=512;
-      while(pad>48&&(viewWidth+pad*2)*(viewHeight+pad*2)>4000000)pad>>=1;
-      pad=Math.max(48,pad);
-      const fx=[(Math.min(...xs)+Math.min(...xt))*32-64,(Math.max(...xs)+Math.max(...xt))*32+64];
-      const fy=[(Math.min(...ys)+Math.min(...yt))*16-32,(Math.max(...ys)+Math.max(...yt))*16+32];
-      // The bake never extends past the road footprint itself.
-      const bakeLeft=Math.max(left-pad,Math.min(left,fx[0])),bakeTop=Math.max(top-pad,Math.min(top,fy[0]));
-      const bakeRight=Math.min(right+pad,Math.max(right,fx[1])),bakeBottom=Math.min(bottom+pad,Math.max(bottom,fy[1]));
-      // Detached full-map thumbnails or ultra-wide exports can have very large
-      // inverse bounds. Use native paths instead of allocating a huge bitmap.
-      const width=bakeRight-bakeLeft,height=bakeBottom-bakeTop;
-      if(width<=0 || height<=0 || width*height>5000000){
-        drawMaterialLayers(ctx,surface,project,zoom,tint);return;
-      }
-      const make=()=>(typeof OffscreenCanvas!=='undefined')?new OffscreenCanvas(width,height):document.createElement('canvas');
-      const scratch=make();
-      if(scratch.width!==width)scratch.width=width;
-      if(scratch.height!==height)scratch.height=height;
-      const target=scratch.getContext('2d',{willReadFrequently:true});
-      if(!target){drawMaterialLayers(ctx,surface,project,zoom,tint);return;}
-      const native=(i,j)=>({
-        x:(orientation[0]*i+orientation[2]*j)*32-bakeLeft,
-        y:(orientation[1]*i+orientation[3]*j)*16-bakeTop
-      });
-      drawMaterialLayers(target,surface,native,1,tint);
-      snapPixels(target,width,height,tint);
-      // Readback canvases live in CPU memory and are uploaded again on every
-      // draw. Keep the finished bake on an ordinary canvas the GPU can hold.
-      let canvas=scratch;
-      if(typeof document!=='undefined'||typeof OffscreenCanvas!=='undefined'){
-        const held=make();held.width=width;held.height=height;
-        const heldContext=held.getContext('2d');
-        if(heldContext){heldContext.drawImage(scratch,0,0);canvas=held;}
-      }
-      cache={key,canvas,left:bakeLeft,top:bakeTop,right:bakeRight,bottom:bakeBottom};
-      bakes++;
-      pixels.set(surface,cache);
+    if(!cache||cache.key!==key){cache={key,chunks:new Map()};pixels.set(surface,cache);bakes++;}
+    // Only the chunks under the area being painted, when the caller names it.
+    let x0=left,y0=top,x1=right,y1=bottom;
+    if(view){
+      x0=Math.max(x0,Math.floor((view.x0-o.x)/scale));y0=Math.max(y0,Math.floor((view.y0-o.y)/scale));
+      x1=Math.min(x1,Math.ceil((view.x1-o.x)/scale));y1=Math.min(y1,Math.ceil((view.y1-o.y)/scale));
+      if(x1<=x0||y1<=y0)return;
     }
+    const c0=Math.floor(x0/CHUNK),c1=Math.floor((x1-1)/CHUNK),r0=Math.floor(y0/CHUNK),r1=Math.floor((y1-1)/CHUNK);
+    // Detached full-map thumbnails or ultra-wide exports can need very many
+    // chunks. Use native paths instead of holding that many bitmaps.
+    if((c1-c0+1)*(r1-r0+1)>MAX_CHUNKS){drawMaterialLayers(ctx,surface,project,zoom,tint);return;}
     ctx.save();ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(cache.canvas,o.x+cache.left*scale,o.y+cache.top*scale,cache.canvas.width*scale,cache.canvas.height*scale);
+    for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
+      const id=c+','+r;
+      let chunk=cache.chunks.get(id);
+      if(chunk)cache.chunks.delete(id);
+      else chunk=bakeChunk(surface,orientation,tint,c*CHUNK,r*CHUNK);
+      if(!chunk){ctx.restore();drawMaterialLayers(ctx,surface,project,zoom,tint);return;}
+      // Most recently used last, so the oldest chunk is dropped first.
+      cache.chunks.set(id,chunk);
+      // Shared edges come from one formula, so neighbours neither gap nor overlap.
+      const left=o.x+c*CHUNK*scale,top=o.y+r*CHUNK*scale;
+      ctx.drawImage(chunk,left,top,o.x+(c+1)*CHUNK*scale-left,o.y+(r+1)*CHUNK*scale-top);
+    }
     ctx.restore();
+    while(cache.chunks.size>MAX_CHUNKS)cache.chunks.delete(cache.chunks.keys().next().value);
+  }
+  // Fixed world-aligned chunks. Each is baked once, with one small pixel
+  // readback, and reused for as long as it stays near the camera.
+  const CHUNK=512,MAX_CHUNKS=32;
+  function bakeChunk(surface,orientation,tint,left,top){
+    const make=()=>(typeof OffscreenCanvas!=='undefined')?new OffscreenCanvas(CHUNK,CHUNK):document.createElement('canvas');
+    const scratch=make();
+    if(scratch.width!==CHUNK)scratch.width=CHUNK;
+    if(scratch.height!==CHUNK)scratch.height=CHUNK;
+    const target=scratch.getContext('2d',{willReadFrequently:true});
+    if(!target)return null;
+    const native=(i,j)=>({
+      x:(orientation[0]*i+orientation[2]*j)*32-left,
+      y:(orientation[1]*i+orientation[3]*j)*16-top
+    });
+    drawMaterialLayers(target,surface,native,1,tint);
+    snapPixels(target,CHUNK,CHUNK,tint);
+    // Readback canvases live in CPU memory and are uploaded again on every
+    // draw. Keep the finished chunk on an ordinary canvas the GPU can hold.
+    const held=make();held.width=CHUNK;held.height=CHUNK;
+    const heldContext=held.getContext('2d');
+    if(!heldContext)return scratch;
+    heldContext.drawImage(scratch,0,0);
+    return held;
   }
 
-  function paintRoadSurface(ctx,surface,project,zoom,tint){
-    drawPixelLayers(ctx,surface,project,zoom,tint);
+  // view, when given, is the area being painted in the context's user space.
+  function paintRoadSurface(ctx,surface,project,zoom,tint,view){
+    drawPixelLayers(ctx,surface,project,zoom,tint,view);
     if(surface.roundabouts?.length)globalThis.BBRoundabout.paint(ctx,surface.roundabouts,project,zoom,tint,materials);
   }
 
@@ -489,7 +496,8 @@
   }
 
   const art={materials,pavementWidth,footpathColour,asphaltInset,junctionControl,assignJunctionControls,stopLine,yieldLine,makeRoadSurface,paintRoadSurface,drawThumb};
-  // Counts pixel bakes, so a cached picture can tell when kerb pixels were re-rasterised.
+  // Counts full re-bakes (a new rotation or night shade), so a cached picture
+  // can tell when every kerb pixel was re-rasterised.
   Object.defineProperty(art,'bakes',{get:()=>bakes});
   if(typeof module!=='undefined'&&module.exports)module.exports=art;
   else globalThis.BBStreetArt=art;

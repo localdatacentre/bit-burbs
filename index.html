@@ -19,7 +19,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="icon" href="./bitburbs-icon.svg?v=fresh1" type="image/svg+xml">
 <link rel="preload" as="font" type="font/woff2" href="./fonts/vt323-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
-<link rel="preload" as="script" href="./residential-cats.js?v=atlas3">
+<link rel="preload" as="script" href="./residential-cats.js?v=atlas4">
 <link rel="preload" as="script" href="./economy-core.js?v=water-demand10">
 <link rel="preload" as="script" href="./daily-task-core.js?v=utility-tasks">
 <link rel="preload" as="script" href="./daily-task-session.js">
@@ -3061,7 +3061,7 @@ function cityFailed(message){
 #roadHandles button:focus-visible{outline:2px solid #ffe591;outline-offset:-2px;border-radius:7px}
 </style>
 <script src="./road-roundabout.js?v=6"></script>
-<script src="./road-art.js?v=8"></script>
+<script src="./road-art.js?v=9"></script>
 <script src="./road-signals.js?v=3"></script>
 <script src="./studio-presence.js?v=3"></script>
 <script src="./owner-gift.js?v=1"></script>
@@ -8699,7 +8699,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=depot-retired1"></script><script src="./residential-cats.js?v=atlas3"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=depot-retired1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
 <script>
 (async () => {
 'use strict';
@@ -11126,7 +11126,8 @@ function grassPattern() {
 function drawIsland() {}
 
 function drawGround(i, j, margin=0) {
-  { const cc = P(i + .5, j + .5), m = TW * V.z+margin; if (cc.x < -m || cc.x > W + m || cc.y < -m || cc.y > H + m) return; }
+  { const cc = P(i + .5, j + .5), m = TW * V.z+margin; if (cc.x < -m || cc.x > W + m || cc.y < -m || cc.y > H + m) return;
+    if (groundClip && (cc.x < groundClip.x0 || cc.x > groundClip.x1 || cc.y < groundClip.y0 || cc.y > groundClip.y1)) return; }
   const t = tileAt(i, j), open = inB(i, j), k = j * N + i;
   if (!ISL.land[k]) { if (ISL.shallow[k]) poly(diamond(i, j), T(DARK > .5 ? '#2A6878' : (ISL.ed[k] > -0.9 ? '#8EDCDA' : '#62C4D0'))); return; }
   const dm = diamond(i, j); const cy = (dm[0].y + dm[2].y) / 2, side = 6 * V.z;
@@ -11144,10 +11145,10 @@ function makeRoadSurface(roads,roadAt=isRoad) {
 }
 function drawRoadNetwork(network){
   if(!network.roads.size)return;
-  paintRoadSurface(V.ctx,network.surface,P,V.z,T);
+  paintRoadSurface(V.ctx,network.surface,P,V.z,T,groundClip);
 }
-function paintRoadSurface(c,surface,project,zoom,tint){
-  BBStreetArt.paintRoadSurface(c,surface,project,zoom,tint);
+function paintRoadSurface(c,surface,project,zoom,tint,view){
+  BBStreetArt.paintRoadSurface(c,surface,project,zoom,tint,view);
 }
 function addJunctionSignals(objects,i,j,arms,control){BBTrafficSignals.heads(objects,i,j,arms,control);}
 function signalPhase(i,j,dx,seconds){return BBTrafficSignals.phase(i,j,dx,seconds);}
@@ -11943,7 +11944,9 @@ function drawCityFrontages(frontages){
   }
   c.closePath();c.fillStyle=T(colour);c.fill();
  }
+ const clip=groundClip,reach=TW*V.z;
  for(const f of frontages){
+  if(clip){const q=P(f.x,f.y);if(q.x<clip.x0-reach||q.x>clip.x1+reach||q.y<clip.y0-reach||q.y>clip.y1+reach)continue;}
   const half=f.halfWidth??(f.kind==='stop'?.35:f.kind==='vehicle'?.225:.12);
   const end=BBStreetArt.asphaltInset(f.roadStyle),mat=BBStreetArt.materials;
   if(f.kind==='vehicle'){
@@ -12770,16 +12773,17 @@ function groundBounds(pad,x0=-pad,y0=-pad,x1=W+pad,y1=H+pad){
   return {left,right,top,bottom};
 }
 // Reuse the oversampled ground while moving the camera. Actors draw at the current zoom.
-const groundCanvas=document.createElement('canvas');
-const groundContext=groundCanvas.getContext('2d');
+let groundCanvas=document.createElement('canvas');
+let groundContext=groundCanvas.getContext('2d');
 // Panning slides the painted ground through this spare surface and repaints
 // only the strip that scrolls into view, instead of every tile and road.
-const groundSpare=document.createElement('canvas');
-const groundSpareContext=groundSpare.getContext('2d');
+let groundSpare=document.createElement('canvas');
+let groundSpareContext=groundSpare.getContext('2d');
 let groundCache=null;
 const GROUND_GUTTER=128;
 // Paint one rectangle of the ground canvas, in canvas pixels. Tiles are drawn
 // in the same depth order as a full repaint, so a strip matches its neighbours.
+let groundClip=null;
 function paintGroundRect(network,gutter,rx,ry,rw,rh){
   if(rw<=0||rh<=0)return;
   const margin=gutter*PX,g=groundContext;
@@ -12794,6 +12798,9 @@ function paintGroundRect(network,gutter,rx,ry,rw,rh){
     const pad=TW*V.z+8;
     const sx=rx*PX/2-margin,sy=ry*PX/2-margin;
     const {left,right,top,bottom}=groundBounds(pad,sx-pad,sy-pad,sx+rw*PX/2+pad,sy+rh*PX/2+pad);
+    // The tile range of a thin diagonal strip is a wide square. Skip the tiles,
+    // and frontages, that cannot reach the strip rather than draw and clip them.
+    groundClip={x0:sx-pad,y0:sy-pad,x1:sx+rw*PX/2+pad,y1:sy+rh*PX/2+pad};
     for (let sum=left+top; sum<=right+bottom; sum++) {
       for (let x=Math.max(left,sum-bottom); x<=Math.min(right,sum-top); x++) {
         const y=sum-x;
@@ -12804,6 +12811,7 @@ function paintGroundRect(network,gutter,rx,ry,rw,rh){
     drawRoadNetwork(network);
     drawCityFrontages(network.frontages);
   }finally{
+    groundClip=null;
     V.ctx=target;
     g.restore();
   }
@@ -12830,13 +12838,12 @@ function drawGroundLayer(network,lw,lh,replace=false){
     const aligned=Math.abs(c.x+dx*PX/2-V.cx)<1e-6&&Math.abs(c.y+dy*PX/2-V.cy)<1e-6;
     if(aligned&&Math.abs(dx)<width&&Math.abs(dy)<height){
       if(groundSpare.width!==width||groundSpare.height!==height){groundSpare.width=width;groundSpare.height=height;}
+      // One copy into the spare at the new offset, then the two swap roles.
       groundSpareContext.setTransform(1,0,0,1,0,0);
-      groundSpareContext.globalCompositeOperation='copy';
-      groundSpareContext.drawImage(groundCanvas,0,0);
-      groundSpareContext.globalCompositeOperation='source-over';
-      groundContext.setTransform(1,0,0,1,0,0);
-      groundContext.clearRect(0,0,width,height);
-      groundContext.drawImage(groundSpare,dx,dy);
+      groundSpareContext.clearRect(0,0,width,height);
+      groundSpareContext.drawImage(groundCanvas,dx,dy);
+      [groundCanvas,groundSpare]=[groundSpare,groundCanvas];
+      [groundContext,groundSpareContext]=[groundSpareContext,groundContext];
       // The newly exposed columns, then the rows outside them. Each strip also
       // repaints a seam band of the old picture: the old canvas edge lacks
       // the antialiased fringe of tiles that lay beyond it.
@@ -12877,6 +12884,24 @@ function blitGround(x,y,w,h,lw,lh,replace){
 }
 
 // Erase the foreground silhouette from the cat stamp before it enters the world canvas.
+// A cat's masked stamp only changes with its pose, the zoom and light, or a
+// car, walker or animal passing in front. Name a reuse key otherwise.
+function catStampKey(cat,x,y,w,h,objects){
+  const pad=48*V.z;
+  for(const o of objects){
+    const prop=o.vehicle||o.walker||o.animal;
+    if(!prop)continue;
+    const foot=P(prop.x,prop.y);
+    if(foot.y<cat.foot||foot.y>y+h+pad||foot.x<x-pad||foot.x>x+w+pad)continue;
+    return null;
+  }
+  const p=cat.pose,b=cat.box;
+  // The stamp sits on whole sprite pixels, so a walking cat keeps its stamp
+  // until it crosses one or changes animation frame.
+  const x0=Math.round((x-b.x)/b.s),y0=Math.round((y-b.y)/b.s);
+  return {slot:cat.visit,key:[b.sp.key,b.mir,p.kind,p.frame,p.left,x0,y0,p.z,lightsOn,V.z,b.s,ROT,fadedBuildings(),
+    (x%1).toFixed(3),(y%1).toFixed(3)].join('|')};
+}
 function maskCatScenery(c,cat,x,y,w,h,buildings,objects,seconds){
   for(const hit of buildings){
     const b=hit.box;
@@ -13044,7 +13069,7 @@ function render() {
       const visit=ResidentialCats.at(o.t);
       if(visit){
         const pose=ResidentialCats.pose(sb,(ROT+Number(o.t.turned||0))%4,visit,now());
-        if(pose)visibleCats.push({box:sb,pose,foot:sb.y+pose.py*sb.s});
+        if(pose)visibleCats.push({box:sb,pose,foot:sb.y+pose.py*sb.s,visit});
       }
     }
     const d = DEFS[o.t.id];
@@ -13055,7 +13080,7 @@ function render() {
   for(const cat of visibleCats){
     ResidentialCats.draw(V.ctx,cat.box,cat.pose,lightsOn,V.z,(c,x,y,w,h)=>{
       maskCatScenery(c,cat,x,y,w,h,hulls,ordered,signalSeconds);
-    });
+    },(x,y,w,h)=>catStampKey(cat,x,y,w,h,ordered));
   }
   worldScale = 0;
   V.ctx = ctx; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
@@ -16936,7 +16961,7 @@ menuGameOptions.onclick=()=>{menuPrefs.close();openMenuSettings('game',menuSetti
 const menuSave=document.getElementById('menuSave');
 menuSave.hidden=!namedPlay;
 menuSave.onclick=async()=>{menuSave.disabled=true;try{await manualCitySave(message=>menuStatus.textContent=message);}finally{menuSave.disabled=false;}};
-for(const surface of [cv,overlay,groundCanvas])surface.addEventListener('contextlost',()=>{
+for(const surface of [cv,overlay,groundCanvas,groundSpare])surface.addEventListener('contextlost',()=>{
  if(!cityConflict&&!cityHandedToExchange)save();
  cityFailed('The city display was interrupted. Reopen it to continue from your save.');
 });

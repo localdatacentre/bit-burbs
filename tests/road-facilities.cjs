@@ -61,7 +61,7 @@ const frontages=ctx.cityFrontages([{i:20,j:20,t:{id:'aptS'}},{i:20,j:20,t:{id:'g
 assert.deepEqual(Array.from(frontages,f=>[f.kind,f.x,f.y]),[['path',20.5,22],['vehicle',20+11.5/16,22]]);
 // An industrial driveway cuts through the kerb at every supported carriageway width.
 ctx.BBStreetArt=require('../road-art.js');
-ctx.P=(x,y)=>({x,y});ctx.T=c=>c;
+ctx.P=(x,y)=>({x,y});ctx.T=c=>c;ctx.groundClip=null;ctx.TW=64;
 let points=[];
 ctx.V={ctx:{beginPath(){},moveTo(x,y){points.push([x,y]);},lineTo(x,y){points.push([x,y]);},closePath(){},fill(){}}};
 for(const style of ['lane','street','avenue']){
