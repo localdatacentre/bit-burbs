@@ -19,7 +19,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="icon" href="./bitburbs-icon.svg?v=fresh1" type="image/svg+xml">
 <link rel="preload" as="font" type="font/woff2" href="./fonts/vt323-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
-<link rel="preload" as="script" href="./residential-cats.js?v=atlas2">
+<link rel="preload" as="script" href="./residential-cats.js?v=atlas3">
 <link rel="preload" as="script" href="./economy-core.js?v=water-demand10">
 <link rel="preload" as="script" href="./daily-task-core.js?v=utility-tasks">
 <link rel="preload" as="script" href="./daily-task-session.js">
@@ -8693,7 +8693,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=depot-retired1"></script><script src="./residential-cats.js?v=atlas2"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=depot-retired1"></script><script src="./residential-cats.js?v=atlas3"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
 <script>
 (async () => {
 'use strict';
@@ -8719,13 +8719,13 @@ function labAccrue(to=now(),offline=false){
   // Split earnings at arrivals so a new employee starts earning from their hire time.
   const interval=15000;
   const room=Math.max(0,D.cap-S.pop);
-  const hiring=room>0 && D.list.some(b=>b.works && b.employees<b.jobCapacity);
+  const hiring=room>0 && D.availableJobs>0;
   const nextArrival=(Math.floor(from/interval)+1)*interval;
   const end=Math.min(to,boundary,Daily.nextLocalReset(from),hiring?nextArrival:Infinity);
   const result=Core.settle(S,D.list,end,ECON,businessRates,{offline,school:D.schoolMultiplier||1});
   total+=result.coins;
   if(!offline&&!document.hidden&&result.coins>0)dailyAction('activeSales',result.coins,null,end-1);
-  if(result.minutes>0){Core.operation(S,result.minutes,result.onlineCoins,end-1,labServicesOK());}
+  if(result.minutes>0){Core.operation(S,result.minutes,result.onlineCoins,end-1,D.servicesOK);}
   const ticks=Math.floor(end/interval)-Math.floor(from/interval);
   const arrivals=Math.min(room,ticks*3);
   if(arrivals>0){
@@ -8744,7 +8744,6 @@ function labRestock(tile){const e=labState();e.restocks++;
  if(!tile.labId)tile.labId='existing-'+(++e.nextId);
  dailyAction('cityOrder',1,tile.labId);
  if(tile.labSold>0&&e.restockAwards<2){e.restockAwards++;labAward(7);tile.labSold=0;}labSyncTasks();}
-function labServicesOK(){const relevant=D?.list?.filter(b=>b.d.type==='home'||ECON[b.t.id])||[];return relevant.length>0&&relevant.every(b=>b.ok&&b.pow&&b.wat);}
 const Daily = window.DailyTasks;
 function dailyCityProfile(){
  const businesses=D.list.filter(b=>ECON[b.t.id]);
@@ -9703,18 +9702,24 @@ function chestPix(tier, part = 'all') {
 }
 function pixDraw(c, img, x, y, w, h) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(img, Math.round(x), Math.round(y), Math.round(w), Math.round(h)); c.imageSmoothingEnabled = sm; }
 /* pixelated mini-game canvases */
-const PXC = new Map(); let TXTQ = null;
+const PXC = new WeakMap(); let TXTQ = null;
 function pxBegin(cvs, w, h) {
   let o = PXC.get(cvs); if (!o) { o = { mid: document.createElement('canvas') }; PXC.set(cvs, o); }
   if (o.mid.width !== w || o.mid.height !== h) { o.mid.width = w; o.mid.height = h; }
   const c = o.mid.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); TXTQ = []; return c;
 }
-function pxEnd(cvs) {
-  const o = PXC.get(cvs); const v = cvs.getContext('2d');
+function pxEnd(cvs, target = cvs) {
+  const o = PXC.get(cvs); const v = target.getContext('2d');
   v.setTransform(1, 0, 0, 1, 0, 0); v.imageSmoothingEnabled = false; v.clearRect(0, 0, cvs.width, cvs.height);
-  v.drawImage(o.mid, 0, 0, cvs.width, cvs.height);
-  const sc = cvs.width / o.mid.width; v.setTransform(sc, 0, 0, sc, 0, 0); PXV = v;
-  const q = TXTQ; TXTQ = null; (q || []).forEach(a => a());
+  if (cvs.id === 'wheel') {
+    // Render the wheel from its full-resolution drawing buffer; avoid the extra half-size resample.
+    v.drawImage(o.mid, 0, 0, cvs.width, cvs.height);
+  } else {
+    const l = o.low.getContext('2d'); l.imageSmoothingEnabled = false; l.clearRect(0, 0, o.low.width, o.low.height); l.drawImage(o.mid, 0, 0, o.low.width, o.low.height);
+    v.drawImage(o.low, 0, 0, cvs.width, cvs.height);
+  }
+  const sc = cvs.width / o.mid.width; v.setTransform(sc, 0, 0, sc, 0, 0);
+  const q = TXTQ; TXTQ = null; (q || []).forEach(draw => draw(v));
 }
 
 /* ================= helpers ================= */
@@ -10211,7 +10216,7 @@ function upgrade(i, j) {
 function upBenefit(d) { return d.type === 'shop' || d.type === 'ind' ? 'Earnings ×' + UP_MULS[2] + ' → ×' + UP_MULS[5] + ' at max level' : d.type === 'home' ? 'More room for residents' : d.type === 'ind' ? '+35% production' : '+35% supply'; }
 
 /* ================= simulation ================= */
-let D = { list: [], homes: [], shops: [], ind: [], happy: 50, cap: 0, jobs: 0, employed: 0, supP: 0, supW: 0, useP: 0, useW: 0, utilities: utilityNotices({list:[],supP:0,supW:0}), demand: [0, 0, 0], val: new Float32Array(N * N), svc: new Uint8Array(N * N), poll: new Float32Array(N * N) };
+let D = { list: [], homes: [], shops: [], ind: [], happy: 50, cap: 0, jobs: 0, availableJobs: 0, servicesOK: false, employed: 0, supP: 0, supW: 0, useP: 0, useW: 0, utilities: utilityNotices({list:[],supP:0,supW:0}), demand: [0, 0, 0], val: new Float32Array(N * N), svc: new Uint8Array(N * N), poll: new Float32Array(N * N) };
 function jobCapacity(t,d){const id=t?.id||Object.keys(DEFS).find(k=>DEFS[k]===d);return Core.configFor(S,ECON)[id]?.jobs||d.jobs||0;}
 function resourceDemand(t,d,version=S.economyLab?.sizeCatalogueVersion||0){
  if(version<3)return d.beforeWorkforceDemand||{pw:d.pw||0,wa:d.wa||0};
@@ -10319,7 +10324,9 @@ function derive() {
   const happy = hn ? Math.round(hs / hn) : 50;
   const demand = [clamp((jobs - S.pop + 4) / 12, -1, 1), clamp((S.pop * .45 - shopJobs) / 10, -1, 1), clamp((S.pop * .3 - indJobs) / 10, -1, 1)];
   const availableJobs = workplaces.reduce((total,b)=>total+(b.works?b.jobCapacity-b.employees:0),0);
-  D = { list, occupiedHomes: homes.filter(h=>h.res>0), schoolMultiplier: 1 + schoolBonusPct(list) / 100, homes, shops, ind, happy, cap, jobs, availableJobs, employed, supP, supW, useP: supP - remP, useW: supW - remW, utilities: utilityNotices({list,supP,supW}), demand, val, svc, poll };
+  const serviceUsers = list.filter(b=>b.d.type==='home'||ECON[b.t.id]);
+  const servicesOK = serviceUsers.length>0 && serviceUsers.every(b=>b.ok&&b.pow&&b.wat);
+  D = { list, occupiedHomes: homes.filter(h=>h.res>0), schoolMultiplier: 1 + schoolBonusPct(list) / 100, homes, shops, ind, happy, cap, jobs, availableJobs, servicesOK, employed, supP, supW, useP: supP - remP, useW: supW - remW, utilities: utilityNotices({list,supP,supW}), demand, val, svc, poll };
   list.forEach(b => { b.t._ = b; });
 }
 function cityBuildings() {
@@ -11353,17 +11360,21 @@ function drawRotor(ctx, x, y, scale, angle, mirror, shade) {
         .map(([r,t])=>[r*dx-t*dy,r*dy+t*dx]);
       ctx.fillStyle=colour;
       const ys=corners.map(p=>p[1]);
-      for(let y=Math.ceil(Math.min(...ys));y<Math.max(...ys);y++){
-        const hits=[];
+      const lastRow=Math.max(...ys);
+      ctx.beginPath();
+      for(let y=Math.ceil(Math.min(...ys));y<lastRow;y++){
+        let left=Infinity,right=-Infinity;
         for(let i=0;i<4;i++){
           const [ax,ay]=corners[i],[bx,by]=corners[(i+1)%4];
-          if((ay<=y&&y<by)||(by<=y&&y<ay))hits.push(ax+(y-ay)*(bx-ax)/(by-ay));
+          if((ay<=y&&y<by)||(by<=y&&y<ay)){
+            const hit=ax+(y-ay)*(bx-ax)/(by-ay);
+            left=Math.min(left,hit);right=Math.max(right,hit);
+          }
         }
-        if(hits.length===2){
-          const left=Math.ceil(Math.min(...hits)),right=Math.floor(Math.max(...hits));
-          if(right>=left)ctx.fillRect(left,y,right-left+1,1);
-        }
+        const first=Math.ceil(left),last=Math.floor(right);
+        if(last>=first)ctx.rect(first,y,last-first+1,1);
       }
+      ctx.fill();
     }
     const half=r=>7-(r-4)*.075, bottom=r=>-half(r);
     strip(3,65,bottom,half,light);
@@ -12042,20 +12053,34 @@ function drawStreetLamp(lamp,ground,strength){
   }
   paintStreetPole(c,base,P(x-dx*.19,y-dy*.19),z,T,strength?'#ffe4ad':T('#bfd0c8'));
 }
+// The two projected pitches repeat along every street, at every camera zoom.
+const streetPolePaths=new Map();
 function paintStreetPole(c,base,arm,z,tint,bulb){
-  const sign=Math.sign(arm.x-base.x), rise=(arm.y-base.y)/z;
-  c.save();c.translate(base.x,base.y);c.scale(sign*z,z);
-  function shape(points,colour){
-    c.fillStyle=colour;c.beginPath();
-    points.forEach(([x,y],n)=>n?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();
+  const sign=Math.sign(arm.x-base.x),rise=Math.round((arm.y-base.y)/z*10000)/10000;
+  let paths=streetPolePaths.get(rise);
+  if(!paths){
+    function shape(points){
+      const path=new Path2D();
+      for(const [n,[x,y]] of points.entries())if(n)path.lineTo(x,y);else path.moveTo(x,y);
+      path.closePath();return path;
+    }
+    paths={
+      base:shape([[-2,0],[0,-1],[3,0],[1,1.2]]),
+      post:shape([[-1,0],[-1,-21],[0,-23],[3,-25],[8,-26+rise],[8,-25+rise],[3,-24],[.65,-21],[.65,0]]),
+      head:shape([[6,-26+rise],[10,-27+rise],[13,-26+rise],[14,-24.8+rise],[10,-24+rise],[6,-25+rise]]),
+      rim:shape([[6,-26+rise],[10,-27+rise],[12.6,-26.4+rise],[9,-25.6+rise]]),
+      lens:shape([[8,-25+rise],[13.5,-25+rise],[12,-24+rise],[9,-24+rise]])
+    };
+    streetPolePaths.set(rise,paths);
   }
-  shape([[-2,0],[0,-1],[3,0],[1,1.2]],tint('#747a76'));
-  shape([[-1,0],[-1,-21],[0,-23],[3,-25],[8,-26+rise],[8,-25+rise],[3,-24],[.65,-21],[.65,0]],tint('#596967'));
+  c.save();c.translate(base.x,base.y);c.scale(sign*z,z);
+  c.fillStyle=tint('#747a76');c.fill(paths.base);
+  c.fillStyle=tint('#596967');c.fill(paths.post);
   c.fillStyle=tint('#a7b0a8');c.fillRect(-.8,-20,.65,19);
   c.fillStyle=tint('#51625f');c.fillRect(-1.1,-4.5,1.9,4);
-  shape([[6,-26+rise],[10,-27+rise],[13,-26+rise],[14,-24.8+rise],[10,-24+rise],[6,-25+rise]],tint('#4e605f'));
-  shape([[6,-26+rise],[10,-27+rise],[12.6,-26.4+rise],[9,-25.6+rise]],tint('#9ba7a1'));
-  shape([[8,-25+rise],[13.5,-25+rise],[12,-24+rise],[9,-24+rise]],bulb);
+  c.fillStyle=tint('#4e605f');c.fill(paths.head);
+  c.fillStyle=tint('#9ba7a1');c.fill(paths.rim);
+  c.fillStyle=bulb;c.fill(paths.lens);
   c.restore();
 }
 function dropPassengers(stop){
@@ -12880,7 +12905,13 @@ function render() {
     const centre=P(o.i+bw/2,o.j+bh/2),padX=(16*(bw+bh)+80)*V.z,padY=(8*(bw+bh)+80)*V.z;
     if(centre.x+padX<0||centre.x-padX>W||centre.y+padY<0||centre.y-padY-360*V.z>H)return;
     const sb=spriteBox(o.i,o.j,o.t.id,o.t.turned||0,o.t);
-    if(sb&&!sb.sp.rotor&&(sb.x+sb.w < -4||sb.x>W+4||sb.y+sb.h < -4||sb.y>H+4))return;
+    if(sb&&(sb.x+sb.w < -4||sb.x>W+4||sb.y+sb.h < -4||sb.y>H+4)){
+      // Blades extend beyond the tower sprite. Keep them until the entire sweep is offscreen.
+      const hub=sb.sp.rotor;
+      if(!hub)return;
+      const x=sb.x+(sb.mir?sb.sp.w-hub.x:hub.x)*sb.s,y=sb.y+hub.y*sb.s,r=69*sb.s;
+      if(x+r < -4||x-r>W+4||y+r < -4||y-r>H+4)return;
+    }
     if(isDriveShop(o.t.id)){V.ctx.save();if(fadedBuildings())V.ctx.globalAlpha*=.22;drawShopLayer(o.i,o.j,o.t.id,o.t.turned,'shell');V.ctx.restore();}
     else if (fadedBuildings()) { V.ctx.save(); V.ctx.globalAlpha = .22; drawBuilding(o.i,o.j,o.t.id,o.t.turned,o.t,sb); V.ctx.restore(); }
     else drawBuilding(o.i,o.j,o.t.id,o.t.turned,o.t,sb);
@@ -13459,11 +13490,10 @@ function iconCanvas(kind, tier, px) { const cvs = document.createElement('canvas
 function paintStaticIcons() {
   document.querySelectorAll('canvas[data-icon]').forEach(cvs => { const c = cvs.getContext('2d'); const s = cvs.width; c.clearRect(0, 0, s, cvs.height); drawIcon(c, cvs.dataset.icon, s / 2, cvs.height / 2, s * (cvs.dataset.icon === 'crate' ? .9 : 1), cvs.dataset.tier || 'steel'); });
 }
-let PXV = null;
 function paintNewIcons() { document.querySelectorAll('canvas[data-icon]:not([data-p])').forEach(cvs => { cvs.setAttribute('data-p', '1'); const c = cvs.getContext('2d'); const s = cvs.width; c.clearRect(0, 0, s, cvs.height); drawIcon(c, cvs.dataset.icon, s / 2, cvs.height / 2, s * (cvs.dataset.icon === 'crate' ? .9 : 1), cvs.dataset.tier || 'steel'); }); }
 function txt(c, s, x, y, size, fill) {
   const doit = cc => { cc.font = `400 ${size}px 'VT323', monospace`; cc.textAlign = 'center'; cc.textBaseline = 'middle'; cc.lineJoin = 'miter'; cc.lineWidth = Math.max(2, size / 4); cc.strokeStyle = '#15122E'; cc.strokeText(s, x, y); cc.fillStyle = fill || '#FFFFFF'; cc.fillText(s, x, y); };
-  if (TXTQ) TXTQ.push(() => doit(PXV)); else doit(c);
+  if (TXTQ) TXTQ.push(doit); else doit(c);
 }
 
 /* ================= HUD ================= */
@@ -13474,11 +13504,8 @@ function stockPriceLabel(action,cost) {
   const rush = action === 'Rush';
   return `${action} for ${cost.toLocaleString('en-AU')} <canvas data-icon="${rush ? 'dosh' : 'cash'}" width="32" height="32" style="width:16px;height:16px;vertical-align:middle" role="img" aria-label="${rush ? 'dosh' : 'coins'}"></canvas>`;
 }
-function updateStockLabel(button,action,cost,empty) {
-  if (button.dataset.cost === String(cost)) return;
-  button.dataset.cost = cost;
-  button.innerHTML = cost ? stockPriceLabel(action,cost) : empty;
-  if (cost) paintNewIcons();
+function setHUDAttribute(el,name,value) {
+  if(el.getAttribute(name)!==value)el.setAttribute(name,value);
 }
 const cityClockFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 function updateHUD() {
@@ -13486,14 +13513,18 @@ function updateHUD() {
   if(sheet||mg||cityRoom)return;
   const restockButton=$('#rsAll');
   setText(restockButton,'restock');
-  const restockAvailable=depotPlan(now()).queue.length>0;
-  restockButton.setAttribute('aria-label',restockAvailable?'Restock businesses':'No businesses need restocking');
-  restockButton.disabled=!restockAvailable;
-  const rushButton = $('#rushAll'), rushPrice = pendingRush(now()).cost;
-  updateStockLabel(rushButton,'Rush',rushPrice,'No deliveries to rush');
-  rushButton.setAttribute('aria-label',rushPrice?'Rush deliveries for '+rushPrice+' dosh':'No deliveries to rush');
-  rushButton.textContent=rushPrice?'rush '+fmt(rushPrice):'rush';
-  rushButton.disabled = !rushPrice || S.stars < rushPrice;
+  const stockTime=now();
+  const restockAvailable=D.list.some(b=>needsRestock(b,stockTime));
+  setHUDAttribute(restockButton,'aria-label',restockAvailable?'Restock businesses':'No businesses need restocking');
+  if(restockButton.disabled!==!restockAvailable)restockButton.disabled=!restockAvailable;
+  const rushButton = $('#rushAll'), rushPrice = pendingRushCost(stockTime);
+  if(rushButton.dataset.cost!==String(rushPrice)){
+    rushButton.dataset.cost=rushPrice;
+    setHUDAttribute(rushButton,'aria-label',rushPrice?'Rush deliveries for '+rushPrice+' dosh':'No deliveries to rush');
+    setText(rushButton,rushPrice?'rush '+fmt(rushPrice):'rush');
+  }
+  const rushDisabled=!rushPrice || S.stars < rushPrice;
+  if(rushButton.disabled!==rushDisabled)rushButton.disabled=rushDisabled;
   setText($('#voucherCount'), S.restockVouchers || 0);
   setText(hud.lvl, S.level); setText($('#cpmValue'), fmt(D.cpm || 0));
   const targetXP = need(S.level);
@@ -13507,19 +13538,22 @@ function updateHUD() {
   const kind = SK.alt > -.8 ? 'sun' : 'moon';
   if (kind !== lastClockKind) { lastClockKind = kind; const c = $('#clockIcon').getContext('2d'); c.clearRect(0, 0, 36, 36); drawIcon(c, kind, 18, 18, 28); }
   if (lastFace !== 9) { lastFace = 9; const c = $('#faceIcon').getContext('2d'); c.clearRect(0, 0, 56, 56); drawIcon(c, 'info', 28, 28, 56); }
-  const count = cityIssues().length;
+  let count=0;
+  for(const building of D.list)if(buildingIssue(building,stockTime))count++;
   const utilities=D.utilities;
   const gridRows=cityGridRows(cityNeedsStats());
   const giftReady=pendingOwnerGifts.length>0;
   const label = ['City info',...gridRows.map(([name,load])=>name+' '+utilityLoadText(load)),giftReady?'Gift message ready':''].filter(Boolean).join(' · ');
-  $('#cityWarning').hidden=!(utilities.power||utilities.water);
+  const warning=$('#cityWarning'), warningHidden=!(utilities.power||utilities.water);
+  if(warning.hidden!==warningHidden)warning.hidden=warningHidden;
   dot($('#giftNotice'),giftReady);
   setText($('#advT'), String(count));
-  $('#advisor').hidden=false;
+  const advisor=$('#advisor');
+  if(advisor.hidden)advisor.hidden=false;
   setText($('#advS'), '');
-  $('#advisor').setAttribute('aria-label', label);
-  $('#advisor').title=label;
-  $('#advisor').setAttribute('aria-expanded', String(cityNeedsOpen));
+  setHUDAttribute(advisor,'aria-label',label);
+  setHUDAttribute(advisor,'title',label);
+  setHUDAttribute(advisor,'aria-expanded',String(cityNeedsOpen));
 
   const context=notificationContext();
   const previous=JSON.stringify(S.menuNoticeState);
@@ -13532,26 +13566,28 @@ function updateHUD() {
   dot($('#dotMkt'), notices.shop);
   for(const [page,ready] of Object.entries({wheel:notices.wheel,tasks:notices.tasks,crates:notices.crates,market:notices.shop})){
     const button=$('#nav [data-open="'+page+'"]');
-    button.setAttribute('aria-description',ready?({wheel:'New wheelspin vouchers',tasks:'Rewards ready to claim',crates:'New crates or crate available',market:'Free item ready to claim'})[page]:'');
+    setHUDAttribute(button,'aria-description',ready?({wheel:'New wheelspin vouchers',tasks:'Rewards ready to claim',crates:'New crates or crate available',market:'Free item ready to claim'})[page]:'');
   }
 }
 let cityNeedsOpen = false;
 let managingProperty = false;
+function buildingIssue(b,at){
+  if(!b.ok)return 'road access';
+  const power=b.d.pw&&!b.pow,water=b.d.wa&&!b.wat;
+  if(power&&water)return 'power and water';
+  if(power)return 'power';
+  if(water)return 'water';
+  if(!isBiz(b.d))return '';
+  if(!b.workers)return 'workers';
+  const product=ensureProds(b.t)[0];
+  return product.s<=at&&!product.o?'stock':'';
+}
 function cityIssues(){
   const issues=[];
+  const at=now();
   for(const b of D.list){
-    const missing=[];
-    if(!b.ok)missing.push('road access');
-    else {
-      if(b.d.pw && !b.pow)missing.push('power');
-      if(b.d.wa && !b.wat)missing.push('water');
-    }
-    if(missing.length)issues.push({b,reason:missing.join(' and '),rank:0});
-    else if(isBiz(b.d)){
-      if(!b.workers)issues.push({b,reason:'workers',rank:1});
-      else if(ensureProds(b.t).slice(0,b.workers).every(p=>p.s<=now()&&!p.o))
-        issues.push({b,reason:'stock',rank:2});
-    }
+    const reason=buildingIssue(b,at);
+    if(reason)issues.push({b,reason,rank:reason==='stock'?2:reason==='workers'?1:0});
   }
   return issues.sort((a,b)=>a.rank-b.rank);
 }
@@ -13664,7 +13700,7 @@ function acknowledgeMenuNotice(page){
   save();hudDirty=true;
 }
 function dot(el, available) {
-  el.hidden = !available;
+  if(el.hidden!==!available)el.hidden=!available;
   setText(el, '');
 }
 function layoutUI() {
@@ -14017,16 +14053,25 @@ function openMenuSettings(section,trigger){
   const control=section==='account'?sheetBody.querySelector('[data-act="saveCityNow"]'):sheetBody.querySelector('[data-act="sound"]');
   control?.focus({preventScroll:true});control?.closest('.sect')?.scrollIntoView({block:'start'});
 }
-function closeSheet() { snd('close'); document.body.classList.remove('sheet-open'); sheet = null; buildTarget = null; sheetEl.classList.remove('open'); scrim.classList.remove('open'); syncPageChrome(null); renderCard(true);
+function closeSheet() { snd('close'); document.body.classList.remove('sheet-open'); sheet = null; buildTarget = null; sheetEl.classList.remove('open'); scrim.classList.remove('open'); syncPageChrome(null); renderCard(true); queueCityFrame();
  if(menuSheetTrigger){cityMenu.hidden=false;menuSheetTrigger.focus();menuSheetTrigger=null;}
 }
 scrim.addEventListener('click', closeSheet);
-function sheetKey() {
+function ownedBuildingCounts(){
+  const counts=new Map();
+  for(const tile of S.tiles)if(tile)counts.set(tile.id,(counts.get(tile.id)||0)+1);
+  for(const entry of S.storedBuildings||[]){
+    const id=entry.building?.id;
+    if(id)counts.set(id,(counts.get(id)||0)+1);
+  }
+  return counts;
+}
+function sheetKey(owned) {
   if(sheet==='depot')return depotHTML();
   if (sheet === 'build') {
     const grid=buildTab==='util'?[D.utilities.powerDemand,D.supP,D.utilities.waterDemand,D.supW]:null;
     const ids=(BUILD_TABS.find(tab=>tab[0]===buildTab)||BUILD_TABS[0])[2];
-    return JSON.stringify([buildTab,S.level,grid,ids.map(id=>{const cost=costOf(id);return [id,cost,S.cash>=cost,buildingLimitMessage(id)];}),S.items]);
+    return JSON.stringify([buildTab,S.level,grid,ids.map(id=>{const cost=costOf(id,owned && (owned.get(id)||0));return [id,cost,S.cash>=cost,buildingLimitMessage(id)];}),S.items]);
   }
   if (sheet === 'bag') return (S.storedBuildings?.length || 0) + '|' + JSON.stringify([S.shopItems,S.coinBoostTokens,S.restockVouchers,choosingVoucher?voucherChoicesHTML():'']);
   if(sheet==='tasks'){
@@ -14034,7 +14079,7 @@ function sheetKey() {
     const tasks=(S.dailyGenerated?.tasks || []).map(t=>[t.key,fmt(t.progress),Math.floor(t.progress / t.target * 100),t.claimed,t.progress>=t.target]);
     return JSON.stringify([tasks,loginRewardState()]);
   }
-  if (sheet === 'settings') return String(S.sound !== false) + '|' + rewardSoundEnabled() + '|' + showFPS + '|' + LOC.src + '|' + resetArm;
+  if (sheet === 'settings') return String(S.sound !== false) + '|' + rewardSoundEnabled() + '|' + showFPS + '|' + batterySaver + '|' + LOC.src + '|' + resetArm;
   return '';
 }
 const sheetPages = {
@@ -14072,10 +14117,11 @@ function updateSheetHeader(){
 function renderSheet(force) {
   if (!sheet) return;
   updateSheetHeader();
-  const k = sheetKey(); if (!force && k === sheetKeyVal) return; sheetKeyVal = k;
+  const owned=sheet==='build'?ownedBuildingCounts():null;
+  const k = sheetKey(owned); if (!force && k === sheetKeyVal) return; sheetKeyVal = k;
   document.getElementById('sheet').dataset.view = sheet;
   const showLoginSchedule = sheet==='tasks' && sheetBody.querySelector('[data-login-schedule]')?.open;
-  const html = sheet === 'depot' ? k : sheet === 'bag' ? itemBagHTML() : sheet === 'build' ? buildHTML() : sheet === 'settings' ? settingsHTML() : tasksHTML();
+  const html = sheet === 'depot' ? k : sheet === 'bag' ? itemBagHTML() : sheet === 'build' ? buildHTML(owned) : sheet === 'settings' ? settingsHTML() : tasksHTML();
   if (!force && (sheet==='tasks' || sheet==='depot')) refreshPanelMarkup(sheetBody,html);
   else sheetBody.innerHTML = html;
   const schedule=sheetBody.querySelector('[data-login-schedule]');
@@ -14214,7 +14260,7 @@ function useCoinBoost() {
   changed(); save(); updateHUD(); renderSheet(true); snd('confirm');
   toast('2× coins · '+min+' minutes added');
 }
-function buildHTML() {
+function buildHTML(owned) {
   let h = (S.tut && tutStep() && tutStep().build ? `<div class="tut-build-tip">TUTORIAL ${S.tut.step+1}/${TUT.length} · ${tutStep().t} — follow the yellow highlight</div>` : '') + `<div class="tabs" role="group" aria-label="Building types">${BUILD_TABS.map(([k, l]) => `<button class="pixel-btn pb sm" data-act="tab" data-tab="${k}" aria-pressed="${buildTab === k}">${l}</button>`).join('')}</div>`;
   if (buildTarget) h += `<p class="note">Building on the plot you picked.</p>`;
   const tab0 = BUILD_TABS.find(t => t[0] === buildTab) || BUILD_TABS[0]; const tab = tab0;
@@ -14228,7 +14274,7 @@ function buildHTML() {
   h += '<div class="grid2">';
   const visibleIds = buildTab === 'items' ? tab[2].filter(id => (S.shopItems && S.shopItems[id] || 0) > 0) : tab[2];
   const item = buildTab === 'items';
-  const cards = visibleIds.filter(id=>id!=='road'&&modelReady(id)).map(id => ({id, cost: item ? 0 : costOf(id)}));
+  const cards = visibleIds.filter(id=>id!=='road'&&modelReady(id)).map(id => ({id, cost: item ? 0 : costOf(id,owned && (owned.get(id)||0))}));
   cards.sort((a,b)=>{
     if(buildTab==='services'&&(a.id==='hall'||b.id==='hall'))return Number(b.id==='hall')-Number(a.id==='hall');
     if(buildTab==='businesses'||buildTab==='homes'){
@@ -14395,8 +14441,11 @@ function tasksHTML() {
     <div class="mission-list">${rows||'<p>No tasks available.</p>'}</div>${previousRewards}</div>`;
 }
 const FPS_DISPLAY_SETTING="bit-burbs:show-fps";
+const BATTERY_SAVER_SETTING="bit-burbs:battery-saver";
 let showFPS=true;
+let batterySaver=false;
 try{showFPS=localStorage.getItem(FPS_DISPLAY_SETTING)!=="off";}catch{}
+try{batterySaver=localStorage.getItem(BATTERY_SAVER_SETTING)==="on";}catch{}
 function setFPSVisibility(visible){
   showFPS=!!visible;
   document.getElementById("fpsCounter").hidden=!showFPS;
@@ -14444,7 +14493,9 @@ function settingsHTML() {
   h+='<div class="sect"><h3>Game settings</h3>'+
     toggle('sound','Game sounds',S.sound!==false)+
     toggle('rewardSound','Reward sound effects',rewardSoundEnabled())+
-    toggle('fps','FPS counter',showFPS)+'</div>';
+    toggle('fps','FPS counter',showFPS)+
+    toggle('batterySaver','Battery saver',batterySaver)+
+    '<p class="note">Limits city animation to 30 fps while the camera is still.</p></div>';
   h+=`<div class="sect"><h3>Daylight schedule</h3>
     <p class="note">Daylight from 6 am to 6 pm · device local time</p>
     <p class="note">Local time <span data-profile-clock></span></p>
@@ -14508,6 +14559,11 @@ sheetEl.addEventListener('click', e => {
     snd('toggle');changed();save();renderSheet(true);return;
   }
   if (a === 'fps') { setFPSVisibility(!showFPS); snd('toggle'); sheetKeyVal = ''; renderSheet(true); return; }
+  if (a === 'batterySaver') {
+    batterySaver=!batterySaver;
+    try{localStorage.setItem(BATTERY_SAVER_SETTING,batterySaver?'on':'off');}catch{}
+    snd('toggle');renderSheet(true);return;
+  }
   else if (a === 'loginReward') claimLoginReward();
   else if (a === 'dclaim') {
     const key=b.dataset.k;
@@ -14663,6 +14719,7 @@ function closeCityRoom(session){
   window.BBCityRoom=null;
   session.frame.contentWindow.dispatchEvent(new Event('bb-room-close'));
   session.dialog.close();
+  resumeCityFrames();
   if(history.state?.bitBurbsRoom===session.tag){
     returningToCity=true;
     history.back();
@@ -14714,6 +14771,7 @@ function openCityExchange(room='vault',historyTag){
   session.trigger=document.activeElement;
   session.closeRequested=false;
   cityRoom=session;
+  pauseCityFrames();
   // Start saving on entry so a tap can join this save, and later actions reuse it.
   // Recovery must read the server before uploading any uncertain local snapshot.
   if(!session.needsRecovery&&!cityConflict){
@@ -15057,12 +15115,48 @@ function drawWheelInner(cvs) {
   }
   wheelLastPeg = peg;
   wheelFlap = wheelAnim ? wheelFlap * .8 : 0;
+  const bulbPhase = Math.floor(t / (wheelAnim ? 90 : 300)) % 2;
+  // Keep labels at the output resolution. Wait for the wheel font before storing them.
+  const buffer = PXC.get(cvs);
+  const cacheIdle = !wheelAnim && document.fonts?.check("12px 'VT323'");
+  if (cacheIdle) {
+    let face = buffer.wheelFace;
+    if (!face || face.angle !== ang || face.phase !== bulbPhase ||
+        face.canvas.width !== cvs.width || face.canvas.height !== cvs.height) {
+      const layer = face?.canvas || document.createElement('canvas');
+      if (layer.width !== cvs.width) layer.width = cvs.width;
+      if (layer.height !== cvs.height) layer.height = cvs.height;
+      drawWheelRim(c, cx, cy, R);
+      drawWheelPrizes(c, cx, cy, R, ang);
+      drawWheelTrim(c, cx, cy, R, bulbPhase);
+      pxEnd(cvs, layer);
+      buffer.wheelFace = { canvas: layer, angle: ang, phase: bulbPhase };
+      pxBegin(cvs, WS, WS);
+    }
+  }
   c.save(); c.translate(cx, cy); c.rotate(t / 6000);
   for (let k = 0; k < 16; k++) { c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, WS, k * Math.PI / 8, k * Math.PI / 8 + Math.PI / 16); c.closePath(); c.fillStyle = 'rgba(255,255,255,.06)'; c.fill(); }
   c.restore();
+  drawWheelRim(c, cx, cy, R);
+  if (!cacheIdle) drawWheelPrizes(c, cx, cy, R, ang);
+  drawWheelTrim(c, cx, cy, R, bulbPhase);
+  if (cacheIdle) {
+    pxEnd(cvs);
+    const output = cvs.getContext('2d');
+    // The solid interior can be copied exactly. Draw its translucent edges against the live rays.
+    output.save();
+    output.beginPath(); output.arc(cx, cy, R + 8, 0, TAU); output.clip();
+    output.setTransform(1, 0, 0, 1, 0, 0);
+    output.drawImage(buffer.wheelFace.canvas, 0, 0);
+    output.restore();
+  }
+}
+function drawWheelRim(c, cx, cy, R) {
   c.beginPath(); c.arc(cx, cy, R + 16, 0, TAU); c.fillStyle = '#B86A06'; c.fill();
   c.beginPath(); c.arc(cx, cy, R + 12, 0, TAU); c.fillStyle = '#F2A51C'; c.fill();
   c.beginPath(); c.arc(cx - 2, cy - 2, R + 9, Math.PI * 1.05, Math.PI * 1.6); c.lineWidth = 3; c.strokeStyle = '#FFF2A8'; c.stroke();
+}
+function drawWheelPrizes(c, cx, cy, R, ang) {
   WHEEL_SECTIONS.forEach((w, k) => {
     const a0 = -Math.PI / 2 + k * WHEEL_SPAN + ang, a1 = a0 + WHEEL_SPAN;
     c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a0, a1); c.closePath(); c.fillStyle = w.c; c.fill();
@@ -15085,7 +15179,9 @@ function drawWheelInner(cvs) {
     c.fillStyle = '#FFFFFF';
     c.fillRect(x - 3, y - 3, 5, 5);
   }
-  for (let k = 0; k < 24; k++) { const a = k * TAU / 24; const on = (Math.floor(t / (wheelAnim ? 90 : 300)) + k) % 2 === 0; const bx = cx + Math.cos(a) * (R + 9), by = cy + Math.sin(a) * (R + 9); c.fillStyle = '#15122E'; c.fillRect(bx - 4, by - 4, 8, 8); c.fillStyle = on ? '#FFFBE0' : '#FF5FA2'; c.fillRect(bx - 3, by - 3, 6, 6); }
+}
+function drawWheelTrim(c, cx, cy, R, bulbPhase) {
+  for (let k = 0; k < 24; k++) { const a = k * TAU / 24; const on = (bulbPhase + k) % 2 === 0; const bx = cx + Math.cos(a) * (R + 9), by = cy + Math.sin(a) * (R + 9); c.fillStyle = '#15122E'; c.fillRect(bx - 4, by - 4, 8, 8); c.fillStyle = on ? '#FFFBE0' : '#FF5FA2'; c.fillRect(bx - 3, by - 3, 6, 6); }
   c.beginPath(); c.arc(cx, cy, 22, 0, TAU); c.fillStyle = '#15122E'; c.fill();
   c.beginPath(); c.arc(cx, cy, 18, 0, TAU); c.fillStyle = '#F2A51C'; c.fill();
   c.beginPath(); c.arc(cx - 3, cy - 3, 8, 0, TAU); c.fillStyle = '#FFE07A'; c.fill();
@@ -15145,7 +15241,9 @@ function marketStock() {
   return { next: w.next, week: w.seed, day, nextDaily };
 }
 function nextDailyReset(at) {
-  return Date.parse(Core.cycle(at)+'T08:00:00Z') + 86400000;
+  // The market and economy day rolls over at 08:00 UTC, year-round.
+  const resetOffset = 8 * 3600000, day = 86400000;
+  return (Math.floor((at - resetOffset) / day) + 1) * day + resetOffset;
 }
 function localDailyResetTime() {
   return cityClockFormat.format(nextDailyReset(now()));
@@ -15543,30 +15641,29 @@ const homeBuildPrices = {
   3:900, 5:2500, 6:3500, 7:5000, 8:7000, 10:10000, 12:15000,
   30:33000, 48:60000
 };
-function costOf(id) {
+function costOf(id,owned) {
   if(id==='road'||parkSizes[id]||isStop(id))return 0;
   const schedule = BUILDING_QUOTES[id];
   if (!schedule) return 0;
   if (schedule.purchases.length === 1) return schedule.first;
-  return Math.min(schedule.purchases[stopCount(id,true)] ?? Infinity, schedule.ceiling ?? Infinity);
+  return Math.min(schedule.purchases[owned??stopCount(id,true)] ?? Infinity, schedule.ceiling ?? Infinity);
 }
 function rushCost(t,k,tn){return Math.max(0,Math.ceil((t.pr[k].o-tn)/(20 * 60000)));}
-function pendingRush(tn) {
-  const orders = [];
+function pendingRushCost(tn,orders) {
   let cost = 0;
   for (const b of D.list) {
     if (!isBiz(b.d) || !b.t.pr) continue;
     b.t.pr.forEach((p,k) => {
       if (p.o > tn) {
-        orders.push([b.t,p,k]);
+        if(orders)orders.push([b.t,p,k]);
         cost += rushCost(b.t,k,tn);
       }
     });
   }
-  return { orders, cost: cost ? Math.max(1,Math.round(cost*.75)) : 0 };
+  return cost ? Math.max(1,Math.round(cost*.75)) : 0;
 }
 function rushAll(quoted) {
-  const tn = now(), { orders, cost } = pendingRush(tn);
+  const tn=now(),orders=[],cost=pendingRushCost(tn,orders);
   if (!cost || quoted !== cost || S.stars < cost) { updateHUD(); return; }
   S.stars -= cost;
   for (const [t,p,k] of orders) rushDelivery(t,p,k,tn);
@@ -15686,9 +15783,10 @@ function restockBiz(b,tn=now()){
   const plan=depotPlan(tn,b.j*N+b.i);
   return manualRestock(plan.fee,b.j*N+b.i)?plan.selected.length:0;
 }
-function businessesToRestock(tn=now()){
-  return D.list.filter(b=>isBiz(b.d)&&b.workers&&!whyNot(b)&&
-    ensureProds(b.t).some((p,k)=>k<b.workers&&!p.o&&p.s<=tn));
+function needsRestock(b,tn){
+  if(!isBiz(b.d)||!b.workers||whyNot(b))return false;
+  const product=ensureProds(b.t)[0];
+  return !product.o&&product.s<=tn;
 }
 function productRestockCost(t,k){const p=ECON[t.id];return p?Core.fee(DEFS[t.id],t,t._?.employees??0,p,businessRates):0;}
 function restockCost(businesses, tn = now()) {
@@ -16209,8 +16307,68 @@ function sampleFPS(t){
   const elapsed=t-fpsStart;
   if(elapsed>=1000){fpsCounter.textContent=Math.round(fpsFrames*1000/elapsed)+' fps';fpsStart=t;fpsFrames=0;}
 }
-document.addEventListener('visibilitychange',()=>{fpsStart=null;fpsFrames=0;last=performance.now();});
+let cityFrameRequest=null,cityFrameTimer=null,nextSaverFrame=0;
+let saverSimulationTimer=null,lastSaverTick=0;
+const saverFrameMs=1000/30;
+function stopSaverSimulation(){
+  if(saverSimulationTimer!==null)clearInterval(saverSimulationTimer);
+  saverSimulationTimer=null;
+}
+function advanceCitySimulation(dt,t){
+  const independent=batterySaver&&!sheet&&!mg;
+  if(saverSimulationTimer!==null){
+    if(independent)return;
+    dt=clamp((t-lastSaverTick)/1000,0,.1);
+    stopSaverSimulation();
+  }
+  simulationAcc+=dt;
+  if(simulationAcc>=.05){tick(simulationAcc);simulationAcc=0;}
+  if(independent){
+    // Keep earnings and XP on their 50 ms clock regardless of display cadence.
+    lastSaverTick=t-simulationAcc*1000;simulationAcc=0;
+    saverSimulationTimer=setInterval(()=>{
+      const at=performance.now();
+      tick(clamp((at-lastSaverTick)/1000,0,.1));lastSaverTick=at;
+    },50);
+  }
+}
+function useSaverCadence(){
+  return batterySaver&&!sheet&&!mg&&!pointers.size&&!camAnim&&!zoomAnim&&!parts.length&&!bigWin&&!fx._on;
+}
+function queueCityFrame(){
+  if(document.hidden||cityHandedToExchange||cityRoom||cityFrameRequest!==null)return;
+  if(cityFrameTimer!==null){clearTimeout(cityFrameTimer);cityFrameTimer=null;}
+  cityFrameRequest=requestAnimationFrame(frame);
+}
+function pauseCityFrames(){
+  if(cityFrameRequest!==null)cancelAnimationFrame(cityFrameRequest);
+  if(cityFrameTimer!==null)clearTimeout(cityFrameTimer);
+  stopSaverSimulation();
+  cityFrameRequest=null;cityFrameTimer=null;nextSaverFrame=0;serviceClock=null;
+  fpsStart=null;fpsFrames=0;
+}
+function resumeCityFrames(){
+  last=performance.now();skyAcc=10;
+  queueCityFrame();
+}
+function scheduleSaverFrame(){
+  // A stationary camera needs one wake per rendered frame even on a ProMotion display.
+  cityFrameTimer=setTimeout(()=>frame(performance.now()),Math.max(0,Math.ceil(nextSaverFrame-performance.now())));
+}
+function wakeForMapInput(){
+  if(batterySaver){nextSaverFrame=0;queueCityFrame();}
+}
+cv.addEventListener('pointerdown',wakeForMapInput,{passive:true});
+cv.addEventListener('wheel',wakeForMapInput,{passive:true});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)pauseCityFrames();else resumeCityFrames();
+});
+window.addEventListener('pagehide',pauseCityFrames);
+window.addEventListener('pageshow',event=>{if(event.persisted)resumeCityFrames();});
 function frame(t) {
+  cityFrameRequest=null;cityFrameTimer=null;
+  if(document.hidden||cityHandedToExchange||cityRoom){pauseCityFrames();return;}
+  if(useSaverCadence()&&t+.5<nextSaverFrame){scheduleSaverFrame();return;}
   try{runFrame(t);}
   catch(error){
     console.error('City frame failed',error);
@@ -16220,14 +16378,10 @@ function frame(t) {
 function runFrame(t) {
   updateRoadHandles();
   lightsOn=lightsOnAt(new Date().getHours());
-  const dt = Math.min(.1, (t - last) / 1000); last = t;
+  const dt = clamp((t - last) / 1000,0,.1); last = t;
   if (camAnim) { const e = Math.min(1, (t - camAnim.t0) / 450); const k = 1 - Math.pow(1 - e, 3); V.cx = camAnim.sx + (camAnim.tx - camAnim.sx) * k; V.cy = camAnim.sy + (camAnim.ty - camAnim.sy) * k; if (e >= 1) camAnim = null; }
   skyAcc += dt; if (skyAcc > 10) { skyAcc = 0; updateSky(); }
-  // Covered city work competes with the reels and changes the snapshot between purchases.
-  // The economy ledger catches up from real time when the city is visible again.
-  if (document.hidden||cityHandedToExchange||cityRoom) { serviceClock=null;requestAnimationFrame(frame); return; }
-  simulationAcc += dt;
-  if (simulationAcc >= .05) { tick(simulationAcc); simulationAcc = 0; }
+  advanceCitySimulation(dt,t);
   const elapsed=serviceClock===null?0:Math.max(0,(t-serviceClock)/1000);
   serviceClock=t;
   serviceBuses(elapsed);
@@ -16240,14 +16394,27 @@ function runFrame(t) {
     render();
     warmCityArt();
   }
-  sampleFPS(t);
+  if(!sheet)sampleFPS(t);
+  else{fpsStart=null;fpsFrames=0;}
 
   if (mg === 'dice') drawBoard(); else if (mg === 'wheel') drawWheel(); else if (mg === 'crates') drawChestScene();
   drawFx();
   uiAcc += dt;
   if (uiAcc > .25 || hudDirty) { uiAcc = 0; hudDirty=false; updateHunt(); paintNewIcons(); updateHUD(); checkDaily(); showDaily(); renderCard(false); renderSheet(false); showBagNotice(); tutTick(); updateDiceUI(); updateWheelUI(); updateCrateUI(); updateMarketUI(); if (pendingLevel && !$('#modal').classList.contains('show')) showLevel(); }
   saveAcc += dt; if (saveAcc > 5 || (dirty && saveAcc > 1)) { saveAcc = 0; dirty = false; save(); }
-  requestAnimationFrame(frame);
+  // Static sheets still run the economy, buses, autosaves and HUD at their normal cadence.
+  if(cityFrameRequest!==null)return;
+  if(sheet&&!mg&&!parts.length&&!bigWin&&!fx._on){
+    nextSaverFrame=0;
+    cityFrameTimer=setTimeout(()=>frame(performance.now()),50);
+  }else if(useSaverCadence()){
+    // Carry the fractional deadline through timer rounding without replaying missed frames.
+    nextSaverFrame=Math.max(nextSaverFrame+saverFrameMs,t+saverFrameMs-1);
+    scheduleSaverFrame();
+  }else{
+    nextSaverFrame=0;
+    queueCityFrame();
+  }
 }
 
 /* ================= boot ================= */
@@ -16677,7 +16844,7 @@ for(const surface of [cv,mid,groundCanvas])surface.addEventListener('contextlost
 });
 document.body.classList.add('city-ready');
 if(namedPlay&&menuIntent==='account')openMenuSettings('account',menuAccount);
-requestAnimationFrame(frame);
+queueCityFrame();
 if(cityPresence){
   const actorIds=new WeakMap();
   let nextId=1;
