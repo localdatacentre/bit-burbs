@@ -63,7 +63,9 @@ assert.equal(map.staticScenery({renderObjects: [building]}, 0, 2, 0, 1).length, 
 let baked, paints = 0, placement;
 Object.assign(map, {
   PX: 1.5, DARK: 0, ISL: {}, placing: false, zoomAnim: {}, pinchC: null,
-  groundCanvas: {}, groundContext: {setTransform() {}, clearRect() {}},
+  groundCanvas: {}, groundSpare: {}, BBStreetArt: {bakes: 0},
+  groundContext: {setTransform() {}, clearRect() {}, save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, drawImage() {}},
+  groundSpareContext: {setTransform() {}, drawImage() {}, globalCompositeOperation: 'source-over'},
   groundBounds: () => ({left: 0, right: 0, top: 0, bottom: 0}), drawGround() {},
   drawCityFrontages() {}, drawRoadNetwork() { paints++; baked = {...map.V}; }
 });
@@ -104,6 +106,38 @@ assert.ok(paints < 20);
 map.pinchC = null;
 drawFrame();
 assert.equal(baked.z, map.V.z);
+
+// Panning slides the cached ground and paints only the strips that scroll in.
+{
+  const strips = [];
+  map.groundContext.rect = (x, y, w, h) => strips.push([x, y, w, h]);
+  const full = paints;
+  // The renderer snaps the camera to whole low-resolution pixels before drawing.
+  map.V.cx = Math.round(map.V.cx/map.PX)*map.PX; map.V.cy = Math.round(map.V.cy/map.PX)*map.PX;
+  map.zoomAnim = null; map.V.z *= 1.01; drawFrame();  // a fresh paint at the snapped camera
+  const start = baked.cx;
+  for (let n = 0; n < 40; n++) {
+    map.V.cx += 7.5; map.V.cy -= 3;  // whole multiples of PX
+    strips.length = 0;
+    drawFrame();
+    for (const [x, y, w, h] of strips) {
+      const canvas = placement[0];
+      assert.ok(x >= 0 && y >= 0 && x+w <= canvas.width && y+h <= canvas.height);
+      assert.ok(w < canvas.width || h < canvas.height, 'a pan never repaints the whole ground');
+    }
+  }
+  assert.ok(baked.cx > start, 'strips paint at the moving camera');
+  // Two strips per scroll at most, far fewer than one repaint per frame.
+  assert.ok(paints - full <= 2*8 && paints - full >= 2);
+  // A road re-bake during a scroll repaints everything with the new kerb pixels.
+  const roads = map.drawRoadNetwork;
+  map.drawRoadNetwork = () => { roads(); map.BBStreetArt.bakes++; };
+  strips.length = 0;
+  map.V.cx += 200;
+  drawFrame();
+  map.drawRoadNetwork = roads;
+  assert.ok(strips.some(([x, y, w, h]) => w === placement[0].width && h === placement[0].height));
+}
 console.log('PASS: sprite bounds, scenery invalidation, and ground coverage during camera gestures');
 
 // Raster facilities use an Image, while procedural models use a canvas.

@@ -390,6 +390,7 @@
   // Only the screen-sized region around the camera is cached, even on old saves
   // with roads at opposite corners of the island.
   const pixels = new WeakMap();
+  let bakes=0;
   function drawPixelLayers(ctx,surface,project,zoom,tint) {
     const o=project(0,0),x=project(1,0),y=project(0,1);
     const dx=x.x-o.x,dy=x.y-o.y,ex=y.x-o.x,ey=y.y-o.y;
@@ -414,27 +415,47 @@
     const bottom=Math.min(Math.ceil((ymax-o.y)/scale),(Math.max(...ys)+Math.max(...yt))*16+32);
     if(right<=left||bottom<=top)return;
     const key=orientation.join(',')+tint(materials.concrete);
-    const pad=48;
     let cache=pixels.get(surface);
     if(!cache || key!==cache.key || left<cache.left || top<cache.top || right>cache.right || bottom>cache.bottom){
+      // Bake well beyond the view so panning reuses one bake. Each bake reads
+      // the pixels back to snap them, which stalls a phone GPU, so it must be rare.
+      const viewWidth=right-left,viewHeight=bottom-top;
+      let pad=512;
+      while(pad>48&&(viewWidth+pad*2)*(viewHeight+pad*2)>4000000)pad>>=1;
+      pad=Math.max(48,pad);
+      const fx=[(Math.min(...xs)+Math.min(...xt))*32-64,(Math.max(...xs)+Math.max(...xt))*32+64];
+      const fy=[(Math.min(...ys)+Math.min(...yt))*16-32,(Math.max(...ys)+Math.max(...yt))*16+32];
+      // The bake never extends past the road footprint itself.
+      const bakeLeft=Math.max(left-pad,Math.min(left,fx[0])),bakeTop=Math.max(top-pad,Math.min(top,fy[0]));
+      const bakeRight=Math.min(right+pad,Math.max(right,fx[1])),bakeBottom=Math.min(bottom+pad,Math.max(bottom,fy[1]));
       // Detached full-map thumbnails or ultra-wide exports can have very large
       // inverse bounds. Use native paths instead of allocating a huge bitmap.
-      const width=right-left+pad*2,height=bottom-top+pad*2;
+      const width=bakeRight-bakeLeft,height=bakeBottom-bakeTop;
       if(width<=0 || height<=0 || width*height>5000000){
         drawMaterialLayers(ctx,surface,project,zoom,tint);return;
       }
-      const canvas=(typeof OffscreenCanvas!=='undefined')?new OffscreenCanvas(width,height):document.createElement('canvas');
-      if(canvas.width!==width)canvas.width=width;
-      if(canvas.height!==height)canvas.height=height;
-      const target=canvas.getContext('2d',{willReadFrequently:true});
+      const make=()=>(typeof OffscreenCanvas!=='undefined')?new OffscreenCanvas(width,height):document.createElement('canvas');
+      const scratch=make();
+      if(scratch.width!==width)scratch.width=width;
+      if(scratch.height!==height)scratch.height=height;
+      const target=scratch.getContext('2d',{willReadFrequently:true});
       if(!target){drawMaterialLayers(ctx,surface,project,zoom,tint);return;}
-      cache={key,canvas,left:left-pad,top:top-pad,right:right+pad,bottom:bottom+pad};
       const native=(i,j)=>({
-        x:(orientation[0]*i+orientation[2]*j)*32-cache.left,
-        y:(orientation[1]*i+orientation[3]*j)*16-cache.top
+        x:(orientation[0]*i+orientation[2]*j)*32-bakeLeft,
+        y:(orientation[1]*i+orientation[3]*j)*16-bakeTop
       });
       drawMaterialLayers(target,surface,native,1,tint);
       snapPixels(target,width,height,tint);
+      // Readback canvases live in CPU memory and are uploaded again on every
+      // draw. Keep the finished bake on an ordinary canvas the GPU can hold.
+      let canvas=scratch;
+      if(typeof document!=='undefined'||typeof OffscreenCanvas!=='undefined'){
+        const held=make();held.width=width;held.height=height;
+        const heldContext=held.getContext('2d');
+        if(heldContext){heldContext.drawImage(scratch,0,0);canvas=held;}
+      }
+      cache={key,canvas,left:bakeLeft,top:bakeTop,right:bakeRight,bottom:bakeBottom};
+      bakes++;
       pixels.set(surface,cache);
     }
     ctx.save();ctx.imageSmoothingEnabled=false;
@@ -468,6 +489,8 @@
   }
 
   const art={materials,pavementWidth,footpathColour,asphaltInset,junctionControl,assignJunctionControls,stopLine,yieldLine,makeRoadSurface,paintRoadSurface,drawThumb};
+  // Counts pixel bakes, so a cached picture can tell when kerb pixels were re-rasterised.
+  Object.defineProperty(art,'bakes',{get:()=>bakes});
   if(typeof module!=='undefined'&&module.exports)module.exports=art;
   else globalThis.BBStreetArt=art;
 })();
