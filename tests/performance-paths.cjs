@@ -66,7 +66,10 @@ vm.runInContext(html.slice(html.indexOf('let cityRequestSnapshot='),html.indexOf
   lightsOnAt:()=>true,camAnim:null,skyAcc:0,updateSky:noop,simulationAcc:0,
   tick:()=>ticks++,serviceBuses:noop,pumpRewardPopup:noop,updateWalkers:noop,updateWildlife:noop,updateCars:noop,
   render:()=>renders++,sampleFPS:noop,drawFx:noop,uiAcc:0,hudDirty:false,saveAcc:0,dirty:false,fpsStart:null,fpsFrames:0,
-  batterySaver:false,zoomAnim:null,pointers:new Map(),clamp:(x,min,max)=>Math.min(max,Math.max(min,x))
+  batterySaver:false,zoomAnim:null,pointers:new Map(),clamp:(x,min,max)=>Math.min(max,Math.max(min,x)),
+  // Main-only frame steps that this cadence test does not exercise.
+  updateRoadHandles:noop,warmCityArt:noop,cityMenu:{hidden:true},
+  cityFailed:message=>{throw Error(message);},console:{error:(m,e)=>{throw e;}}
  });
  vm.runInContext(html.slice(html.indexOf('let cityFrameRequest='),html.indexOf('/* ================= boot')),ctx);
  function run(queue,step){
