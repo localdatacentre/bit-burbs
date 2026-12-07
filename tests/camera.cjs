@@ -26,7 +26,7 @@ function element(id) {
 }
 const camera = {cx: 140, cy: -150, z: 2.8};
 const game = vm.createContext({
-  V: camera, cv: element('#game'), $: element, TW: 64, TH: 32, N: 192,
+  V: camera, cv: element('#game'), overlay: element('#gameOverlay'), $: element, TW: 64, TH: 32, N: 192,
   performance: {now: () => now}, setTimeout, clearTimeout,
   clamp: (n, min, max) => Math.min(max, Math.max(min, n)),
   window: {addEventListener() {}, navigator: {}, matchMedia: () => ({matches: false}),

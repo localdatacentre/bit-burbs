@@ -80,7 +80,7 @@ const html = fs.readFileSync('index.html','utf8');
   const start=html.indexOf('startCityPresence();',expires);
   assert(login>=0&&expires>login&&start>expires&&start<ready,'signed-in players report presence before the renderer is ready');
   const capture=html.slice(ready,html.indexOf("document.addEventListener('click'",ready));
-  for(const token of ["sample(traffic,'car')","sample(buses,'bus')","sample(walkers,'walker')","sample(wildlife,'wildlife')","worldImage(mid)"])assert(capture.includes(token),token);
+  for(const token of ["sample(traffic,'car')","sample(buses,'bus')","sample(walkers,'walker')","sample(wildlife,'wildlife')","worldImage(presenceWorld())"])assert(capture.includes(token),token);
   assert(capture.indexOf('cityPresence.refresh()')>capture.indexOf('presenceScene='),'city-ready immediately publishes the new scene');
   console.log('PASS: verified presence, watch-only frames, bounded cadence, room privacy, visibility, sequencing, cancellation and reconnect.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

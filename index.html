@@ -51,6 +51,7 @@ button:focus-visible{outline:3px solid #FFFFFF;outline-offset:2px}
 html,body{touch-action:manipulation}
 html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
 #game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated;filter:saturate(1.12) contrast(1.05) brightness(1.03)}
+#gameOverlay{position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none;filter:saturate(1.12) contrast(1.05) brightness(1.03)}
 
 /* pixel buttons */
 .pb{font-weight:600;font-size:16px;letter-spacing:.02em;min-height:44px;padding:0 14px;border:1px solid rgba(255,255,255,.07);border-radius:10px;color:#FFFFFF;cursor:pointer;background:linear-gradient(#4A84F2,#2F6FEB);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 6px rgba(0,0,0,.22);display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1.1;text-transform:none}
@@ -572,7 +573,7 @@ body.tut-on.sheet-open .sbody{padding-bottom:190px}
 }
 html,body{background:#111A17;color:var(--cream)}
 body{font-family:'VT323',system-ui,sans-serif}
-#game{filter:saturate(1.08) contrast(1.04) brightness(1.02)}
+#game,#gameOverlay{filter:saturate(1.08) contrast(1.04) brightness(1.02)}
 .pb,.pb.green{background:#34463D;color:#F0EBDD;border:1px solid #52685A;border-left:0;box-shadow:inset 0 1px rgba(255,255,255,.08),0 2px 0 #111A17;border-radius:0;clip-path:polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px));letter-spacing:.04em}
 .pb:active{background:#91AA78;color:#14201A;filter:none;transform:translateY(1px)}
 .pb.purple,.pb.teal,.pb.cream{background:#27352F;color:#DCDCCF;border-color:#45564C}
@@ -2653,7 +2654,11 @@ body::after{background:#243b5b!important}
 </style><style id="responsive-game-viewport">
 html{width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#243b5b}
 body{position:fixed!important;inset:auto!important;left:var(--app-left,0px)!important;top:var(--app-top,0px)!important;width:var(--app-width,100vw)!important;height:var(--app-height,100dvh)!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;transform:translateZ(0);background:#243b5b!important}
-#game{inset:0!important;width:100%!important;height:100%!important}
+#game,#gameOverlay{inset:0!important;width:100%!important;height:100%!important}
+.performance-modes{display:flex;gap:8px;margin:8px 0 4px}
+.performance-modes .pixel-btn{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.05;padding-top:6px;padding-bottom:6px}
+.performance-modes .pixel-btn span{font-size:.78em;opacity:.78}
+.performance-modes .pixel-btn[aria-pressed="true"]{background:#91AA78!important;color:#17211E!important}
 #hud{left:0!important;right:0!important;top:0!important;width:100%!important;box-sizing:border-box!important;padding-left:max(12px,env(safe-area-inset-left,0px))!important;padding-right:max(12px,env(safe-area-inset-right,0px))!important}
 #nav{left:0!important;right:0!important;bottom:0!important;width:100%!important;max-width:none!important;margin:0!important;border-radius:0!important;padding-left:max(10px,env(safe-area-inset-left,0px))!important;padding-right:max(10px,env(safe-area-inset-right,0px))!important;padding-bottom:max(10px,env(safe-area-inset-bottom,0px))!important}
 #advisor.pixel-btn{left:max(4px,env(safe-area-inset-left,0px))!important}
@@ -3062,6 +3067,7 @@ function cityFailed(message){
 <script src="./owner-gift.js?v=1"></script>
 <script src="./player-account.js?v=menu2"></script>
 <canvas id="game" aria-label="Your city. Drag to move around, pinch to zoom, tap buildings to manage them."></canvas>
+<canvas id="gameOverlay" aria-hidden="true"></canvas>
 
 
 <header id="hud">
@@ -10420,9 +10426,12 @@ function drawNativePlot(p){
  const q=P(p.i+.5,p.j+.5),pad=44*V.z;
  if(q.x < -pad || q.x>W+pad || q.y < -pad || q.y>H+pad)return;
  const ctx=V.ctx,s=SPRK.nativeSprite(NATIVE_KINDS[p.kind]),z=V.z*p.scale*.95;
- ctx.save();ctx.globalAlpha=fadedBuildings()?.3:1;ctx.imageSmoothingEnabled=false;
+ // Hundreds of plants draw each frame. Save state only for the faded view.
+ const faded=fadedBuildings();
+ if(faded||ctx!==lowCtx){ctx.save();ctx.globalAlpha=faded?.3:1;ctx.imageSmoothingEnabled=false;}
  ctx.fillStyle='rgba(44,70,40,.16)';ctx.fillRect(q.x-8*z,q.y-2*z,16*z,4*z);
- ctx.drawImage(s.tile,s.x0,s.y0,s.w,s.h,Math.round(q.x-s.rootX*z),Math.round(q.y-s.h*z),s.w*z,s.h*z);ctx.restore();
+ blitWorld(ctx,s.tile,s.x0,s.y0,s.w,s.h,Math.round(q.x-s.rootX*z),Math.round(q.y-s.h*z),s.w*z,s.h*z);
+ if(faded||ctx!==lowCtx)ctx.restore();
 }
 // Hand-drawn, code-native silhouettes. Distinct anatomy must read even when idle.
 const NATIVE_ANIMAL_PIXELS=[
@@ -10892,9 +10901,12 @@ function pickForMove(i,j){
   renderCard(true);return true;
 }
 let PX = 3;
-const mid = document.createElement('canvas');
-const lowCtx = mid.getContext('2d');
-const cv = $('#game'); const ctx = cv.getContext('2d');
+// The world draws straight into the on-screen canvas at its pixel-art
+// resolution, and the browser scales it up (image-rendering: pixelated).
+// Copying every frame into a 3x canvas cost more than drawing the city.
+const cv = $('#game'); const mid = cv; const lowCtx = cv.getContext('2d');
+// Badges, labels and guides stay sharp on a full-resolution overlay.
+const overlay = $('#gameOverlay'); const ctx = overlay.getContext('2d');
 let W = 0, H = 0, DPR = 1, hudBottom = 0;
 const V = { ctx, z: 1.15, cx: 0, cy: 0 };
 let ROT = 0;
@@ -10919,8 +10931,8 @@ function resize() {
   style.setProperty('--app-left',view.left+'px');style.setProperty('--app-top',view.top+'px');
   DPR=Math.min(3,window.devicePixelRatio||1);W=view.width;H=view.height;
   const pixelW=Math.round(W*DPR),pixelH=Math.round(H*DPR);
-  if(cv.width!==pixelW||cv.height!==pixelH){cv.width=pixelW;cv.height=pixelH;}
-  canvasBounds = cv.getBoundingClientRect();
+  if(overlay.width!==pixelW||overlay.height!==pixelH){overlay.width=pixelW;overlay.height=pixelH;}
+  canvasBounds = overlay.getBoundingClientRect();
   layoutUI();
   const navTop = $('#nav').getBoundingClientRect().top - canvasBounds.top;
   mapCenterY = (hudBottom + navTop) / 2;
@@ -11065,6 +11077,22 @@ function drawSky() {
 }
 let seaSwells=null;
 function drawSea() {
+  const c=V.ctx;
+  const {seaTop,seaBot}=seaColours();
+  c.fillStyle = lg(0, 0, 0, innerHeight, seaTop, seaBot); c.fillRect(-10, -10, W + 20, innerHeight + 20);
+  drawSeaSwells();
+}
+function seaColours(){
+  return {seaTop:mix(mix(SK.bot, '#4E7C92', .6), '#0E1626', DARK * .8), seaBot:mix('#2F566B', '#070C16', DARK)};
+}
+// The same gradient as drawSea, painted once by the browser behind the canvas.
+let seaBackdrop='';
+function paintSeaBackdrop(){
+  const {seaTop,seaBot}=seaColours();
+  const backdrop=`linear-gradient(${seaTop} 0px, ${seaBot} ${innerHeight}px)`;
+  if(backdrop!==seaBackdrop){seaBackdrop=backdrop;cv.style.backgroundImage=backdrop;}
+}
+function drawSeaSwells(){
   if(!seaSwells||seaSwells.size!==N){
     const points=[],margin=40;
     for(let k=0;k<70;k++){
@@ -11075,8 +11103,6 @@ function drawSea() {
     seaSwells={size:N,points};
   }
   const c=V.ctx;
-  const seaTop = mix(mix(SK.bot, '#4E7C92', .6), '#0E1626', DARK * .8), seaBot = mix('#2F566B', '#070C16', DARK);
-  c.fillStyle = lg(0, 0, 0, innerHeight, seaTop, seaBot); c.fillRect(-10, -10, W + 20, innerHeight + 20);
   c.save();
   const t = performance.now() / 1000;
   c.strokeStyle = DARK > .5 ? 'rgba(180,200,255,.25)' : 'rgba(255,255,255,.4)'; c.lineWidth = 2;
@@ -11407,7 +11433,8 @@ function spriteImg(sp,mir){
   if(!stage&&!mir&&!lightsOn)return art.img;
   if(sp.baked&&stage===20&&lightsOn&&sp.nightImg)return sp.nightImg;
   if(sp[key]?.stage===stage&&sp[key].lightsOn===lightsOn)return sp[key].img;
-  const c=(!sp.gridGrass&&sp[key]?.img)||document.createElement('canvas');
+  // A fresh canvas per shade, so caches keyed by the image never show an old shade.
+  const c=document.createElement('canvas');
   if(c.width!==sp.w||c.height!==sp.h){c.width=sp.w;c.height=sp.h;}
   const previous=c.getContext('2d');previous.setTransform(1,0,0,1,0,0);previous.clearRect(0,0,c.width,c.height);
   const x=c.getContext('2d');
@@ -11508,7 +11535,7 @@ let streetNetwork = null, traffic = [], buses = [], serviceClock = null, nextCar
 function isStop(id){return id==='hailStop'||id==='busShelter';}
 function stampStreetFrame(c,frame,x,y,scale){
   if(!streetArt.naturalWidth)return;
-  c.drawImage(streetArt,(frame%8)*224,Math.floor(frame/8)*144,224,144,x-112*scale,y-88*scale,224*scale,144*scale);
+  blitWorld(c,streetArt,(frame%8)*224,Math.floor(frame/8)*144,224,144,x-112*scale,y-88*scale,224*scale,144*scale);
 }
 streetArt.onload=()=>{stopSprites.clear();if(sheet==='build')drawPreviews();};
 streetArt.src='binlink-streets.png?v=truck1';
@@ -12051,8 +12078,28 @@ function drawStreetLamp(lamp,ground,strength){
     c.drawImage(streetLightPool(),pool.x-23*z,pool.y-11.5*z,46*z,23*z);
     c.restore();return;
   }
-  paintStreetPole(c,base,P(x-dx*.19,y-dy*.19),z,T,strength?'#ffe4ad':T('#bfd0c8'));
+  const arm=P(x-dx*.19,y-dy*.19),bulb=strength?'#ffe4ad':T('#bfd0c8');
+  const k=worldScale;
+  if(c!==lowCtx||!k||zoomAnim||pinchC){paintStreetPole(c,base,arm,z,T,bulb);return;}
+  // Seven antialiased fills per lamp, on every street. Paint each pose once.
+  const sign=Math.sign(arm.x-base.x)||1,rise=Math.round((arm.y-base.y)/z*10000)/10000;
+  const key=sign+'|'+rise+'|'+z+'|'+k+'|'+bulb+'|'+Math.round(DARK*20);
+  let art=streetPoleArt.get(key);
+  if(!art){
+    if(streetPoleArt.size>256)streetPoleArt.clear();
+    const xs=[-2.5*sign*z,14.5*sign*z],top=z*Math.min(-27.5,-27.5+rise);
+    const ox=Math.ceil(-Math.min(...xs)*k)+1,oy=Math.ceil(-top*k)+1;
+    const canvas=document.createElement('canvas');
+    canvas.width=ox+Math.ceil(Math.max(...xs)*k)+2;canvas.height=oy+Math.ceil(1.6*z*k)+2;
+    const a=canvas.getContext('2d');a.setTransform(k,0,0,k,ox,oy);
+    paintStreetPole(a,{x:0,y:0},{x:sign,y:rise*z},z,T,bulb);
+    art={canvas,ox,oy};streetPoleArt.set(key,art);
+  }
+  c.setTransform(1,0,0,1,0,0);
+  c.drawImage(art.canvas,Math.round(base.x*k)-art.ox,Math.round(base.y*k)-art.oy);
+  c.setTransform(k,0,0,k,0,0);
 }
+const streetPoleArt=new Map();
 // The two projected pitches repeat along every street, at every camera zoom.
 const streetPolePaths=new Map();
 function paintStreetPole(c,base,arm,z,tint,bulb){
@@ -12458,7 +12505,7 @@ function drawVehicle(v){
   }
   const frame=v.base+index,stage=Math.round(DARK*20),scale=V.z/2;
   if((stage||lightsOn)&&streetArt.naturalWidth){
-    c.drawImage(vehicleFrame(frame,stage),p.x-112*scale,p.y-88*scale,224*scale,144*scale);
+    blitWorld(c,vehicleFrame(frame,stage),0,0,224,144,p.x-112*scale,p.y-88*scale,224*scale,144*scale);
   }else stampStreetFrame(c,frame,p.x,p.y,scale);
   c.restore();
 }
@@ -12497,10 +12544,42 @@ function facilityGrassImage(b){
  c.putImageData(frame,0,0);
  masks.set(source,canvas);return canvas;
 }
+// Art pre-scaled to the current zoom. A still or panning camera then copies
+// each model 1:1, the cheapest draw a canvas has. Only a finished zoom
+// rescales, once per model. Device pixels per CSS pixel while the world draws:
+let worldScale=0;
+const scaledArt=new WeakMap();
+function blitWorld(c,src,sx,sy,sw,sh,dx,dy,dw,dh){
+  const k=worldScale;
+  if(c!==lowCtx||!k||zoomAnim||pinchC||(src instanceof HTMLImageElement&&!src.complete)){
+    c.drawImage(src,sx,sy,sw,sh,dx,dy,dw,dh);return;
+  }
+  const w=Math.round(dw*k),h=Math.round(dh*k);
+  if(w<1||h<1)return;
+  // Close zooms make big models; drawing those directly saves the memory.
+  if(w*h>480000){c.drawImage(src,sx,sy,sw,sh,dx,dy,dw,dh);return;}
+  let bySource=scaledArt.get(src);
+  if(!bySource){bySource=new Map();scaledArt.set(src,bySource);}
+  // One atlas cell can draw at several sizes in a frame (plants vary in scale).
+  const key=((sx*16384+sy)*4096+w)*4096+h;
+  let art=bySource.get(key);
+  if(!art||art.sw!==sw||art.sh!==sh){
+    // Sizes from earlier zooms go once a source collects too many.
+    if(bySource.size>600)bySource.clear();
+    const canvas=document.createElement('canvas');
+    canvas.width=w;canvas.height=h;
+    const a=canvas.getContext('2d');a.imageSmoothingEnabled=false;
+    a.drawImage(src,sx,sy,sw,sh,0,0,w,h);
+    art={canvas,sw,sh};bySource.set(key,art);
+  }
+  c.setTransform(1,0,0,1,0,0);
+  c.drawImage(art.canvas,Math.round(dx*k),Math.round(dy*k));
+  c.setTransform(k,0,0,k,0,0);
+}
 function drawBuilding(i, j, id, turned=tileAt(i,j)?.turned, placed=tileAt(i,j), b=spriteBox(i,j,id,turned,placed)) {
   // The warehouse sprite loads asynchronously. Draw it on the next ready frame.
   if(id==='warehouse'&&!b)return;
-  { if (b) { const c = V.ctx; const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(parkSpec(id)?facilityGrassImage(b):spriteImg(b.sp,b.mir), b.x, b.y, b.w, b.h);
+  { if (b) { const c = V.ctx; const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; const art=parkSpec(id)?facilityGrassImage(b):spriteImg(b.sp,b.mir); blitWorld(c, art, 0, 0, art.width, art.height, b.x, b.y, b.w, b.h);
     if(placed&&parkSizes[id]&&!missingGateRoad(i,j,id,turned)){
       // Cover the independently rasterised sprite edge with continuous asphalt.
       const end=parkSpec(id).h;
@@ -12623,7 +12702,32 @@ let badgeHits = [], hulls = [];
 function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 const BADGE_STYLE = { 'NO POWER': ['#FF7A5A', 'bolt'], 'NO WATER': ['#2EB6E8', 'drop'], 'NO ROAD': ['#8A94A6', null], 'NEED STAFF': ['#F25AA0', 'people'], 'RESTOCK': ['#329BD6', null, '#195881'], 'TIP': ['#F2B21A', 'cash'] };
 function pxBox(c, x, y, w, h, fill, ink) { c.fillStyle = ink; c.fillRect(x + 2, y, w - 4, h); c.fillRect(x, y + 2, w, h - 4); c.fillRect(x + 1, y + 1, w - 2, h - 2); c.fillStyle = fill; c.fillRect(x + 2, y + 2, w - 4, h - 4); c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(x + 2, y + 2, w - 4, 2); c.fillStyle = 'rgba(0,0,0,.16)'; c.fillRect(x + 2, y + h - 4, w - 4, 2); }
+// Badges repeat on every frame and building. Draw each label once at the
+// overlay's resolution, then copy it.
+const badgeArt=new Map();
 function badge(x, y, text, bg, fg) {
+  const c = V.ctx;
+  if (c !== ctx || !document.fonts?.check("10px 'VT323'")) return drawBadge(x, y, text, bg, fg);
+  const key = text + '|' + bg + '|' + DPR;
+  let art = badgeArt.get(key);
+  if (!art) {
+    if (badgeArt.size > 200) badgeArt.clear();
+    const label = String(text).toUpperCase(), st = BADGE_STYLE[label] || [label[0] === '+' ? '#F2B21A' : bg, null];
+    c.font = "400 10px 'VT323', monospace";
+    const w = Math.ceil(c.measureText(label).width) + 14 + (st[1] ? 13 : 0), h = 24;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(w * DPR); canvas.height = Math.ceil(h * DPR);
+    const a = canvas.getContext('2d'); a.setTransform(DPR, 0, 0, DPR, 0, 0);
+    V.ctx = a;
+    try { drawBadge(w / 2, 20, text, bg, fg); } finally { V.ctx = c; }
+    art = {canvas, w, h};
+    badgeArt.set(key, art);
+  }
+  const bx = Math.round(x - art.w / 2), by = Math.round(y - 20);
+  c.drawImage(art.canvas, bx, by, art.canvas.width / DPR, art.canvas.height / DPR);
+  return { x: bx - 4, y: by - 4, w: art.w + 8, h: 30 };
+}
+function drawBadge(x, y, text, bg, fg) {
   const c = V.ctx; text = String(text).toUpperCase(); const st = BADGE_STYLE[text] || [text[0] === '+' ? '#F2B21A' : bg, null];
   c.font = "400 10px 'VT323', monospace"; const tw = Math.ceil(c.measureText(text).width), ic = st[1] ? 13 : 0;
   const w = tw + 14 + ic, h = 20, bx = Math.round(x - w / 2), by = Math.round(y - h); const ink = st[2] || '#0E3A44';
@@ -12704,7 +12808,7 @@ function paintGroundRect(network,gutter,rx,ry,rw,rh){
     g.restore();
   }
 }
-function drawGroundLayer(network,lw,lh){
+function drawGroundLayer(network,lw,lh,replace=false){
   const gutter=GROUND_GUTTER,margin=gutter*PX;
   const width=(lw+2*gutter)*2,height=(lh+2*gutter)*2;
   const imageWidth=width*PX/2,imageHeight=height*PX/2;
@@ -12747,7 +12851,7 @@ function drawGroundLayer(network,lw,lh){
       if(BBStreetArt.bakes!==bakes)paintGroundRect(network,gutter,0,0,width,height);
       groundCache={...c,x:c.x+dx*PX/2,y:c.y+dy*PX/2};
       x=V.cx-(groundCache.x+margin);y=V.cy-(groundCache.y+margin);
-      V.ctx.drawImage(groundCanvas,x,y,imageWidth,imageHeight);
+      blitGround(x,y,imageWidth,imageHeight,lw,lh,replace);
       return;
     }
   }
@@ -12757,7 +12861,19 @@ function drawGroundLayer(network,lw,lh){
     paintGroundRect(network,gutter,0,0,width,height);
     x=y=-margin;scale=1;
   }
-  V.ctx.drawImage(groundCanvas,x,y,imageWidth*scale,imageHeight*scale);
+  blitGround(x,y,imageWidth*scale,imageHeight*scale,lw,lh,replace);
+}
+// With replace, the ground overwrites every pixel of the previous frame,
+// transparent deep water included, so no separate clear or sea fill is needed.
+function blitGround(x,y,w,h,lw,lh,replace){
+  const c=V.ctx;
+  if(!replace){c.drawImage(groundCanvas,x,y,w,h);return;}
+  if(x>0||y>0||x+w<lw*PX||y+h<lh*PX){
+    c.save();c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,c.canvas.width,c.canvas.height);c.restore();
+  }
+  c.globalCompositeOperation='copy';
+  c.drawImage(groundCanvas,x,y,w,h);
+  c.globalCompositeOperation='source-over';
 }
 
 // Erase the foreground silhouette from the cat stamp before it enters the world canvas.
@@ -12805,14 +12921,23 @@ function render() {
   const PXD = Math.max(2, Math.round(1.1 * DPR)); PX = PXD / DPR;
   const lw = Math.ceil(W / PX), lh = Math.ceil(H / PX);
   if (mid.width !== lw * 2 || mid.height !== lh * 2) { mid.width = lw * 2; mid.height = lh * 2; }
+  // Whole low-resolution pixels, so the browser's upscale never resamples unevenly.
+  const worldW = lw * PX + 'px', worldH = lh * PX + 'px';
+  if (cv.style.width !== worldW) cv.style.setProperty('width', worldW, 'important');
+  if (cv.style.height !== worldH) cv.style.setProperty('height', worldH, 'important');
   stepZoomAnim(); const camX = V.cx, camY = V.cy; V.cx = Math.round(V.cx / PX) * PX; V.cy = Math.round(V.cy / PX) * PX;
-  V.ctx = lowCtx; lowCtx.setTransform(2 / PX, 0, 0, 2 / PX, 0, 0); lowCtx.imageSmoothingEnabled = false;
+  V.ctx = lowCtx; lowCtx.setTransform(2 / PX, 0, 0, 2 / PX, 0, 0); lowCtx.imageSmoothingEnabled = false; worldScale = 2 / PX;
   // The sea fills the viewport. Only a taller standalone canvas can expose the sky below it.
-  if (H + PX > innerHeight + 10) drawSky();
-  drawSea(); drawIsland();
+  const skyVisible = H + PX > innerHeight + 10;
+  if (skyVisible) { drawSky(); drawSea(); }
+  else paintSeaBackdrop();
+  drawIsland();
   const {left,right,top,bottom}=groundBounds(TW*V.z);
   const network=streetMap();
-  drawGroundLayer(network,lw,lh);
+  // Without a sky the ground covers the whole canvas, so it replaces the last
+  // frame in one copy over the CSS sea instead of a clear, a gradient and a blend.
+  drawGroundLayer(network,lw,lh,!skyVisible);
+  if (!skyVisible) drawSeaSwells();
   for(const {i,j,t} of network.buildings)if(isDriveShop(t.id)&&i+3>=left&&i<=right&&j+4>=top&&j<=bottom)
     drawShopLayer(i,j,t.id,t.turned,'ground');
   const streetLamps=network.lamps,strength=Number(lightsOn);
@@ -12932,8 +13057,9 @@ function render() {
       maskCatScenery(c,cat,x,y,w,h,hulls,ordered,signalSeconds);
     });
   }
+  worldScale = 0;
   V.ctx = ctx; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(mid, 0, 0, lw * PXD, lh * PXD);
+  ctx.clearRect(0, 0, overlay.width, overlay.height);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   V.cx = camX; V.cy = camY;
   if(placing?.ghost){
@@ -14079,7 +14205,7 @@ function sheetKey(owned) {
     const tasks=(S.dailyGenerated?.tasks || []).map(t=>[t.key,fmt(t.progress),Math.floor(t.progress / t.target * 100),t.claimed,t.progress>=t.target]);
     return JSON.stringify([tasks,loginRewardState()]);
   }
-  if (sheet === 'settings') return String(S.sound !== false) + '|' + rewardSoundEnabled() + '|' + showFPS + '|' + batterySaver + '|' + LOC.src + '|' + resetArm;
+  if (sheet === 'settings') return String(S.sound !== false) + '|' + rewardSoundEnabled() + '|' + showFPS + '|' + performanceMode + '|' + LOC.src + '|' + resetArm;
   return '';
 }
 const sheetPages = {
@@ -14441,11 +14567,13 @@ function tasksHTML() {
     <div class="mission-list">${rows||'<p>No tasks available.</p>'}</div>${previousRewards}</div>`;
 }
 const FPS_DISPLAY_SETTING="bit-burbs:show-fps";
-const BATTERY_SAVER_SETTING="bit-burbs:battery-saver";
+// Performance options: the most frames the game draws each second, on this device.
+const PERFORMANCE_SETTING="bit-burbs:performance";
+const PERFORMANCE_FPS={low:15,regular:30,ultra:60};
 let showFPS=true;
-let batterySaver=false;
+let performanceMode='regular';
 try{showFPS=localStorage.getItem(FPS_DISPLAY_SETTING)!=="off";}catch{}
-try{batterySaver=localStorage.getItem(BATTERY_SAVER_SETTING)==="on";}catch{}
+try{const saved=localStorage.getItem(PERFORMANCE_SETTING);if(PERFORMANCE_FPS[saved])performanceMode=saved;}catch{}
 function setFPSVisibility(visible){
   showFPS=!!visible;
   document.getElementById("fpsCounter").hidden=!showFPS;
@@ -14494,8 +14622,10 @@ function settingsHTML() {
     toggle('sound','Game sounds',S.sound!==false)+
     toggle('rewardSound','Reward sound effects',rewardSoundEnabled())+
     toggle('fps','FPS counter',showFPS)+
-    toggle('batterySaver','Battery saver',batterySaver)+
-    '<p class="note">Limits city animation to 30 fps while the camera is still.</p></div>';
+    '</div><div class="sect performance-options"><h3>Performance options</h3><div class="performance-modes" role="group" aria-label="Performance options">'+
+    Object.entries({low:'Low',regular:'Regular',ultra:'Ultra'}).map(([mode,label])=>
+      `<button class="pixel-btn pb sm${performanceMode===mode?' active':''}" data-act="performanceMode" data-mode="${mode}" aria-pressed="${performanceMode===mode}">${label}<span>${PERFORMANCE_FPS[mode]} fps</span></button>`).join('')+
+    '</div><p class="note">The most frames the game draws each second. Lower settings save battery and run cooler.</p></div>';
   h+=`<div class="sect"><h3>Daylight schedule</h3>
     <p class="note">Daylight from 6 am to 6 pm · device local time</p>
     <p class="note">Local time <span data-profile-clock></span></p>
@@ -14559,9 +14689,12 @@ sheetEl.addEventListener('click', e => {
     snd('toggle');changed();save();renderSheet(true);return;
   }
   if (a === 'fps') { setFPSVisibility(!showFPS); snd('toggle'); sheetKeyVal = ''; renderSheet(true); return; }
-  if (a === 'batterySaver') {
-    batterySaver=!batterySaver;
-    try{localStorage.setItem(BATTERY_SAVER_SETTING,batterySaver?'on':'off');}catch{}
+  if (a === 'performanceMode') {
+    const mode=b.dataset.mode;
+    if(PERFORMANCE_FPS[mode]&&mode!==performanceMode){
+      performanceMode=mode;lastDrawnFrame=-Infinity;fpsStart=null;fpsFrames=0;
+      try{localStorage.setItem(PERFORMANCE_SETTING,mode);}catch{}
+    }
     snd('toggle');renderSheet(true);return;
   }
   else if (a === 'loginReward') claimLoginReward();
@@ -16307,33 +16440,11 @@ function sampleFPS(t){
   const elapsed=t-fpsStart;
   if(elapsed>=1000){fpsCounter.textContent=Math.round(fpsFrames*1000/elapsed)+' fps';fpsStart=t;fpsFrames=0;}
 }
-let cityFrameRequest=null,cityFrameTimer=null,nextSaverFrame=0;
-let saverSimulationTimer=null,lastSaverTick=0;
-const saverFrameMs=1000/30;
-function stopSaverSimulation(){
-  if(saverSimulationTimer!==null)clearInterval(saverSimulationTimer);
-  saverSimulationTimer=null;
-}
-function advanceCitySimulation(dt,t){
-  const independent=batterySaver&&!sheet&&!mg;
-  if(saverSimulationTimer!==null){
-    if(independent)return;
-    dt=clamp((t-lastSaverTick)/1000,0,.1);
-    stopSaverSimulation();
-  }
+let cityFrameRequest=null,cityFrameTimer=null,lastDrawnFrame=-Infinity;
+function frameInterval(){return 1000/PERFORMANCE_FPS[performanceMode];}
+function advanceCitySimulation(dt){
   simulationAcc+=dt;
   if(simulationAcc>=.05){tick(simulationAcc);simulationAcc=0;}
-  if(independent){
-    // Keep earnings and XP on their 50 ms clock regardless of display cadence.
-    lastSaverTick=t-simulationAcc*1000;simulationAcc=0;
-    saverSimulationTimer=setInterval(()=>{
-      const at=performance.now();
-      tick(clamp((at-lastSaverTick)/1000,0,.1));lastSaverTick=at;
-    },50);
-  }
-}
-function useSaverCadence(){
-  return batterySaver&&!sheet&&!mg&&!pointers.size&&!camAnim&&!zoomAnim&&!parts.length&&!bigWin&&!fx._on;
 }
 function queueCityFrame(){
   if(document.hidden||cityHandedToExchange||cityRoom||cityFrameRequest!==null)return;
@@ -16343,23 +16454,13 @@ function queueCityFrame(){
 function pauseCityFrames(){
   if(cityFrameRequest!==null)cancelAnimationFrame(cityFrameRequest);
   if(cityFrameTimer!==null)clearTimeout(cityFrameTimer);
-  stopSaverSimulation();
-  cityFrameRequest=null;cityFrameTimer=null;nextSaverFrame=0;serviceClock=null;
+  cityFrameRequest=null;cityFrameTimer=null;serviceClock=null;lastDrawnFrame=-Infinity;
   fpsStart=null;fpsFrames=0;
 }
 function resumeCityFrames(){
   last=performance.now();skyAcc=10;
   queueCityFrame();
 }
-function scheduleSaverFrame(){
-  // A stationary camera needs one wake per rendered frame even on a ProMotion display.
-  cityFrameTimer=setTimeout(()=>frame(performance.now()),Math.max(0,Math.ceil(nextSaverFrame-performance.now())));
-}
-function wakeForMapInput(){
-  if(batterySaver){nextSaverFrame=0;queueCityFrame();}
-}
-cv.addEventListener('pointerdown',wakeForMapInput,{passive:true});
-cv.addEventListener('wheel',wakeForMapInput,{passive:true});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)pauseCityFrames();else resumeCityFrames();
 });
@@ -16368,7 +16469,12 @@ window.addEventListener('pageshow',event=>{if(event.persisted)resumeCityFrames()
 function frame(t) {
   cityFrameRequest=null;cityFrameTimer=null;
   if(document.hidden||cityHandedToExchange||cityRoom){pauseCityFrames();return;}
-  if(useSaverCadence()&&t+.5<nextSaverFrame){scheduleSaverFrame();return;}
+  // Performance options cap the whole game. Frames land on display refreshes,
+  // so 30 fps on a 60 Hz screen draws exactly every second refresh. The
+  // tolerance absorbs refresh-timestamp jitter; a stall restarts the cadence.
+  const interval=frameInterval(),since=t-lastDrawnFrame;
+  if(since<interval-2){cityFrameRequest=requestAnimationFrame(frame);return;}
+  lastDrawnFrame=since<interval*2?lastDrawnFrame+interval:t;
   try{runFrame(t);}
   catch(error){
     console.error('City frame failed',error);
@@ -16381,7 +16487,7 @@ function runFrame(t) {
   const dt = clamp((t - last) / 1000,0,.1); last = t;
   if (camAnim) { const e = Math.min(1, (t - camAnim.t0) / 450); const k = 1 - Math.pow(1 - e, 3); V.cx = camAnim.sx + (camAnim.tx - camAnim.sx) * k; V.cy = camAnim.sy + (camAnim.ty - camAnim.sy) * k; if (e >= 1) camAnim = null; }
   skyAcc += dt; if (skyAcc > 10) { skyAcc = 0; updateSky(); }
-  advanceCitySimulation(dt,t);
+  advanceCitySimulation(dt);
   const elapsed=serviceClock===null?0:Math.max(0,(t-serviceClock)/1000);
   serviceClock=t;
   serviceBuses(elapsed);
@@ -16405,16 +16511,8 @@ function runFrame(t) {
   // Static sheets still run the economy, buses, autosaves and HUD at their normal cadence.
   if(cityFrameRequest!==null)return;
   if(sheet&&!mg&&!parts.length&&!bigWin&&!fx._on){
-    nextSaverFrame=0;
-    cityFrameTimer=setTimeout(()=>frame(performance.now()),50);
-  }else if(useSaverCadence()){
-    // Carry the fractional deadline through timer rounding without replaying missed frames.
-    nextSaverFrame=Math.max(nextSaverFrame+saverFrameMs,t+saverFrameMs-1);
-    scheduleSaverFrame();
-  }else{
-    nextSaverFrame=0;
-    queueCityFrame();
-  }
+    cityFrameTimer=setTimeout(()=>frame(performance.now()),Math.max(50,frameInterval()));
+  }else queueCityFrame();
 }
 
 /* ================= boot ================= */
@@ -16838,7 +16936,7 @@ menuGameOptions.onclick=()=>{menuPrefs.close();openMenuSettings('game',menuSetti
 const menuSave=document.getElementById('menuSave');
 menuSave.hidden=!namedPlay;
 menuSave.onclick=async()=>{menuSave.disabled=true;try{await manualCitySave(message=>menuStatus.textContent=message);}finally{menuSave.disabled=false;}};
-for(const surface of [cv,mid,groundCanvas])surface.addEventListener('contextlost',()=>{
+for(const surface of [cv,overlay,groundCanvas])surface.addEventListener('contextlost',()=>{
  if(!cityConflict&&!cityHandedToExchange)save();
  cityFailed('The city display was interrupted. Reopen it to continue from your save.');
 });
@@ -16849,6 +16947,19 @@ if(cityPresence){
   const actorIds=new WeakMap();
   let nextId=1;
   const round=value=>Math.round(value*100)/100;
+  // The live view needs the sea that the browser paints behind the world canvas.
+  let presenceCanvas=null;
+  function presenceWorld(){
+    if(!seaBackdrop)return mid;
+    presenceCanvas||=document.createElement('canvas');
+    if(presenceCanvas.width!==mid.width)presenceCanvas.width=mid.width;
+    if(presenceCanvas.height!==mid.height)presenceCanvas.height=mid.height;
+    const c=presenceCanvas.getContext('2d'),{seaTop,seaBot}=seaColours(),scale=mid.width/(parseFloat(cv.style.width)||W);
+    const sea=c.createLinearGradient(0,0,0,innerHeight*scale);sea.addColorStop(0,seaTop);sea.addColorStop(1,seaBot);
+    c.fillStyle=sea;c.fillRect(0,0,presenceCanvas.width,presenceCanvas.height);
+    c.drawImage(mid,0,0);
+    return presenceCanvas;
+  }
   async function currentCityFrame(){
     const actors=[];
     function sample(list,kind){
@@ -16863,7 +16974,7 @@ if(cityPresence){
     sample(traffic,'car');sample(buses,'bus');sample(walkers,'walker');sample(wildlife,'wildlife');
     const center=screenToWorld(W/2,mapCenterY);
     const camera={x:round(clamp(center.x,0,N)),y:round(clamp(center.y,0,N))};
-    return {actors,camera,night:lightsOn,revision:cityRevision||null,image:await BBStudioPresence.worldImage(mid)};
+    return {actors,camera,night:lightsOn,revision:cityRevision||null,image:await BBStudioPresence.worldImage(presenceWorld())};
   }
   presenceScene=()=>!cityMenu.hidden||cityRoom||cityHandedToExchange||sheet||mg||document.querySelector('dialog[open]')?'room':'city';
   capturePresenceFrame=currentCityFrame;

@@ -52,23 +52,23 @@ vm.runInContext(html.slice(html.indexOf('let cityRequestSnapshot='),html.indexOf
  entry.openCityExchange();
  assert.deepEqual(events,['visible'],'an uncertain transaction cannot upload a stale snapshot');
 }
-// Each view owns a single frame loop. Sheets keep ticking and a room or hidden tab
-// leaves the confirmed snapshot untouched until the player returns.
+// Each view owns a single frame loop, capped by Performance options. Sheets keep
+// ticking and a room or hidden tab leaves the confirmed snapshot untouched.
 {
- const raf=new Map(),timers=new Map(),intervals=new Map(),noop=()=>{},listeners={addEventListener:noop};
+ const raf=new Map(),timers=new Map(),noop=()=>{},listeners={addEventListener:noop};
  let t=1000,id=0,renders=0,ticks=0;
  const ctx=vm.createContext({
   document:{hidden:false,addEventListener:noop},window:listeners,cv:listeners,performance:{now:()=>t},
   requestAnimationFrame:fn=>{raf.set(++id,fn);return id;},cancelAnimationFrame:key=>raf.delete(key),
   setTimeout:(fn,delay)=>{fn.due=t+delay;timers.set(++id,fn);return id;},clearTimeout:key=>timers.delete(key),
-  setInterval:(fn,delay)=>{assert.equal(delay,50);intervals.set(++id,fn);return id;},clearInterval:key=>intervals.delete(key),
   sheet:null,cityHandedToExchange:false,cityRoom:null,serviceClock:null,last:t,mg:null,parts:[],bigWin:null,fx:{},
   lightsOnAt:()=>true,camAnim:null,skyAcc:0,updateSky:noop,simulationAcc:0,
   tick:()=>ticks++,serviceBuses:noop,pumpRewardPopup:noop,updateWalkers:noop,updateWildlife:noop,updateCars:noop,
   render:()=>renders++,sampleFPS:noop,drawFx:noop,uiAcc:0,hudDirty:false,saveAcc:0,dirty:false,fpsStart:null,fpsFrames:0,
-  batterySaver:false,zoomAnim:null,pointers:new Map(),clamp:(x,min,max)=>Math.min(max,Math.max(min,x)),
+  zoomAnim:null,pointers:new Map(),clamp:(x,min,max)=>Math.min(max,Math.max(min,x)),
+  PERFORMANCE_FPS:{low:15,regular:30,ultra:60},performanceMode:'ultra',
   // Main-only frame steps that this cadence test does not exercise.
-  updateRoadHandles:noop,warmCityArt:noop,cityMenu:{hidden:true},
+  updateRoadHandles:noop,warmCityArt:noop,cityMenu:{hidden:true},save:noop,
   cityFailed:message=>{throw Error(message);},console:{error:(m,e)=>{throw e;}}
  });
  vm.runInContext(html.slice(html.indexOf('let cityFrameRequest='),html.indexOf('/* ================= boot')),ctx);
@@ -87,30 +87,27 @@ vm.runInContext(html.slice(html.indexOf('let cityRequestSnapshot='),html.indexOf
  ctx.cityRoom={};ctx.pauseCityFrames();ctx.queueCityFrame();assert.equal(raf.size,0);
  ctx.frame(t);assert.equal(ticks,beforeRoom);assert.equal(ctx.serviceClock,null);
  t+=60000;ctx.cityRoom=null;ctx.resumeCityFrames();ctx.resumeCityFrames();run(raf,17);
- assert.equal(renders,2);assert.equal(ctx.serviceClock,t);
+ assert.equal(ctx.serviceClock,t);
  ctx.document.hidden=true;ctx.pauseCityFrames();ctx.resumeCityFrames();
  assert.equal(raf.size+timers.size,0);
- ctx.document.hidden=false;ctx.batterySaver=true;ctx.uiAcc=0;
+ ctx.document.hidden=false;
  Object.assign(ctx,Object.fromEntries(['updateHunt','paintNewIcons','updateHUD','checkDaily','showDaily',
   'renderCard','renderSheet','showBagNotice','tutTick','updateDiceUI','updateWheelUI','updateCrateUI','updateMarketUI']
   .map(key=>[key,noop])),{pendingLevel:false});
- for(const hz of [60,120]){
-  const start=t,startRenders=renders;
-  ctx.resumeCityFrames();run(raf,0);
-  assert.equal(intervals.size,1);
-  const ticksAtStart=ticks;
-  for(let i=1;i<=hz;i++){
-   const refresh=start+i*1000/hz;
-   if(timers.size){const due=[...timers.values()][0].due;if(due<=refresh)run(timers,Math.max(0,due-t));}
-   if(raf.size&&t<=refresh)run(raf,refresh-t);
-   if(i%(hz/20)===0){t=refresh;[...intervals.values()][0]();}
-  }
-  assert.equal(renders-startRenders,31,'30 frames plus the initial render on '+hz+' Hz');
-  assert.equal(ticks-ticksAtStart,20,'the saver settles the economy at 20 Hz');
-  ctx.pointers.set(1,{});ctx.wakeForMapInput();
-  assert.equal(timers.size,0);run(raf,1000/hz);assert.equal(raf.size,1,'dragging restores native refresh');
-  ctx.pointers.clear();ctx.pauseCityFrames();
-  assert.equal(intervals.size,0,'the economy timer also sleeps in the background');
+ // Each mode draws its rate on 60 Hz and 120 Hz screens, dragging included.
+ for(const [mode,fps] of [['low',15],['regular',30],['ultra',60]])for(const hz of [60,120]){
+  ctx.performanceMode=mode;ctx.pauseCityFrames();ctx.resumeCityFrames();
+  run(raf,0);
+  const start=renders;
+  ctx.pointers.set(1,{});
+  for(let i=1;i<=hz*2;i++)run(raf,1000/hz+(i%3-1)*.4);
+  ctx.pointers.clear();
+  assert.equal(renders-start,fps*2,mode+' draws '+fps+' fps on '+hz+' Hz');
+  assert.equal(timers.size,0);
  }
- console.log('PASS: native city refresh, 30 fps battery saver, sheet ticks, room pause, and immediate resume');
+ // A sheet never ticks faster than the cap.
+ ctx.performanceMode='low';ctx.sheet='bag';ctx.pauseCityFrames();ctx.resumeCityFrames();run(raf,0);
+ assert.ok([...timers.values()][0].due-t>=1000/15-1e-9,'a low cap also slows sheet ticks');
+ ctx.sheet=null;
+ console.log('PASS: Performance options cap the game at 15, 30 and 60 fps, sheet ticks, room pause, and immediate resume');
 }
