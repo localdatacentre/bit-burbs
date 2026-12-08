@@ -9114,7 +9114,7 @@ const BAY_SIZE = 192;
 let N = remodelDemo ? 48 : BAY_SIZE;
 let MID = N / 2;
 const INK = '#14202E';
-const TIER = { steel: 'Silver', gold: 'Gold', diamond: 'Diamond', premium: 'Premium' };
+const TIER = { steel: 'Silver', gold: 'Gold', diamond: 'Diamond', premium: 'Ruby' };
 const SPINS_PER_VOUCHER_BONUS = 10;
 const CHEST = {
   steel:   { b: '#AEB9C9', d: '#66728A', s: '#3E4652', l: '#FFC21A' },
@@ -9369,24 +9369,24 @@ const coinToken = { k:'boost', min:10 };
 const CRATES = {
   steel: { guaranteed:[], table:[
     [56, 'Coins', coins(200,400)], [23, 'Dosh', dosh(8,16)],
-    [5, '1 wheel spin', oneSpin], [6, 'Gold crate', freight('gold')],
-    [7.8, coinToken.min+' min double coins', coinToken], [2, 'Diamond crate', freight('diamond')],
-    [0.2, 'Premium crate', freight('premium')]
+    [5, '1 wheel spin', oneSpin], [6, '6 crate vouchers', freight('gold')],
+    [7.8, coinToken.min+' min double coins', coinToken], [2, '14 crate vouchers', freight('diamond')],
+    [0.2, '30 crate vouchers', freight('premium')]
   ]},
   gold: { guaranteed:[], table:[
     [38, 'Coins', coins(500,900)], [30, 'Dosh', dosh(20,36)],
     [5, '1 wheel spin', oneSpin], [15, '2 deeds', {k:'deed',n:2}],
-    [9.8, coinToken.min+' min double coins', coinToken], [2, 'Diamond crate', freight('diamond')],
-    [0.2, 'Premium crate', freight('premium')]
+    [9.8, coinToken.min+' min double coins', coinToken], [2, '14 crate vouchers', freight('diamond')],
+    [0.2, '30 crate vouchers', freight('premium')]
   ]},
   diamond: { guaranteed:[coins(1200,2000), dosh(40,65)], table:[
     [45, '2 deeds', {k:'deed',n:2}], [30, coinToken.min+' min double coins', coinToken],
     [20, 'Extra dosh', dosh(12,24)], [4.8, '1 wheel spin', oneSpin],
-    [0.2, 'Premium crate', freight('premium')]
+    [0.2, '30 crate vouchers', freight('premium')]
   ]},
   premium: { guaranteed:[coins(2400,3600), dosh(80,120), {k:'voucher',n:1}], table:[
     [45, '4 deeds', {k:'deed',n:4}], [35, 'Extra dosh', dosh(30,50)],
-    [20, 'Diamond crate', freight('diamond')]
+    [20, '14 crate vouchers', freight('diamond')]
   ]}
 };
 function crateRange(reward) {
@@ -9413,7 +9413,7 @@ const BOARD = [
   { k: 'cash', m: 5, col: '#22C8F0' }, { k: 'ticket', n: 1, col: '#7B5CE0' }, { k: 'crate', tier: 'steel', col: '#3FB52E' },
   { k: 'back', col: '#C9CDD3' }, { k: 'crate', tier: 'gold', col: '#7B5CE0' }
 ];
-const MYSTERY = [[10, 'Deed', { k: 'deed', n: 1 }], [15, 'Gold crate', { k: 'crate', tier: 'gold' }], [15, '1 Wheel ticket', { k: 'ticket', n: 1 }], [20, '2 Wheel tickets', { k: 'ticket', n: 2 }], [30, 'Silver crate', { k: 'crate', tier: 'steel' }], [20, '15 Dosh', { k: 'stars', n: 15 }]];
+const MYSTERY = [[10, 'Deed', { k: 'deed', n: 1 }], [15, '6 crate vouchers', { k: 'crate', tier: 'gold' }], [15, '1 Wheel ticket', { k: 'ticket', n: 1 }], [20, '2 Wheel tickets', { k: 'ticket', n: 2 }], [30, '2 crate vouchers', { k: 'crate', tier: 'steel' }], [20, '15 Dosh', { k: 'stars', n: 15 }]];
 
 const WHEEL_RARITIES = {
   Common: '#9BDAB5',
@@ -9553,201 +9553,18 @@ function pixImg(key) {
   }
   PX_CACHE.set(key, cv); return cv;
 }
-const crateDesigns = {
-  "steel": {
-    "colours": [
-      "#132332",
-      "#536d81",
-      "#9eb5bf",
-      "#e1eeee",
-      "#63f0dc"
-    ],
-    "lid": [
-      "........................................",
-      "........................................",
-      "........................................",
-      "........kkkkkkkkkkkkkkkkkkkkkkkk........",
-      ".......kkllllllllllllllllllllllkk.......",
-      ".....kkklhhhhhhhhhhhhhhhhhhhhhhlkkk.....",
-      "....kkllhhhhhhhhhhhhhhhhhhhhhhhhllkk....",
-      "....kllhhhssllssllssllssllsslllhhllk....",
-      "...kklhhhlssllssllssllssllssllllhhlkk...",
-      "...klhhhllssllssllssllssllssllllllllk...",
-      "..kllllllllllllllllllllllllllllllllllk..",
-      "..klsssssssssssssssssssssssssssssssslk..",
-      "..klsssssssssssssssssssssssssssssssslk..",
-      "..kllllllllllllllllllllllllllllllllllk.."
-    ],
-    "body": [
-      "..kkhhslllllllllllllllllllllllllhhslkk..",
-      "..kkhhsllllllllsssssssssslllllllhhslkk..",
-      "..kkhhslhhhhhhhskkkkkkkkshhhhhhhhhslkk..",
-      "..kkhhsllllllllskkaaaakkslllllllhhslkk..",
-      "..kksssllllllllskkaaaakkslllllllssslkk..",
-      "..kksssllllllllskkkkkkkkslllllllssslkk..",
-      "..kksssllllllllskkkkkkkkslllllllssslkk..",
-      "..kksssllllllllsssssssssslllllllssslkk..",
-      "..kkssslllllllllllllllllllllllllssslkk..",
-      "..kkssslllllllllllllllllllllllllssslkk..",
-      "..kklsssssssssssssssssssssssssssssslkk..",
-      "...kksssssssssssssssssssssssssssssskk...",
-      "....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk....",
-      ".....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.....",
-      "........................................",
-      "........................................"
-    ]
-  },
-  "gold": {
-    "colours": [
-      "#31232b",
-      "#8b5943",
-      "#d59a52",
-      "#ffe1a1",
-      "#ffb637"
-    ],
-    "lid": [
-      "........................................",
-      "........................................",
-      "........................................",
-      "........kkkkkkkkkkkkkkkkkkkkkkkk........",
-      ".......kkllllllllllllllllllllllkk.......",
-      ".....kkklhhhhhhhhhhhhhhhhhhhhhhlkkk.....",
-      "....kkllhhhhhhhhhhhhhhhhhhhhhhhhllkk....",
-      "....kllhhhhhlllllllllllllllhhhlhhllk....",
-      "...kklhhhhhhlllllllllllllllhhhllhhlkk...",
-      "...klhhhlhhhlllllllllllllllhhhllllllk...",
-      "..kllllllhhhlllllllllllllllhhhlllllllk..",
-      "..klssssshhhssssssssssssssshhhsssssslk..",
-      "..klssssshhhssssssssssssssshhhsssssslk..",
-      "..kllllllllllllllllllllllllllllllllllk.."
-    ],
-    "body": [
-      "..kkhhsllhhssllllllllllllllhhsslhhslkk..",
-      "..kkhhsllhhssllkkkkkkkkkkllhhsslhhslkk..",
-      "..kkhhsllhhssllkhhhhhhhhkllhhsslhhslkk..",
-      "..kkhhsllhhssllkhhhhhhhhkllhhsslhhslkk..",
-      "..kksssllhhssllkhhhhhhhhkllhhsslssslkk..",
-      "..kksssllhhssllkkaaaaaakkllhhsslssslkk..",
-      "..kksssllhhssllkkkkkkkkkkllhhsslssslkk..",
-      "..kksssllhhssllllllllllllllhhsslssslkk..",
-      "..kksssllhhssllllllllllllllhhsslssslkk..",
-      "..kksssllhhssllllllllllllllhhsslssslkk..",
-      "..kklsssssssssssssssssssssssssssssslkk..",
-      "...kksssssssssssssssssssssssssssssskk...",
-      "....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk....",
-      ".....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.....",
-      "........................................",
-      "........................................"
-    ]
-  },
-  "diamond": {
-    "colours": [
-      "#132844",
-      "#345a88",
-      "#77bbd1",
-      "#cefaff",
-      "#4ff4ff"
-    ],
-    "lid": [
-      "........................................",
-      "........................................",
-      "........................................",
-      "........kkkkkkkkkkkkkkkkkkkkkkkk........",
-      ".......kkllllllllllllllllllllllkk.......",
-      ".....kkklhhhhhhhhhhhhhhhhhhhhhhhhhk.....",
-      "....kkllhhhhhhhhhhhhhhhhhhhhhhhhhlkk....",
-      "....kllhhhhhllllllllllllllllhhhhhllk....",
-      "...kklhhhhhllllllllllllllllhhhhlhhlkk...",
-      "...klhhhllllllllllllllllllllllllllllk...",
-      "..kllllllllllllllllllllllllllllllllllk..",
-      "..klsssssssssssssssssssssssssssssssslk..",
-      "..klsssssssssssssssssssssssssssssssslk..",
-      "..kllllllllllllllllllllllllllllllllllk.."
-    ],
-    "body": [
-      "..kkhhsllllllllllllkkkllllllllllhhslkk..",
-      "..kkhhssssssslllllkkakkllllsssssshslkk..",
-      "..kkhhslsssssslllkkhhakkllsssssshhslkk..",
-      "..kkhhsllsssssslkkahhaakksssssslhhslkk..",
-      "..kksssllllsssskkaaaaaaakkssslllssslkk..",
-      "..kkssslllllsssskkaaaaakksssllllssslkk..",
-      "..kksssllllllssslkkaaakkssslllllssslkk..",
-      "..kkssslllllllslllkkakkllsllllllssslkk..",
-      "..kksssllllllllllllkkkllllllllllssslkk..",
-      "..kkssslllllllllllllklllllllllllssslkk..",
-      "..kklsssssssssssssssssssssssssssssslkk..",
-      "...kksssssssssssssssssssssssssssssskk...",
-      "....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk....",
-      ".....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.....",
-      "........................................",
-      "........................................"
-    ]
-  },
-  "premium": {
-    "colours": [
-      "#1b192f",
-      "#3c3758",
-      "#746780",
-      "#d5aa72",
-      "#ffe1a1"
-    ],
-    "lid": [
-      "........................................",
-      "........................................",
-      "........................................",
-      "........kkkkkkkkkkkkkkkkkkkkkkkk........",
-      ".......kkllllllllllllllllllllllkk.......",
-      ".....kkklhsssssssssssssssssssshlkkk.....",
-      "....kkllhhhsssssssssssssssssshhhllkk....",
-      "....kllhhhllssssshhhhhhssssslllhhllk....",
-      "...kklhhhlllssssssssssssssssllllhhlkk...",
-      "...klhhhlllllsssssssssssssslllllllllk...",
-      "..kllllllllllllllllllllllllllllllllllk..",
-      "..klsssssssssssssssssssssssssssssssslk..",
-      "..klsssssssssssssssssssssssssssssssslk..",
-      "..klllllllllllllllllkllllllllllllllllk.."
-    ],
-    "body": [
-      "..kkhhslllllssssssskhkssssssllllhhslkk..",
-      "..kkhhshhhllsssssskhahksssssllhhhhslkk..",
-      "..kkhhshhhlllssskkhhahhkksslllhhhhslkk..",
-      "..kkhhshhhlllsskkhhaaahhkkslllhhhhslkk..",
-      "..kkssshhhllllkkhaaaaaaahkklllhhhsslkk..",
-      "..kkssshhhllllskkhhaaahhkkllllhhhsslkk..",
-      "..kkssshhhlllllskkhhahhkklllllhhhsslkk..",
-      "..kkssshhhllllllskkhahkkllllllhhhsslkk..",
-      "..kkssshhhllllllllkkhkklllllllhhhsslkk..",
-      "..kksssllllllllllllkkkllllllllllssslkk..",
-      "..kklsssssssssssssssksssssssssssssslkk..",
-      "...kksssssssssssssssssssssssssssssskk...",
-      "....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk....",
-      ".....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.....",
-      "........................................",
-      "........................................"
-    ]
-  }
-};
-function chestPix(tier, part = 'all') {
-  const key = 'crate:' + tier + ':' + part;
-  if (PX_CACHE.has(key)) return PX_CACHE.get(key);
-  const design = crateDesigns[tier] || crateDesigns.steel;
-  const [outline, shadow, face, light, accent] = design.colours;
-  const palette = { k:outline, s:shadow, l:face, h:light, a:accent };
-  const canvas = document.createElement('canvas');
-  canvas.width = 40; canvas.height = 30;
-  const ctx = canvas.getContext('2d');
-  function paint(rows, top) {
-    rows.forEach((row, y) => [...row].forEach((pixel, x) => {
-      if (pixel === '.') return;
-      ctx.fillStyle = palette[pixel];
-      ctx.fillRect(x, top + y, 1, 1);
-    }));
-  }
-  if (part !== 'body') paint(design.lid, 0);
-  if (part !== 'lid') paint(design.body, 14);
-  PX_CACHE.set(key, canvas);
-  return canvas;
+// Vault lighting colours, one per crate (older tier names map onto the five crates).
+const CRATE_LIGHT = { steel:'#bac8dc', silver:'#bac8dc', gold:'#f0cc65', emerald:'#6ce1ac', ruby:'#f18b9e', premium:'#f18b9e', diamond:'#8de5ef' };
+// Every crate in the game uses the five crate sprites. Older tier names map onto them.
+const CRATE_ART_TIER={wood:'silver',steel:'silver',silver:'silver',gold:'gold',emerald:'emerald',ruby:'ruby',premium:'ruby',diamond:'diamond'};
+const CRATE_ART={};
+for(const t of ['silver','gold','emerald','ruby','diamond']){
+  const im=new Image();
+  im.onload=()=>{try{paintStaticIcons();}catch{}};
+  im.src='./exchange-art/'+t+'.png?v=freight-face-v2';
+  CRATE_ART[t]=im;
 }
+function crateArt(tier){const im=CRATE_ART[CRATE_ART_TIER[tier]||'silver'];return im.complete&&im.naturalWidth?im:null;}
 function pixDraw(c, img, x, y, w, h) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(img, Math.round(x), Math.round(y), Math.round(w), Math.round(h)); c.imageSmoothingEnabled = sm; }
 /* pixelated mini-game canvases */
 const PXC = new WeakMap(); let TXTQ = null;
@@ -13757,11 +13574,15 @@ function star(c, x, y, r, fill) { c.beginPath(); for (let k = 0; k < 10; k++) { 
 function chest(c, x, y, w, tier, lid, shake) {
   const sc = w / 21;
   const ox = x - 13 * sc + (shake ? Math.round(Math.sin(performance.now() / 30) * shake) : 0), oy = y - 21 * sc;
-  if (lid > 0) { pixDraw(c, chestPix(tier, 'body'), ox, oy, 26 * sc, 24 * sc); pixDraw(c, chestPix(tier, 'lid'), ox - lid * 2 * sc, oy - Math.round(lid * 9) * sc, 26 * sc, 24 * sc); }
-  else pixDraw(c, chestPix(tier, 'all'), ox, oy - (shake ? 0 : Math.round(Math.sin(performance.now() / 400)) * sc), 26 * sc, 24 * sc);
+  const art = crateArt(tier); if (!art) return;
+  const W = 26 * sc, H = W * .75, top = oy + 24 * sc - H, sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false;
+  // The top 10 rows of the sprite are the lid, so it can lift off when a crate opens.
+  if (lid > 0) { c.drawImage(art, 0, 10, 32, 14, Math.round(ox), Math.round(top + H * 10 / 24), Math.round(W), Math.round(H * 14 / 24)); c.drawImage(art, 0, 0, 32, 10, Math.round(ox - lid * 2 * sc), Math.round(top - lid * 9 * sc), Math.round(W), Math.round(H * 10 / 24)); }
+  else c.drawImage(art, Math.round(ox), Math.round(top - (shake ? 0 : Math.round(Math.sin(performance.now() / 400)) * sc)), Math.round(W), Math.round(H));
+  c.imageSmoothingEnabled = sm;
 }
 function drawIcon(c, kind, x, y, s, tier) {
-  if (kind === 'crate') { pixDraw(c, chestPix(tier || 'steel'), x - s * .55, y - s * .4125, s * 1.1, s * .825); return; }
+  if (kind === 'crate') { const art = crateArt(tier || 'steel'); if (art) pixDraw(c, art, x - s * .55, y - s * .4125, s * 1.1, s * .825); return; }
   const map = { cash: 'cash', stars: 'dosh', dosh: 'dosh', deed: 'deed', dice: 'dice', ticket: 'ticket', boost: 'boost', item: 'gift', wheel: 'wheel', sun: 'sun', moon: 'moon', face: 'info', info: 'info' };
   const k = map[kind] || kind;
   pixDraw(c, pixImg(k), x - s / 2, y - s / 2, s, s);
@@ -15726,7 +15547,7 @@ function crateRewardName(r) {
     case 'boost': return '2X COINS';
     case 'ticket': return 'WHEEL SPIN';
     case 'voucher': return 'RESTOCK';
-    case 'crate': return (TIER[r.tier] || 'BONUS') + ' CRATE';
+    case 'crate': case 'crateVoucher': return resolveR(r).n + ' VOUCHERS';
     default: return 'PRIZE';
   }
 }
@@ -15757,7 +15578,7 @@ function renderCrateResults(result) {
 function buildCrates() {
   const C=CRATES[crateSel];
   const items=crateAnim?.reel || crateReveal?.reel || cratePreviewReel(crateSel);
-  mgPanel.style.setProperty('--vault-light',crateDesigns[crateSel].colours[4]);
+  mgPanel.style.setProperty('--vault-light',(CRATE_LIGHT[crateSel]||CRATE_LIGHT.steel));
   mgPanel.classList.toggle('diamond-chest',crateSel==='diamond');
   mgPanel.classList.toggle('gold-chest',crateSel==='gold');
   mgPanel.classList.toggle('silver-chest',crateSel==='steel');
@@ -15886,7 +15707,7 @@ function drawChestSceneInner(cvs,t) {
   const progress = crateReveal ? 1 : anim && !anim.reduceMotion ? Math.min(1,(t-anim.t0)/anim.duration) : 0;
   const lid = crateEase((progress-.73)/.23);
   const rise = crateReveal ? 1 : 0;
-  const accent = crateDesigns[crateSel].colours[4];
+  const accent = (CRATE_LIGHT[crateSel]||CRATE_LIGHT.steel);
   c.imageSmoothingEnabled = false;
   function rect(x,y,w,h,colour) { c.fillStyle=colour; c.fillRect(x,y,w,h); }
   function platform(x,y,w,h,cut,depth,colour) {
@@ -15915,11 +15736,14 @@ function drawChestSceneInner(cvs,t) {
   rect(77,133,37,2,accent);rect(174,133,37,2,accent);
   rect(116,135,56,2,'#4a626d');
   const press = progress < .22 ? Math.round(2*Math.sin(Math.PI*progress/.22)) : 0;
-  const body=chestPix(crateSel,'body'), cover=chestPix(crateSel,'lid');
-  const seam=87+press, lidHeight=Math.round(42-31*lid);
-  c.drawImage(cover,0,0,40,14,84,seam-lidHeight,120,lidHeight);
-  if(lid>0) rect(93,seam-2,102,2,accent);
-  c.drawImage(body,0,14,40,16,84,seam,120,48-press);
+  const art=crateArt(crateSel);
+  const seam=87+press, lidHeight=Math.round(34-23*lid);
+  if(art){
+    c.imageSmoothingEnabled=false;
+    c.drawImage(art,0,0,32,10,89,seam-lidHeight,110,lidHeight);
+    if(lid>0) rect(95,seam-2,98,2,accent);
+    c.drawImage(art,0,10,32,14,89,seam,110,48-press);
+  }
   if (rise > 0) {
     const reward = crateReveal || anim.rew;
     const y = Math.round(89-44*rise);
