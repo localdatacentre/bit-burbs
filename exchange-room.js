@@ -1305,7 +1305,7 @@ body #sheet[data-view="tasks"] #sheetBody .mission-row .collect-btn::before,
 body #sheet[data-view="tasks"] #sheetBody .mission-row .collect-btn::after { display: none !important; }
 body #sheet[data-view="tasks"] #sheetBody .mission-row .collect-face {
   display: inline-grid !important; place-items: center; box-sizing: border-box;
-  width: 74px; height: 20px; padding: 0 6px; border-radius: 6px !important;
+  width: 74px; height: 20px; padding: 0 6px; border-radius: 3px !important;
   font: 400 15px/1 'VT323', monospace; letter-spacing: .06em;
   background: var(--bb-face) !important; border: 1px solid var(--bb-edge) !important;
   box-shadow: inset 0 1px var(--bb-top), inset 0 -2px var(--bb-bottom) !important;
