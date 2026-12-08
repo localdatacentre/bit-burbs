@@ -10927,6 +10927,50 @@ function unrotXY(vx, vy) { return ROT === 0 ? [vx, vy] : ROT === 1 ? [vy, N - vx
 function Pv(vx, vy) { return { x: V.cx + (vx - vy) * (TW / 2) * V.z, y: V.cy + (vx + vy) * (TH / 2) * V.z }; }
 function P(x, y) { const r = rotXY(x, y); return Pv(r[0], r[1]); }
 const vdepth = (x, y) => { const r = rotXY(x, y); return r[0] + r[1]; };
+/* Multi-tile buildings draw as vertical strips half a tile wide, each with its
+   own depth. A single depth for a whole footprint put trees, lamps, cars and
+   walkers beside a long front wall underneath the building. Strip s is the
+   screen column where view x - view y = s. */
+function buildingViewBox(i, j, w, h) {
+  const a = rotXY(i, j), b = rotXY(i + w, j + h);
+  return [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+}
+function slicesBuilding(id, w, h) { return w * h > 1 && !isDriveShop(id); }
+function buildingSlices(i, j, t) {
+  const [w, h] = fpOf(t.id, t.turned, t.compactHall);
+  if (!slicesBuilding(t.id, w, h)) return [{ d: vdepth(i + w / 2, j + h / 2) + (w + h - 2) * .5, i, j, t }];
+  const [x0, x1, y0, y1] = buildingViewBox(i, j, w, h);
+  // Deepest point of the footprint in a column (its front faces) and the
+  // shallowest (its back faces). Front is concave and back convex in s, so
+  // their extremes over a strip sit at the strip's ends.
+  const front = s => Math.min(2 * x1 - s, 2 * y1 + s), back = s => Math.max(2 * x0 - s, 2 * y0 + s);
+  const sMin = x0 - y1, sMax = x1 - y0, n = sMax - sMin + 1, out = [];
+  for (let c = sMin; c <= sMax; c++) {
+    const lo = Math.max(sMin, c - .5), hi = Math.min(sMax, c + .5);
+    const f = Math.min(front(lo), front(hi)), b = Math.max(back(lo), back(hi));
+    // Anything standing in front of this strip's wall is deeper than f;
+    // anything behind its back wall is shallower than b.
+    const d = Math.min(f - .01, Math.max(f - .5, b + .05));
+    out.push({ d, i, j, t, slice: { lo: c === sMin ? -Infinity : c - .5, hi: c === sMax ? Infinity : c + .5, n } });
+  }
+  return out;
+}
+// Depth after every strip of a building: for things baked onto its lot.
+function buildingTopDepth(id, i, j, w, h) {
+  const flat = vdepth(i + w / 2, j + h / 2) + (w + h - 2) * .5;
+  if (!slicesBuilding(id, w, h)) return flat;
+  const [, x1, , y1] = buildingViewBox(i, j, w, h);
+  return Math.max(flat, x1 + y1);
+}
+function clipBuildingSlices(c, slices) {
+  const k = worldScale || 1, unit = (TW / 2) * V.z, edge = s => Math.round((V.cx + s * unit) * k) / k;
+  c.save(); c.beginPath();
+  for (const { lo, hi } of slices) {
+    const a = lo === -Infinity ? -1e5 : edge(lo), b = hi === Infinity ? 1e5 : edge(hi);
+    if (b > a) c.rect(a, -1e5, b - a, 2e5);
+  }
+  c.clip();
+}
 let mapCenterY=0, viewportResizeFrame=0, canvasBounds;
 function readGameViewport(){
   const v=window.visualViewport;
@@ -13013,8 +13057,7 @@ function render() {
     network.renderObjects=[
       ...network.signals.map(sig=>({...sig,d:vdepth(sig.x,sig.y)})),
       ...streetLamps.map(lamp=>({lamp,d:vdepth(lamp.x,lamp.y)})),
-      ...network.buildings.map(({i,j,t})=>{const [fx,fy]=fpOf(t.id,t.turned,t.compactHall);
-        return {d:vdepth(i+fx/2,j+fy/2)+(fx+fy-2)*.5,i,j,t};})
+      ...network.buildings.flatMap(({i,j,t})=>buildingSlices(i,j,t))
     ].sort((a,b)=>a.d-b.d);
   }
   const objs = [];
@@ -13023,7 +13066,7 @@ function render() {
     if(vehicle.parking||vehicle.gateTail?.p){
       // The driveway is baked into the lot sprite, including the approach before the boom.
       const r=vehicle.parking?.p||vehicle.gateTail.p,[w,h]=fpOf(r.t.id,r.turn);
-      const lotDepth=vdepth(r.i+w/2,r.j+h/2)+(w+h-2)*.5;
+      const lotDepth=buildingTopDepth(r.t.id,r.i,r.j,w,h);
       depth=Math.max(depth,lotDepth+.06);
     }
     if(vehicle.visit){const r=vehicle.visit.drive,[w,h]=fpOf(r.t.id,r.turn);
@@ -13046,10 +13089,15 @@ function render() {
     const fixed=scenery[staticIndex],moving=objs[dynamicIndex];
     // At equal depth, props precede traffic, then plants, then wildlife.
     if(!moving||(fixed&&(fixed.d<moving.d||(fixed.d===moving.d&&(!fixed.native||moving.animal))))){
-      ordered.push(fixed);staticIndex++;
+      // Strips of one building with nothing drawn between them share a draw.
+      const last=ordered[ordered.length-1];
+      if(fixed.slice&&last?.slices&&last.t===fixed.t)last.slices.push(fixed.slice);
+      else ordered.push(fixed.slice?{d:fixed.d,i:fixed.i,j:fixed.j,t:fixed.t,slices:[fixed.slice]}:fixed);
+      staticIndex++;
     }else{ordered.push(moving);dynamicIndex++;}
   }
   hulls = [];
+  const drawnBuildings=new Set();
   const visibleCats=[];
   const signalSeconds=performance.now()/1000;
   ordered.forEach(o => {
@@ -13074,9 +13122,16 @@ function render() {
       const x=sb.x+(sb.mir?sb.sp.w-hub.x:hub.x)*sb.s,y=sb.y+hub.y*sb.s,r=69*sb.s;
       if(x+r < -4||x-r>W+4||y+r < -4||y-r>H+4)return;
     }
-    if(isDriveShop(o.t.id)){V.ctx.save();if(fadedBuildings())V.ctx.globalAlpha*=.22;drawShopLayer(o.i,o.j,o.t.id,o.t.turned,'shell');V.ctx.restore();}
-    else if (fadedBuildings()) { V.ctx.save(); V.ctx.globalAlpha = .22; drawBuilding(o.i,o.j,o.t.id,o.t.turned,o.t,sb); V.ctx.restore(); }
-    else drawBuilding(o.i,o.j,o.t.id,o.t.turned,o.t,sb);
+    const clipped=o.slices&&o.slices.length<o.slices[0].n;
+    if(clipped)clipBuildingSlices(V.ctx,o.slices);
+    try{
+      if(isDriveShop(o.t.id)){V.ctx.save();if(fadedBuildings())V.ctx.globalAlpha*=.22;drawShopLayer(o.i,o.j,o.t.id,o.t.turned,'shell');V.ctx.restore();}
+      else if (fadedBuildings()) { V.ctx.save(); V.ctx.globalAlpha = .22; drawBuilding(o.i,o.j,o.t.id,o.t.turned,o.t,sb); V.ctx.restore(); }
+      else drawBuilding(o.i,o.j,o.t.id,o.t.turned,o.t,sb);
+    }finally{if(clipped)V.ctx.restore();}
+    // A building split by props in front of it is drawn in parts; it gets one hull and one cat.
+    if(drawnBuildings.has(o.t))return;
+    drawnBuildings.add(o.t);
     if(sb && DEFS[o.t.id]?.type==='home'){
       const visit=ResidentialCats.at(o.t);
       if(visit){
