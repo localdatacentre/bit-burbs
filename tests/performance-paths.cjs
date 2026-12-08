@@ -40,6 +40,7 @@ vm.runInContext(html.slice(html.indexOf('let cityRequestSnapshot='),html.indexOf
  const session={visit:0,frame:{bbCityRoom:{},contentWindow:{dispatchEvent(){}},focus(){}},dialog:{showModal(){events.push('visible');}}};
  const entry=vm.createContext({
   starterGate:()=>false,cityRoom:null,namedPlay:true,username:'fixture',cityConflict:false,
+  pinkArm:true,renderSheet(){},
   prepareCityRoom:()=>session,crypto:{randomUUID:()=> 'visit'},document:{activeElement:null},
   window:{},returningToCity:false,pushRoomHistory(){},acknowledgeMenuNotice(){},pauseCityFrames(){},Event,
   updateBrowserTint(){events.push('tint');},SAVE_KEY:'save',saveJSON:()=> '{"cash":10}',
@@ -47,6 +48,7 @@ vm.runInContext(html.slice(html.indexOf('let cityRequestSnapshot='),html.indexOf
  });
  vm.runInContext(html.slice(html.indexOf('function openCityExchange('),html.indexOf('function prepareRoomsWhenIdle(')),entry);
  entry.openCityExchange();
+ assert.equal(entry.pinkArm,false,'entering a room cancels an armed theme purchase');
  assert.deepEqual(events,['snapshot','save','visible','tint']);
  entry.cityRoom=null;session.needsRecovery=true;events.length=0;
  entry.openCityExchange();

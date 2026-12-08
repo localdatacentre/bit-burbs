@@ -1,106 +1,369 @@
 {
   "note": "Player-facing updates and fixes for the main menu. Game information only: never add player names, usernames, emails or anything about a person.",
   "updates": [
-    {"date": "2026-12-09", "title": "A fresh new look", "items": [
-      {"tag": "new", "text": "A brand-new blue main menu with updates, events and your account in one place."},
-      {"tag": "new", "text": "Every button in the game has a cleaner style, and its colour now tells you what it does."},
-      {"tag": "new", "text": "New bottom dock icons and a Bubblegum Lucky Wheel."},
-      {"tag": "fix", "text": "Buttons you can't use yet, like Upgrade without enough Deeds, now turn grey."}
-    ]},
-    {"date": "2026-12-09", "title": "Better daily rewards", "items": [
-      {"tag": "new", "text": "Login rewards show all seven days, with a gold Day 7 jackpot."},
-      {"tag": "balance", "text": "Login rewards are much bigger, including 5 Deeds every week."},
-      {"tag": "new", "text": "Missed a day? Keep your streak for 15 Dosh per missed day (up to 3 days)."},
-      {"tag": "new", "text": "Daily tasks put ready rewards at the top, with warm progress bars and an XP badge."}
-    ]},
-    {"date": "2026-12-09", "title": "Crates tidy-up", "items": [
-      {"tag": "new", "text": "Every crate now uses the five crate designs: Silver, Gold, Emerald, Ruby and Diamond."},
-      {"tag": "fix", "text": "Crate voucher deals show the voucher icon instead of a crate."}
-    ]},
-    {"date": "2026-12-08", "title": "People are back on the streets", "items": [
-      {"tag": "new", "text": "People walk the footpaths again as crisp pixel sprites."},
-      {"tag": "new", "text": "Busy cities fill their streets with more people, and they head inside through front doors."},
-      {"tag": "fix", "text": "The lost-and-found map tasks are retired while something better is built."}
-    ]},
-    {"date": "2026-12-08", "title": "Smoother cities", "items": [
-      {"tag": "new", "text": "Performance options in Settings: Low 15, Regular 30 or Ultra 60 frames per second."},
-      {"tag": "fix", "text": "Much less lag in very large cities."},
-      {"tag": "new", "text": "City needs shows four simple bars, with red warnings for unemployment and unfilled jobs."},
-      {"tag": "new", "text": "Verify your email on any device with a six-digit code."}
-    ]},
-    {"date": "2026-12-07", "title": "Traffic fixes", "items": [
-      {"tag": "fix", "text": "Traffic lights and cars behave properly at junctions."},
-      {"tag": "fix", "text": "Shop signs are easier to read."}
-    ]},
-    {"date": "2026-12-06", "title": "Roadworks", "items": [
-      {"tag": "new", "text": "Roundabouts with footpaths and paced traffic lights."},
-      {"tag": "new", "text": "Smoother road curves when zoomed in close."},
-      {"tag": "new", "text": "New Bit-Burbs app icon."}
-    ]},
-    {"date": "2026-12-04", "title": "Utilities and daily tasks", "items": [
-      {"tag": "new", "text": "Power and water show how much of your supply is being used."},
-      {"tag": "new", "text": "Daily tasks focus on things you do: sales, stock rushes and utility upgrades."},
-      {"tag": "balance", "text": "Business income and restock costs adjusted."}
-    ]},
-    {"date": "2026-12-03", "title": "Big economy rebalance", "items": [
-      {"tag": "balance", "text": "Jobs, housing, income, prices and utilities rebalanced together."},
-      {"tag": "new", "text": "Homes and businesses are listed from smallest to largest."}
-    ]},
-    {"date": "2026-12-02", "title": "Daily tasks fit your city", "items": [
-      {"tag": "new", "text": "Daily task targets scale with the size of your city."},
-      {"tag": "balance", "text": "Each daily task pays 3 crate vouchers and 4 Dosh."},
-      {"tag": "new", "text": "Build as many BinLink bus stops as you like."}
-    ]},
-    {"date": "2026-12-01", "title": "Free building moves", "items": [
-      {"tag": "new", "text": "Move buildings for free, with checks that their entrance still meets a road."}
-    ]},
-    {"date": "2026-11-30", "title": "Faster crates", "items": [
-      {"tag": "new", "text": "One smooth crate reel from start to finish."},
-      {"tag": "fix", "text": "Buying and opening crates responds straight away."}
-    ]},
-    {"date": "2026-11-29", "title": "Welcome gifts and a beta guide", "items": [
-      {"tag": "new", "text": "Starter gifts and a quick guide for new mayors."},
-      {"tag": "new", "text": "Bigger blue Restock and gold Rush buttons."},
-      {"tag": "fix", "text": "Reward dots replace the old exclamation badges on menus."}
-    ]},
-    {"date": "2026-11-27", "title": "Menus refresh", "items": [
-      {"tag": "new", "text": "Every menu matches its dock button colour."},
-      {"tag": "new", "text": "The Dosh Shop uses a tidy two-column layout."}
-    ]},
-    {"date": "2026-11-24", "title": "One board for daily tasks", "items": [
-      {"tag": "new", "text": "All ten daily tasks fit on one board, with today's login reward on top."}
-    ]},
-    {"date": "2026-11-22", "title": "Crates, Lucky Wheel and Dosh Shop", "items": [
-      {"tag": "new", "text": "Crates, the Lucky Wheel, the Dosh Shop and daily rewards arrive in Banksia Bay."},
-      {"tag": "new", "text": "Build menu sorted into categories, with City Services for the Town Hall."},
-      {"tag": "new", "text": "Neighbourhood cats visit residential yards."}
-    ]},
-    {"date": "2026-11-18", "title": "Business boost", "items": [
-      {"tag": "balance", "text": "Business earnings raised by about 20 percent."},
-      {"tag": "new", "text": "Orbital gyms replace the old Forge gyms."}
-    ]},
-    {"date": "2026-11-17", "title": "BinLink and balance", "items": [
-      {"tag": "new", "text": "BinLink bus stops are free to build."},
-      {"tag": "balance", "text": "Demolition refunds are 10 percent of the purchase cost."}
-    ]},
-    {"date": "2026-11-16", "title": "Crate drop reel", "items": [
-      {"tag": "new", "text": "A colourful pixel drop reel when you open a crate."},
-      {"tag": "new", "text": "Optional FPS counter in Settings."}
-    ]},
-    {"date": "2026-11-15", "title": "Big beta update", "items": [
-      {"tag": "new", "text": "Cars get warm headlights and red taillights at night."},
-      {"tag": "new", "text": "Day and night follow your local time, from 6 am to 6 pm."},
-      {"tag": "new", "text": "Businesses keep earning offline until their stock runs out."},
-      {"tag": "new", "text": "New buildings: FLIX cinema, Tread Shed Tyres and the Bit-City Library."},
-      {"tag": "new", "text": "Draw your own pixel avatar."}
-    ]},
-    {"date": "2026-11-13", "title": "Automatic deliveries", "items": [
-      {"tag": "new", "text": "Businesses get their stock delivered automatically."}
-    ]},
-    {"date": "2026-11-10", "title": "A bigger island", "items": [
-      {"tag": "new", "text": "The island grows to 120 squares per side."},
-      {"tag": "new", "text": "Rotate the island to see it from four sides."},
-      {"tag": "new", "text": "Grumbies and Starquacks Coffee open, and buildings light up at night."}
-    ]}
+    {
+      "date": "2026-12-09",
+      "title": "A fresh new look",
+      "items": [
+        {
+          "tag": "new",
+          "text": "A brand-new blue main menu with updates, events and your account in one place."
+        },
+        {
+          "tag": "new",
+          "text": "Pick your home screen colour in Settings: Navy, Blue or Bright, or unlock Petal Pink for 500 Dosh."
+        },
+        {
+          "tag": "new",
+          "text": "Every button in the game has a cleaner style, and its colour now tells you what it does."
+        },
+        {
+          "tag": "new",
+          "text": "New bottom dock icons and a Bubblegum Lucky Wheel."
+        },
+        {
+          "tag": "fix",
+          "text": "Buttons you can't use yet, like Upgrade without enough Deeds, now turn grey."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-09",
+      "title": "Better daily rewards",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Login rewards show all seven days, with a gold Day 7 jackpot."
+        },
+        {
+          "tag": "balance",
+          "text": "Login rewards are much bigger, including 5 Deeds every week."
+        },
+        {
+          "tag": "new",
+          "text": "Missed a day? Keep your streak for 15 Dosh per missed day (up to 3 days)."
+        },
+        {
+          "tag": "new",
+          "text": "Daily tasks put ready rewards at the top, with warm progress bars and an XP badge."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-09",
+      "title": "Crates tidy-up",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Every crate now uses the five crate designs: Silver, Gold, Emerald, Ruby and Diamond."
+        },
+        {
+          "tag": "fix",
+          "text": "Crate voucher deals show the voucher icon instead of a crate."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "title": "People are back on the streets",
+      "items": [
+        {
+          "tag": "new",
+          "text": "People walk the footpaths again as crisp pixel sprites."
+        },
+        {
+          "tag": "new",
+          "text": "Busy cities fill their streets with more people, and they head inside through front doors."
+        },
+        {
+          "tag": "fix",
+          "text": "The lost-and-found map tasks are retired while something better is built."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "title": "Smoother cities",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Performance options in Settings: Low 15, Regular 30 or Ultra 60 frames per second."
+        },
+        {
+          "tag": "fix",
+          "text": "Much less lag in very large cities."
+        },
+        {
+          "tag": "new",
+          "text": "City needs shows four simple bars, with red warnings for unemployment and unfilled jobs."
+        },
+        {
+          "tag": "new",
+          "text": "Verify your email on any device with a six-digit code."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-07",
+      "title": "Traffic fixes",
+      "items": [
+        {
+          "tag": "fix",
+          "text": "Traffic lights and cars behave properly at junctions."
+        },
+        {
+          "tag": "fix",
+          "text": "Shop signs are easier to read."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-06",
+      "title": "Roadworks",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Roundabouts with footpaths and paced traffic lights."
+        },
+        {
+          "tag": "new",
+          "text": "Smoother road curves when zoomed in close."
+        },
+        {
+          "tag": "new",
+          "text": "New Bit-Burbs app icon."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "title": "Utilities and daily tasks",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Power and water show how much of your supply is being used."
+        },
+        {
+          "tag": "new",
+          "text": "Daily tasks focus on things you do: sales, stock rushes and utility upgrades."
+        },
+        {
+          "tag": "balance",
+          "text": "Business income and restock costs adjusted."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-03",
+      "title": "Big economy rebalance",
+      "items": [
+        {
+          "tag": "balance",
+          "text": "Jobs, housing, income, prices and utilities rebalanced together."
+        },
+        {
+          "tag": "new",
+          "text": "Homes and businesses are listed from smallest to largest."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-02",
+      "title": "Daily tasks fit your city",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Daily task targets scale with the size of your city."
+        },
+        {
+          "tag": "balance",
+          "text": "Each daily task pays 3 crate vouchers and 4 Dosh."
+        },
+        {
+          "tag": "new",
+          "text": "Build as many BinLink bus stops as you like."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-01",
+      "title": "Free building moves",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Move buildings for free, with checks that their entrance still meets a road."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-30",
+      "title": "Faster crates",
+      "items": [
+        {
+          "tag": "new",
+          "text": "One smooth crate reel from start to finish."
+        },
+        {
+          "tag": "fix",
+          "text": "Buying and opening crates responds straight away."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-29",
+      "title": "Welcome gifts and a beta guide",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Starter gifts and a quick guide for new mayors."
+        },
+        {
+          "tag": "new",
+          "text": "Bigger blue Restock and gold Rush buttons."
+        },
+        {
+          "tag": "fix",
+          "text": "Reward dots replace the old exclamation badges on menus."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-27",
+      "title": "Menus refresh",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Every menu matches its dock button colour."
+        },
+        {
+          "tag": "new",
+          "text": "The Dosh Shop uses a tidy two-column layout."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-24",
+      "title": "One board for daily tasks",
+      "items": [
+        {
+          "tag": "new",
+          "text": "All ten daily tasks fit on one board, with today's login reward on top."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-22",
+      "title": "Crates, Lucky Wheel and Dosh Shop",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Crates, the Lucky Wheel, the Dosh Shop and daily rewards arrive in Banksia Bay."
+        },
+        {
+          "tag": "new",
+          "text": "Build menu sorted into categories, with City Services for the Town Hall."
+        },
+        {
+          "tag": "new",
+          "text": "Neighbourhood cats visit residential yards."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-18",
+      "title": "Business boost",
+      "items": [
+        {
+          "tag": "balance",
+          "text": "Business earnings raised by about 20 percent."
+        },
+        {
+          "tag": "new",
+          "text": "Orbital gyms replace the old Forge gyms."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-17",
+      "title": "BinLink and balance",
+      "items": [
+        {
+          "tag": "new",
+          "text": "BinLink bus stops are free to build."
+        },
+        {
+          "tag": "balance",
+          "text": "Demolition refunds are 10 percent of the purchase cost."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-16",
+      "title": "Crate drop reel",
+      "items": [
+        {
+          "tag": "new",
+          "text": "A colourful pixel drop reel when you open a crate."
+        },
+        {
+          "tag": "new",
+          "text": "Optional FPS counter in Settings."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-15",
+      "title": "Big beta update",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Cars get warm headlights and red taillights at night."
+        },
+        {
+          "tag": "new",
+          "text": "Day and night follow your local time, from 6 am to 6 pm."
+        },
+        {
+          "tag": "new",
+          "text": "Businesses keep earning offline until their stock runs out."
+        },
+        {
+          "tag": "new",
+          "text": "New buildings: FLIX cinema, Tread Shed Tyres and the Bit-City Library."
+        },
+        {
+          "tag": "new",
+          "text": "Draw your own pixel avatar."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-13",
+      "title": "Automatic deliveries",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Businesses get their stock delivered automatically."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-10",
+      "title": "A bigger island",
+      "items": [
+        {
+          "tag": "new",
+          "text": "The island grows to 120 squares per side."
+        },
+        {
+          "tag": "new",
+          "text": "Rotate the island to see it from four sides."
+        },
+        {
+          "tag": "new",
+          "text": "Grumbies and Starquacks Coffee open, and buildings light up at night."
+        }
+      ]
+    }
   ]
 }

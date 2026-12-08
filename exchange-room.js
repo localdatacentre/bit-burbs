@@ -648,6 +648,7 @@ body:not([data-city-preview]) #exchangeAccount {
   --browser-tint: var(--navy-bg);
   /* The in-game HUD and dock stay navy; the main menu has its own blue. */
   --home-band: #1f4673;
+  --home-pink: #ffd6e4;
   --phone-top-inset: env(safe-area-inset-top, 0px);
   --dock-bottom-clearance: clamp(2px, calc(env(safe-area-inset-bottom, 0px) - var(--outside-app-bottom, 0px)), 14px);
   --navy-panel: #12243b;
@@ -1428,6 +1429,11 @@ body #sheet #sheetBody button.pixel-btn.settings-toggle[aria-pressed="true"] {
 body #sheet #sheetBody button.pixel-btn[data-act="performanceMode"] {
   --bb-face:#3a434f !important; --bb-top:#4a5361 !important; --bb-bottom:#2b3139 !important; --bb-edge:#262c35 !important; color:#c3cad3 !important;
 }
+body #sheet #sheetBody button.pixel-btn[data-act="homeTheme"] {
+  --bb-face:#3a434f !important; --bb-top:#4a5361 !important; --bb-bottom:#2b3139 !important; --bb-edge:#262c35 !important; color:#c3cad3 !important;
+  flex-direction:row !important; justify-content:center; gap:6px !important;
+}
+body #sheet #sheetBody button.pixel-btn[data-act="homeTheme"].active,
 body #sheet #sheetBody button.pixel-btn[data-act="performanceMode"].active {
   --bb-face:#ffd83d !important; --bb-top:#fff08f !important; --bb-bottom:#d9a514 !important; --bb-edge:#7d5c00 !important; color:#3a2c00 !important;
 }
@@ -1460,6 +1466,42 @@ body :is(#sheet #sheetBody,#sheet,#mg #mgPanel,#mg,#card,#modal,.exchange)
 :is(button.pixel-close,button.mgx,a.city-close):is(.pixel-close,.mgx,.city-close)::before { clip-path:none !important; border-radius:3px !important; background:#6e1a2a !important; }
 body :is(#sheet #sheetBody,#sheet,#mg #mgPanel,#mg,#card,#modal,.exchange)
 :is(button.pixel-close,button.mgx,a.city-close):is(.pixel-close,.mgx,.city-close)::after { clip-path:none !important; border-radius:2px !important; inset:1px !important; box-shadow:inset 0 1px #ff8796,inset 0 -2px #b8304a !important; }
+
+/* Home colour (Settings): Navy, Blue (default) or Bright for the top bar and dock. */
+html[data-home-theme="navy"] { --home-band:#12243b; }
+html[data-home-theme="bright"] { --home-band:#3a7fd0; }
+html[data-home-theme="navy"] body #nav > button.pixel-btn[data-open], html[data-home-theme="navy"] body #nav > #zmkt.pixel-btn[data-open] {
+  --bb-face:#16272f !important; --bb-edge:#2c4552 !important; --bb-top:#233a46 !important; --button-fill:#16272f !important;
+}
+html[data-home-theme="bright"] body #nav > button.pixel-btn[data-open], html[data-home-theme="bright"] body #nav > #zmkt.pixel-btn[data-open] {
+  --bb-face:#2c62a3 !important; --bb-edge:#5b97dc !important; --bb-top:#4a86cc !important; --button-fill:#2c62a3 !important;
+}
+.home-swatch { display:inline-block; width:12px; height:12px; border-radius:2px; border:1px solid #ffffff99; }
+.home-swatch-navy { background:#12243b; }
+.home-swatch-blue { background:#1f4673; }
+.home-swatch-bright { background:#3a7fd0; }
+/* Soft pink chrome with plum lettering on the mobile HUD. */
+html[data-home-theme="pink"] { --home-band:var(--home-pink); }
+html[data-home-theme="pink"] #hud .cname b.wm,
+html[data-home-theme="pink"] #hud .chip span,
+html[data-home-theme="pink"] #hud #xpCount { color:#49263e !important; }
+html[data-home-theme="pink"] #hud .cname > small.beta-label,
+html[data-home-theme="pink"] #hud #cpmLbl { color:#71334f !important; }
+html[data-home-theme="pink"] body #nav > button.pixel-btn[data-open], html[data-home-theme="pink"] body #nav > #zmkt.pixel-btn[data-open] {
+  --bb-face:#ffecf2 !important; --bb-edge:#b97992 !important; --bb-top:#fff8fb !important; --button-fill:var(--bb-face) !important; color:#49263e !important;
+}
+html[data-home-theme="pink"] body:is([data-menu-page="build"]) #nav > button.pixel-btn[data-open="build"],
+html[data-home-theme="pink"] body:is([data-menu-page="tasks"]) #nav > button.pixel-btn[data-open="tasks"],
+html[data-home-theme="pink"] body:is([data-menu-page="wheel"]) #nav > button.pixel-btn[data-open="wheel"],
+html[data-home-theme="pink"] body:is([data-menu-page="bag"]) #nav > button.pixel-btn[data-open="bag"],
+html[data-home-theme="pink"] body:is([data-menu-page="settings"]) #nav > button.pixel-btn[data-open="settings"] { --bb-face:#fff8fb !important; --button-fill:var(--bb-face) !important; }
+.home-swatch-pink { background:var(--home-pink); }
+body #sheet #sheetBody .home-theme-options .performance-modes { flex-wrap:wrap; }
+body #sheet #sheetBody .home-theme-options button.pixel-btn[data-act="homeTheme"] { flex:1 1 calc(50% - 8px) !important; flex-wrap:wrap; }
+body #sheet #sheetBody button.pixel-btn[data-act="homeTheme"].locked { --bb-face:#ffecf2 !important; --bb-top:#fff8fb !important; --bb-bottom:#edb9cb !important; --bb-edge:#b97992 !important; color:#49263e !important; }
+body #sheet #sheetBody button.pixel-btn[data-act="homeTheme"].locked.armed { --bb-face:#ffd83d !important; --bb-top:#fff08f !important; --bb-bottom:#d9a514 !important; --bb-edge:#7d5c00 !important; color:#3a2c00 !important; }
+.home-price { flex-basis:100%; display:inline-flex; align-items:center; justify-content:center; gap:4px; font-size:.8em; }
+.home-price canvas { width:14px; height:14px; image-rendering:pixelated; }
 </style>
 <style>:root { --safe-top:0px; --safe-right:0px; --safe-bottom:0px; --safe-left:0px; }</style></head><body>
 <div class="exchange"><header><h1>Banksia Exchange</h1><small>BANKSIA BAY</small><div id="wallet"></div><a hidden class="city-close" href="./" aria-label="Back to city" title="Back to city">✕</a><div id="roomNotice" role="status" aria-atomic="true"></div></header><div id="exchangeAccount" class="small"></div><nav id="pageNav" aria-label="Crate rooms"></nav><main id="screen"></main><div id="modalRoot"></div></div><script>
