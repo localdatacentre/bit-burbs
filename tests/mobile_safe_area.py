@@ -23,19 +23,40 @@ def check_home_menu(page, visible):
     assert dock.locator("> button[data-open]:visible").count() == (6 if visible else 0)
     assert dock.get_by_role("button").count() == (6 if visible else 0)
     if visible:
-        colours = dock.locator("> button[data-open]").evaluate_all("(els) => els.map(el => getComputedStyle(el, '::after').backgroundColor)")
-        assert len(set(colours)) == 6, colours
+        surface = dock.evaluate("""nav => {
+            const normalise = document.createElement('canvas').getContext('2d');
+            return [getComputedStyle(nav).backgroundColor,
+                    getComputedStyle(document.documentElement).backgroundColor,
+                    document.querySelector('meta[name="theme-color"]').content].map(colour => {
+                if (!CSS.supports('color', colour)) return null;
+                normalise.fillStyle = colour;
+                return normalise.fillStyle;
+            });
+        }""")
+        assert None not in surface and len(set(surface)) == 1, surface
+        accents = {
+            'build': 'rgb(88, 173, 232)', 'tasks': 'rgb(95, 217, 204)',
+            'crates': 'rgb(143, 156, 230)', 'wheel': 'rgb(242, 139, 214)',
+            'bag': 'rgb(233, 191, 112)', 'market': 'rgb(136, 203, 162)',
+        }
+        paint = dock.locator("> button[data-open]").evaluate_all("""buttons => buttons.map(button => {
+            const base = getComputedStyle(button), face = getComputedStyle(button, '::after');
+            return {route: button.dataset.open, colour: face.backgroundColor, shadow: face.boxShadow,
+                rounded: parseFloat(face.borderRadius) > 0 || face.clipPath.startsWith('polygon('),
+                background: base.backgroundColor, image: base.backgroundImage, clip: base.clipPath};
+        })""")
+        assert {tile['route'] for tile in paint} == set(accents)
+        for tile in paint:
+            assert tile['colour'] == 'rgb(44, 69, 82)', tile
+            assert f"{accents[tile['route']]} 0px -2px 0px 0px inset" in tile['shadow'], tile
+            # The paint layer supplies the rounded corners; the button underneath stays clear.
+            assert tile['rounded'] and tile['background'] == 'rgba(0, 0, 0, 0)', tile
+            assert tile['image'] == 'none' and tile['clip'] in ('none', 'inset(0px)'), tile
         advisor = page.locator('#advisor')
         assert advisor.evaluate("el => getComputedStyle(el).backgroundColor") == 'rgba(0, 0, 0, 0)'
         for layer in ('::before', '::after'):
             assert advisor.evaluate("(el, layer) => getComputedStyle(el, layer).display", layer) == 'none'
         for button in dock.locator("> button[data-open]").all():
-            # Only the clipped paint layers should colour each button. An old
-            # shop background otherwise fills its transparent pixel corners.
-            assert button.evaluate("el => getComputedStyle(el).backgroundColor") == 'rgba(0, 0, 0, 0)'
-            assert button.evaluate("el => getComputedStyle(el).backgroundImage") == 'none'
-            assert button.evaluate("(el) => getComputedStyle(el, '::after').clipPath.startsWith('polygon(')")
-            assert button.evaluate("(el) => ['none', 'inset(0px)'].includes(getComputedStyle(el).clipPath)")
             # Notification acknowledgement may hide the dot on the next frame.
             # Read visibility, style and bounds together rather than across frames.
             badge = button.evaluate("""button => {

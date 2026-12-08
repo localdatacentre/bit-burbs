@@ -33,6 +33,8 @@
 /* One palette for the city, sheets and embedded Exchange rooms. */
 :root {
   --navy-bg: #081426;
+  --browser-tint: var(--navy-bg);
+  --home-band: var(--home-surface, #12243b);
   --navy-panel: #12243b;
   --navy-raised: #1a324c;
   --navy-edge: #29435c;
@@ -644,14 +646,19 @@ body[data-screen] #pageNav {
 
 body #toast { left:max(8px,env(safe-area-inset-left,0px)) !important; max-width:calc(100% - max(8px,env(safe-area-inset-left,0px)) - max(8px,env(safe-area-inset-right,0px))) !important; }
 
-/* Compact home dock and one continuous navy safe-area surface. */
-html:has(body:not([data-menu-page])):not(:has(.city-exchange-room[open])) { background:#12243b !important; }
-body:not([data-menu-page]):not(:has(.city-exchange-room[open]))::after { background:#12243b !important; }
+/* The home HUD, dock and phone safe areas share the launch surface. */
+html:has(body:not([data-menu-page], [data-screen])):not(:has(.city-exchange-room[open])) {
+ --browser-tint:var(--home-band);
+ background:var(--browser-tint) !important;
+}
+body:not([data-menu-page], [data-screen]):not(:has(.city-exchange-room[open]))::after { background:var(--home-band) !important; }
+body:not([data-menu-page]):has(> #nav):not(:has(.city-exchange-room[open]))::before,
+body > #hud { background:var(--home-band) !important; }
 body #nav {
  --dock-safe-bottom:clamp(0px,env(safe-area-inset-bottom,0px),8px);
  height:calc(54px + var(--dock-safe-bottom)) !important;
  padding-top:6px !important; padding-bottom:calc(6px + var(--dock-safe-bottom)) !important;
- background:#12243b !important; border-top:0 !important;
+ background:var(--home-band) !important; border-top:0 !important;
 }
 @media(max-height:650px) and (orientation:landscape) {
  body #nav { height:calc(48px + var(--dock-safe-bottom)) !important; }
@@ -808,14 +815,14 @@ body #nav > button.pixel-btn[data-open="wheel"] { --dock:#f28bd6; }
 body #nav > button.pixel-btn[data-open="bag"] { --dock:#e9bf70; }
 body #nav > button.pixel-btn[data-open="market"] { --dock:#88cba2; }
 body #nav > button.pixel-btn[data-open], body #nav > #zmkt.pixel-btn[data-open] {
-  --bb-face:#16272f !important; --bb-edge:#2c4552 !important; --bb-top:#233a46 !important; --bb-bottom:var(--dock, #58ade8) !important;
-  --button-fill:#16272f !important; color:#cfdbe2 !important; text-shadow:none !important;
+  --bb-face:#2c4552 !important; --bb-edge:#486171 !important; --bb-top:#3a5564 !important; --bb-bottom:var(--dock, #58ade8) !important;
+  --button-fill:var(--bb-face) !important; color:#cfdbe2 !important; text-shadow:none !important;
 }
 body[data-menu-page="build"] #nav > button.pixel-btn[data-open="build"],
 body[data-menu-page="tasks"] #nav > button.pixel-btn[data-open="tasks"],
 body[data-menu-page="wheel"] #nav > button.pixel-btn[data-open="wheel"],
 body[data-menu-page="bag"] #nav > button.pixel-btn[data-open="bag"] {
-  --bb-face:#203947 !important; --button-fill:#203947 !important; --bb-edge:var(--dock) !important; color:#ffffff !important;
+  --bb-face:#395968 !important; --bb-edge:var(--dock) !important; color:#ffffff !important;
 }
 
 /* Currency chips: quiet dark edge to match. */
