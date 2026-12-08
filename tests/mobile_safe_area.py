@@ -746,6 +746,69 @@ def check_small_tasks(browser, base):
     context.close()
 
 
+def check_email_link_entry(browser, base):
+    # Use only local, mocked account responses. Opening mail must show the
+    # password form; only submitting the form can verify or reset an account.
+    for action, fragment, heading, field in [
+        ("verify", "verifyEmail", "Verify your email", "Password"),
+        ("reset", "resetPassword", "Choose a new password", "New password"),
+    ]:
+        with browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True,
+                                 has_touch=True, service_workers="block") as context:
+            page = context.new_page()
+            page.set_default_timeout(5000)
+            token = "ab" * 32
+            code = "cd" * 16
+            password = "test-email-link-password"
+            calls = []
+            city_opens = []
+            cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type",
+                    "Access-Control-Allow-Methods": "POST, OPTIONS"}
+
+            def respond(route):
+                if route.request.method == "OPTIONS":
+                    route.fulfill(status=204, headers=cors)
+                    return
+                body = route.request.post_data_json
+                request = body["action"]
+                data = {}
+                status = 200
+                if route.request.url.endswith("/player-account"):
+                    calls.append(request)
+                    if request == "capabilities":
+                        data = {"emailAccounts": True, "signIn": True}
+                    else:
+                        assert request == action and body["token"] == token
+                        if body["password"] == password:
+                            data = {"name": "mailfixture", "code": code, "expires": int(time() * 1000) + 3600000}
+                        else:
+                            data, status = {"error": "Link or password is incorrect."}, 400
+                elif request == "username":
+                    city_opens.append((body["name"], body["code"]))
+                    data = {"name": "mailfixture", "emailLinked": True, "verified": True}
+                route.fulfill(status=status, json=data, headers=cors)
+
+            page.route("https://**/*", lambda route: route.abort())
+            page.route("**/api/player-account", respond)
+            page.route("**/api/live-city", respond)
+            page.goto(base + "/#" + fragment + "=" + token, wait_until="domcontentloaded")
+            dialog = page.locator("dialog[open]")
+            dialog.get_by_role("heading", name=heading, exact=True).wait_for()
+            assert action not in calls and not city_opens
+            assert not page.locator("body.city-ready").count()
+            if action == "verify":
+                dialog.get_by_label(field).fill("incorrect-fixture-password")
+                dialog.locator("button[type=submit]").tap()
+                page.wait_for_function("""document.querySelector('dialog[open] [role=status]').textContent.includes('Link or password is incorrect.')""")
+                assert not city_opens and not page.locator("body.city-ready").count()
+            dialog.get_by_label(field).fill(password)
+            dialog.locator("button[type=submit]").tap()
+            page.locator("body.city-ready").wait_for(state="attached")
+            assert city_opens == [("mailfixture", code)]
+            assert calls.count(action) == (2 if action == "verify" else 1)
+    print("Email verification and password reset links open directly on mobile and finish through the verified city gate", flush=True)
+
+
 def check_beta_account_entry(browser, base):
     bypass = re.compile(r"play on this device|play as guest|do this later|maybe later|back to city|open legacy city with a key", re.I)
     for width, height in ((390, 844), (1366, 850)):
@@ -840,6 +903,7 @@ def main():
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(root))) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(executable_path=which("google-chrome") or which("chromium"))
+        check_email_link_entry(browser, f"http://127.0.0.1:{server.server_port}")
         check_beta_account_entry(browser, f"http://127.0.0.1:{server.server_port}")
         check_small_tasks(browser, f"http://127.0.0.1:{server.server_port}")
         check_placement(browser, f"http://127.0.0.1:{server.server_port}")
