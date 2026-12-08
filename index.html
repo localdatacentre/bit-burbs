@@ -9476,6 +9476,7 @@ const DAILY_DEALS = {
 /* ================= pixel art kit ================= */
 const PX_PAL = {k:'#15122E',W:'#FFFFFF',B:'#3E7BFA',b:'#2A55C4',Y:'#FFD23F',y:'#F2B32C',o:'#C98A0C',w:'#FFF6C8',R:'#E53B3B',r:'#A8202A',G:'#4BE34B',g:'#2E9E2E',O:'#FF8A1F',S:'#9AA6B8',s:'#D9DFE8',L:'#E8ECF4',N:'#C9965A',n:'#8A5A2A',T:'#F4E2B0',P:'#F6C9A0',C:'#6ADAF6',c:'#2B7FB0',V:'#8E5CF7',v:'#5A2FC0',D:'#3A3F4A',H:'#B8860B',q:'#FFFFFF',x:'#8A1620',X:'#D9343F',l:'#A8875A',p:'#C9A86A',K:'#36C9D2',E:'#8AE07A',F:'#3FB52E',f:'#2A8A22',Z:'#1E5A1A',t:'#FFE066',U:'#FF5A7A',u:'#C42F55',A:'#D8B5FF'};
 const PX_MAP = {
+  xpBadge:['....kkkkkk....','..kkBBBBBBkk..','.kBBBBBBBBBBk.','.kBBBBBBBBBBk.','kBBBBBBBBBBBBk','kBBWBWBBWWBBBk','kBBWBWBBWBWBBk','kBBBWBBBWWBBBk','kBBWBWBBWBBBBk','kBBWBWBBWBBBBk','.kbBBBBBBBBbk.','.kbbBBBBBBbbk.','..kkbbbbbbkk..','....kkkkkk....'],
   crateVoucher:['..............','.kkkkkkkkkkkk.','kAWAAAAAAAAAAk','kAAAAvAAAAkAAk','kAAAvvvAAAAAAk','.kAvvvvvAAkAk.','..kAvvvAAAAk..','..kAAvAAvAkk..','.kAAAAAAAAAAk.','kAAAAAAAAAkAAk','kVVVVVVVVVVVVk','.kkkkkkkkkkkk.','..............','..............'],
   voucher:['..............','.kkkkkkkkk.kk.','kCWCCCCCCCkCCk','kCCcccccCCkCCk','kCCCCCCCCCCCCk','kCCcccCCCCkCk.','kCCCCCCCCCCCk.','kCCccCCCCCkCCk','kCCCCCCCCCCCCk','kCCCCCCCCCkCCk','kccccccccckcck','.kkkkkkkkk.kk.','..............','..............'],
 moveTurn:[
@@ -14781,19 +14782,30 @@ function tasksHTML() {
   const previousRewards=rewards.length?'<section class="sect"><h3>Previous task rewards</h3>'+rewards.map(t=>
     `<div>${t.reward.xp} XP ${collectButton('dclaim',true,false,t.key)}</div>`).join(' ')+'</section>':'';
   const title=t=>String(t.text||'City task').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
-  const rows=tasks.map(t=>`
-    <article class="mission-row" data-task="${t.key}">
-      <div class="mission-objective"><b>${title(t)}</b><small>${fmt(t.progress)} / ${fmt(t.target)}</small>${dailyTaskProgress({p:t.progress,n:t.target})}</div>
+  // Ready tasks rise to the top; collected ones sink to the bottom as a thin line.
+  const stage=t=>t.claimed?2:t.progress>=t.target?0:1;
+  const ordered=tasks.map((t,i)=>({t,i})).sort((a,b)=>stage(a.t)-stage(b.t)||a.i-b.i).map(x=>x.t);
+  const icon=(kind,label,n)=>`<span class="mission-reward" title="${label}"><canvas data-icon="${kind}" width="28" height="28" role="img" aria-label="${label}"></canvas>${n}</span>`;
+  const rows=ordered.map(t=>{
+    const ready=!t.claimed&&t.progress>=t.target;
+    if(t.claimed)return `
+    <article class="mission-row is-collected" data-task="${t.key}">
+      <div class="mission-objective"><b>${title(t)}</b></div>
+      <div class="mission-payout">${collectButton('dclaim',true,true,t.key)}</div>
+    </article>`;
+    return `
+    <article class="mission-row${ready?' is-ready':''}" data-task="${t.key}">
+      <div class="mission-objective"><b>${title(t)}</b><small>${ready?'Ready to collect':fmt(t.progress)+' / '+fmt(t.target)}</small>${dailyTaskProgress({p:t.progress,n:t.target})}</div>
       <div class="mission-payout">
         <div class="mission-rewards">
-          <span class="mission-reward" title="Crate vouchers"><canvas data-icon="crateVoucher" width="28" height="28" role="img" aria-label="Crate vouchers"></canvas>${t.reward.crateVouchers}</span>
-          <span class="mission-reward" title="Dosh"><canvas data-icon="dosh" width="28" height="28" role="img" aria-label="Dosh"></canvas>${t.reward.dosh}</span>
-          <span class="mission-reward">${t.reward.xp} XP</span>
-          ${t.reward.wheelTickets?`<span class="mission-reward" title="Lucky Wheel spins"><canvas data-icon="ticket" width="28" height="28" role="img" aria-label="Lucky Wheel spins"></canvas>${t.reward.wheelTickets}</span>`:''}
+          ${icon('crateVoucher','Crate vouchers',t.reward.crateVouchers)}
+          ${icon('dosh','Dosh',t.reward.dosh)}
+          ${icon('xpBadge','XP',t.reward.xp)}
+          ${t.reward.wheelTickets?icon('ticket','Lucky Wheel spins',t.reward.wheelTickets):''}
         </div>
-        ${t.claimed||t.progress>=t.target?collectButton('dclaim',true,t.claimed,t.key):''}
+        ${ready?collectButton('dclaim',true,false,t.key):''}
       </div>
-    </article>`).join('');
+    </article>`;}).join('');
   return `<div class="mission-board">${loginRewardsHTML(localDailyResetTime())}<div class="mission-summary"><div>${complete}/${tasks.length} claimed<small>${new Date(daily.day+'T12:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'})} · Resets at ${resetTime}</small></div></div>
     <div class="mission-list">${rows||'<p>No tasks available.</p>'}</div>${previousRewards}</div>`;
 }

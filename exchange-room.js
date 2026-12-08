@@ -941,7 +941,7 @@ body #sheet #sheetBody .mission-payout {
   background: var(--navy-raised) !important;
 }
 /* Collect only shows once a task is done; keep rows the same height either way. */
-body #sheet[data-view="tasks"] #sheetBody .mission-row { min-height: 80px; }
+body #sheet[data-view="tasks"] #sheetBody .mission-row:not(.is-collected) { min-height: 80px; }
 body #sheet #sheetBody .daily-progress-step {
   background: var(--navy-bg);
 }
@@ -1296,6 +1296,33 @@ body #hud .stock-actions button.pixel-btn:disabled {
 body.starter-locked #nav,body.starter-locked #hud .stock-actions,body.starter-locked #advisor{visibility:hidden!important;pointer-events:none!important}
 #starterGuide{position:fixed;z-index:35;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(380px,calc(100vw - 28px));box-sizing:border-box;background:#12243bf5;color:#f0f5fc;border:2px solid #54708d;padding:12px 16px;font:18px/1.2 'VT323',monospace}
 #starterGuide[hidden]{display:none}#starterGuide p{margin:8px 0}#starterGuide button{width:100%;min-height:44px}
+
+/* Daily task rows: slim rounded pills, ready rows glow, collected rows shrink. */
+body #sheet[data-view="tasks"] #sheetBody .mission-row .collect-btn {
+  width: auto; min-height: 0 !important; height: auto; padding: 0 !important; margin-top: 3px;
+}
+body #sheet[data-view="tasks"] #sheetBody .mission-row .collect-btn::before,
+body #sheet[data-view="tasks"] #sheetBody .mission-row .collect-btn::after { display: none !important; }
+body #sheet[data-view="tasks"] #sheetBody .mission-row .collect-face {
+  display: inline-grid !important; place-items: center; box-sizing: border-box;
+  width: 74px; height: 20px; padding: 0 6px; border-radius: 6px !important;
+  font: 400 15px/1 'VT323', monospace; letter-spacing: .06em;
+  background: var(--bb-face) !important; border: 1px solid var(--bb-edge) !important;
+  box-shadow: inset 0 1px var(--bb-top), inset 0 -2px var(--bb-bottom) !important;
+}
+body #sheet[data-view="tasks"] #sheetBody .mission-row.is-ready {
+  border-color: #ffd83d !important; box-shadow: 0 0 0 1px #7d5c00, 0 0 8px rgba(255, 196, 77, .25) !important;
+}
+body #sheet[data-view="tasks"] #sheetBody .mission-row.is-ready .mission-objective small { color: #ffe58a !important; }
+body #sheet[data-view="tasks"] #sheetBody .mission-row.is-collected {
+  min-height: 0; opacity: .6; background: #183d39 !important;
+}
+body #sheet[data-view="tasks"] #sheetBody .mission-row.is-collected .mission-objective { padding: 5px 8px; }
+body #sheet[data-view="tasks"] #sheetBody .mission-row.is-collected .mission-objective b { font-size: 18px; color: #c9ddd8 !important; }
+body #sheet[data-view="tasks"] #sheetBody .mission-row.is-collected .mission-payout { background: transparent !important; padding: 4px; }
+body #sheet[data-view="tasks"] #sheetBody .mission-row.is-collected .collect-btn { margin: 0; }
+body #sheet[data-view="tasks"] #sheetBody .mission-rewards { gap: 3px 4px; }
+body #sheet[data-view="tasks"] #sheetBody .mission-reward canvas { width: 15px; height: 15px; }
 </style>
 <style>:root { --safe-top:0px; --safe-right:0px; --safe-bottom:0px; --safe-left:0px; }</style></head><body>
 <div class="exchange"><header><h1>Banksia Exchange</h1><small>BANKSIA BAY</small><div id="wallet"></div><a hidden class="city-close" href="./" aria-label="Back to city" title="Back to city">✕</a><div id="roomNotice" role="status" aria-atomic="true"></div></header><div id="exchangeAccount" class="small"></div><nav id="pageNav" aria-label="Crate rooms"></nav><main id="screen"></main><div id="modalRoot"></div></div><script>
