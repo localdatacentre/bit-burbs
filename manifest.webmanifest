@@ -3,8 +3,8 @@
   "short_name": "Bit-Burbs",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#416c73",
-  "theme_color": "#416c73",
+  "background_color": "#2a6bbf",
+  "theme_color": "#3a7fd0",
   "orientation": "any",
   "icons": [
     {

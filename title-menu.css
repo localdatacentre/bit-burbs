@@ -1,225 +1,140 @@
-/* The game body follows the camera viewport. The title needs the whole screen,
-   including the home-indicator area after returning from a smaller game viewport. */
+/* Main menu (Dec 2026): a calm blue screen with Play, the player's account,
+   events, updates and fixes, and the studio credit tucked in the footer.
+   Buttons follow the game's button style: 3px corners, a 1px darker edge,
+   a light line on top and a darker line along the bottom. */
 body:has(> #cityMenu:not([hidden])) {
   position:static!important;transform:none!important;width:auto!important;height:100%!important;
 }
 body:has(> #cityMenu:not([hidden]))::after {content:none!important}
-/* The title screen uses a single flattened daytime view of the test city. */
+
 #cityMenu {
-  --title-ivory: #fff8e8;
-  --title-gold: #ffda79;
-  position: fixed;
-  inset: 0;
-  z-index: 2000;
-  isolation: isolate;
-  overflow: hidden;
-  display: grid;
-  grid-template-rows: auto minmax(0,1fr) auto;
-  color: var(--title-ivory);
-  background: var(--home-surface);
-  font: 500 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mm-bg:#2a6bbf; --mm-deep:#1b4a86; --mm-card:#1f5299; --mm-edge:#4b8ad6; --mm-line:#3a74bd;
+  --mm-ink:#ffffff; --mm-muted:#c9ddf5; --mm-gold:#ffd83d;
+  position:fixed; inset:0; z-index:2000; isolation:isolate; overflow:hidden;
+  color:var(--mm-ink); background:var(--mm-bg);
+  font:400 19px/1.3 'VT323',monospace;
 }
 #cityMenu[hidden], #cityMenu [hidden], .title-dialog [hidden] {display:none}
-.title-pan, .title-scrim {position:absolute;inset:0;z-index:-1;pointer-events:none}
-.title-pan {
-  inset:-3% auto auto 0;
-  width:max(118%,184vh);height:106%;max-width:none;
-  object-fit:cover;object-position:56% 47%;
-  transform:translate3d(calc(68vw - 68%),0,0);
-  animation:city-pan 48s ease-in-out infinite alternate;
+.mm-scroll {
+  position:absolute; inset:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+  display:grid; align-content:start; justify-items:center; gap:12px;
+  padding:max(22px,calc(env(safe-area-inset-top) + 12px)) max(16px,env(safe-area-inset-right)) max(18px,calc(env(safe-area-inset-bottom) + 10px)) max(16px,env(safe-area-inset-left));
+  background:linear-gradient(180deg,#3a7fd0 0,var(--mm-bg) 240px);
 }
-@keyframes city-pan {
-  from {transform:translate3d(calc(80vw - 80%),1%,0) scale(1.015)}
-  to {transform:translate3d(calc(21vw - 21%),-1%,0) scale(1.035)}
-}
-@media(prefers-reduced-motion:reduce){html:not([data-menu-motion="on"]) .title-pan{animation:none}}
-html[data-menu-motion="off"] .title-pan {animation:none}
-.title-scrim {
-  /* End the panorama at the credit row, including when its safe-area padding changes. */
-  grid-row: 1 / 3;
-  background: linear-gradient(to top,var(--home-surface),transparent clamp(32px,8vh,84px)),
-              linear-gradient(180deg,rgb(255 226 175 / 16%),rgb(255 241 211 / 9%) 50%,rgb(227 246 229 / 7%));
-}
-.title-bar, .title-credit {
-  display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding-inline:max(5vw,env(safe-area-inset-left),20px) max(5vw,env(safe-area-inset-right),20px);
-}
-.title-bar {padding-top:max(25px,calc(env(safe-area-inset-top) + 12px));}
-.title-place {display:flex;gap:9px;align-items:center;font-size:14px;font-weight:650;letter-spacing:.015em;text-shadow:0 1px 6px #132a30}
-.title-place svg {width:21px;height:21px;color:#ffe095}
-.title-edition {border:1px solid #ffffe85e;border-radius:4px;padding:4px 8px;color:#ffedbf;background:#122b3388;font:400 12px/1 Silkscreen,monospace;letter-spacing:.09em}
-.title-body {
-  box-sizing:border-box;display:grid;align-content:center;justify-items:center;padding:20px;
-  min-height:0;overflow:auto;overscroll-behavior:contain;
-}
+.mm-scroll > * {width:min(100%,440px); box-sizing:border-box}
+
+/* Header */
+.mm-head {display:grid; justify-items:center; gap:6px; padding:18px 0 6px; text-align:center}
 #cityMenuTitle {
-  color:var(--title-ivory);font:700 clamp(46px,8.8vw,146px)/1 Silkscreen,monospace;
-  letter-spacing:-.085em;white-space:nowrap;margin:0 0 clamp(28px,5.5vh,65px);
-  padding-right:.085em;text-align:center;
-  text-shadow:0 .036em 0 #e0d8b8,0 .072em 0 #274147,0 .11em 0 #19323a,0 .16em .17em #0c252a99;
+  margin:0; color:#fff8e8; font:700 clamp(40px,12vw,58px)/1 Silkscreen,monospace; letter-spacing:-.085em; padding-right:.085em; white-space:nowrap;
+  text-shadow:0 .04em 0 #e0d8b8,0 .08em 0 #173f73,0 .12em 0 #10305a;
 }
-#cityMenuTitle span {color:var(--title-gold);text-shadow:0 .036em 0 #d7ac4c,0 .072em 0 #274147,0 .11em 0 #19323a}
-/* Small stepped frames are sliced at their native pixel boundaries so every button
-   keeps the same corner shape, highlight and dark lower edge at any width. */
-:root {
-  --title-frame-blue: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAiUlEQVR42mNkQALa8V3/GYgEVxeWMcLYLMiaPWOSGUgA/2GGscBEPGOSGZ58+k20CQom1gwPzhxlYGBgYGDUju/6T6oBMPD52V2GB2eOMjAxUAGMGjLoDbl+4wZ1XPL52V2SExpK3iHXILhLri4sY4TlAVLBgzNHGa4uLGNkQhYg1QAYYKRGeQIAPwk4YEIvJ8IAAAAASUVORK5CYII=");
-  --title-frame-grey: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAh0lEQVR42u2UsQ2AMAwE34hJYAYmoAMKRs0CmSADhCZuEVKE2CBURqHDKAUFV1mWfHLhNyGj6+eEhzhrSOo6H57GAQqSyGrpTOOAdYuPDW3TIDADAKjr56QVCMceEZhRoQC/5PMS75cymxx7VB/aLTtvRdcmzhqSDGgJzHDWUJU3tAKBSvyTE1DpOSQFxxpxAAAAAElFTkSuQmCC");
-  --title-frame-gold: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAp0lEQVR42mNkQAKmehr/GYgEpy/dYISxGZE1nzrYQ6wZDGb2JXDDWGCCp9ZnMfy6v59oQ3qytRhKpl5jYGBgYGA21dP4f2p9FsOvjw8ZSAEy0oIMWtKsDFcf/W9gYqACGDVk0BtyaM8Byg05cfwuw4nT90nSeOL0fYYTx+8yMDAwMMCTPUyAaEOQ1MMzYIgRO8neWHPuJ8PpSzcYmZAFSDUAxSWUlicA8rk9WINRXqEAAAAASUVORK5CYII=");
-  --title-frame-red: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAYAAAA7bUf6AAAAqElEQVR42mNkQAKGmib/GYgE56+fYYSxGZE1H+8uIdYMBsvSHrhhLDDBXUXJDFcP3yDakGoLG4bWE0cYGBgYGJgNNU3+7ypKZnh05yUDKUCQm4NBV1CM4fbPPw1MDFQAo4YMekMOHrtJuSEn7txjuP/qA0ka77/6wHDizj0GBgYGBniyhwgoEW0IzACUDOgsIkWyN/a+ecZw/voZRiZkAVINQHEJpeUJALDKPchfLh53AAAAAElFTkSuQmCC");
-  --title-icon-play: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAJCAYAAAAPU20uAAAAU0lEQVR42mNgYGBg0PBw+c+AAzDBGBoeLv+xKWSBMfhlBBiQTbuxYw8jignICvllBOAKmRjwAA0Pl/94FdzYsYeRBV3w45MPDMhuYMElgWEXLmsAwUgbaXxjiiwAAAAASUVORK5CYII=");
-  --title-icon-account: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAKCAYAAABi8KSDAAAAh0lEQVR42mNkQAKSZjb/kfnPTx1hROazICvcF6aKLMfgxMDwH1kDEwMOIGuhhCHGgi4gaWTIwMDAwPDnF6YBTMjuc1p1m4EkIGlm8x/dozDAiKyoYUIhimRDQT8DhgdhCqP/XWNgYGBgiP53jSH63zWGhgmFKMGJ4sGlTFooNFZn4HIjeuQAACfGLg/44RakAAAAAElFTkSuQmCC");
-  --title-icon-save: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAICAYAAAAvOAWIAAAAbElEQVR42mNkYGBgEDdx+M+AB7w8c4CRgYGBgQUmkFVWwsDAwMDgbCANV7T3wlMGBgYGhmldDP9fnjnAyMRAAmBBF4CZRlBxmQ2q3q4jf/CbzMDAwHD2iziU9ZSwYmOelxAnoYkzEhN0sOADANryGxZe5kLQAAAAAElFTkSuQmCC");
-  --title-icon-close: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAQUlEQVR42mP8/+HOfwYGBgZGARVGBiQAE2dCF0BnM6ILIANGARVGJmzGI4sxMRAATLisgDsexUFQY5HFmNAl0dkAS1EjolFw1ckAAAAASUVORK5CYII=");
-}
-.title-actions {width:min(100%,352px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;position:relative}
-.title-actions button, .title-dialog button,
+#cityMenuTitle span {color:var(--mm-gold); text-shadow:0 .04em 0 #d7ac4c,0 .08em 0 #173f73,0 .12em 0 #10305a}
+.mm-tags {display:flex; gap:8px; align-items:center; color:var(--mm-muted); font-size:18px}
+.title-edition {border:1px solid #ffffff66; border-radius:3px; padding:3px 7px 2px; color:#fff; background:#ffffff1f; font:400 11px/1 Silkscreen,monospace; letter-spacing:.09em}
+
+/* Cards */
+.mm-card {background:var(--mm-card); border:1px solid var(--mm-edge); border-radius:4px; box-shadow:inset 0 1px #ffffff1f, 0 3px 0 #123a6b; padding:14px}
+.mm-card h2 {margin:0 0 10px; font:400 13px/1 Silkscreen,monospace; letter-spacing:.1em; text-transform:uppercase; color:#e6f0ff}
+
+/* Buttons (same recipe as the game) */
+#cityMenu button, .title-dialog button,
 body:has(#cityMenu:not([hidden])) .player-account-dialog button {
-  --button-frame:var(--title-frame-blue);
-  appearance:none;box-sizing:border-box;min-width:0;cursor:pointer;
-  border:10px solid transparent;border-radius:0;border-image:var(--button-frame) 5 fill / 10px stretch;
-  background:none;box-shadow:none;image-rendering:pixelated;touch-action:manipulation;
-  color:var(--navy-bg);font:400 15px/1.25 Silkscreen,monospace;
+  --f:#3d7fcc; --t:#7cb2ec; --b:#2b62a3; --e:#123a6b; --x:#ffffff;
+  appearance:none; box-sizing:border-box; min-width:0; cursor:pointer; touch-action:manipulation;
+  display:flex; align-items:center; justify-content:center; gap:8px; min-height:40px; padding:2px 10px 3px;
+  border:1px solid var(--e); border-radius:3px; background:var(--f); color:var(--x);
+  box-shadow:inset 0 1px var(--t), inset 0 -2px var(--b);
+  font:400 19px/1 'VT323',monospace; text-transform:uppercase; letter-spacing:.06em;
 }
-.title-actions button {
-  display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:3px 4px 6px;
-}
-.title-actions button::before,.title-dialog .title-close::before {
-  content:'';flex:none;width:22px;height:20px;
-  background:var(--button-icon) center / contain no-repeat;
-}
-.title-actions button svg {display:none}
-#menuAccount {--button-icon:var(--title-icon-account)}
-#menuSettings {--button-frame:var(--title-frame-grey);color:#fff}
-#menuSettings::before {display:none}
-#menuSettings img {width:24px;height:24px;flex:none;image-rendering:pixelated;pointer-events:none}
-#menuSave {--button-icon:var(--title-icon-save)}
-#cityMenu #launchCity {
-  --button-frame:var(--title-frame-gold);--button-icon:var(--title-icon-play);
-  grid-column:1/-1;position:relative;justify-content:center;min-height:62px;
-  gap:12px;padding:5px 8px 9px;color:#273a33;font:700 19px/1 Silkscreen,monospace;letter-spacing:-.07em;
-}
-#launchCity::before {width:16px;height:18px}
-#cityMenu button:focus-visible,.title-dialog :focus-visible {
-  outline:3px solid #fff8db;outline-offset:2px;
-}
-@media (hover:hover) {
-  .title-actions button:not(:disabled):hover,.title-dialog button:not(:disabled):hover,
-  body:has(#cityMenu:not([hidden])) .player-account-dialog button:not(:disabled):hover {filter:brightness(1.14)}
-}
-.title-actions button:not(:disabled):active,.title-dialog button:not(:disabled):active,
+#cityMenu button:not(:disabled):active, .title-dialog button:not(:disabled):active,
 body:has(#cityMenu:not([hidden])) .player-account-dialog button:not(:disabled):active {
-  transform:translateY(2px);filter:brightness(.95);
+  transform:translateY(1px); box-shadow:inset 0 2px #0000002e, inset 0 -1px var(--b);
 }
-.title-actions button:disabled,.title-dialog button:disabled {cursor:wait;opacity:.75}
-@media(max-width:350px) {
-  .title-bar {gap:6px}
-  .title-place {gap:5px}
-  .title-place {white-space:nowrap}
-  .title-place svg {width:14px;height:16px}
-  .title-edition {font-size:10px;padding:3px 4px}
-  .title-place {font-size:12px}
-  .title-actions button {font-size:13px}
+#cityMenu button:disabled, .title-dialog button:disabled,
+body:has(#cityMenu:not([hidden])) .player-account-dialog button:disabled {
+  --f:#5f6875; --t:#78818e; --b:#4b535e; --e:#333942; --x:#d3d8df; cursor:wait;
 }
-#menuProfile {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#menuSave {grid-column:1/-1}
-#menuStatus {min-height:0;margin:0;position:absolute;top:100%;inset-inline:0;padding:0 4px;text-align:center;color:white;font-size:14px;line-height:1.35;text-shadow:0 1px 5px #061a20}
-#menuStatus:not(:empty){margin-top:14px}
-.title-credit {background:var(--home-surface);justify-content:flex-start;padding-bottom:max(22px,calc(env(safe-area-inset-bottom) + 10px));color:#fff;gap:8px;font-size:13px;font-weight:600;letter-spacing:.025em;text-shadow:0 1px 3px #000;}
-.studio-byline {display:grid;gap:2px;line-height:1.1}
-.studio-byline small {color:#e2eee9;font-size:11px;font-weight:500;letter-spacing:.015em}
-.title-credit img {width:28px;height:28px;object-fit:contain;filter:drop-shadow(0 1px 1px #000a)}
-.title-dialog {
-  box-sizing:border-box;width:min(360px,calc(100vw - 36px));max-height:calc(100dvh - 40px);overflow:auto;
-  padding:24px;border:2px solid var(--navy-edge);border-radius:2px;background:var(--navy-panel);color:var(--navy-text);color-scheme:dark;
-  box-shadow:0 18px 66px #071b2280;font:500 16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-}
-.title-dialog::backdrop {background:rgb(0 0 0 / 60%)}
-.title-dialog header {display:flex;position:static;align-items:center;justify-content:space-between;margin:0 0 14px;background:none}
-.title-dialog h2 {font:700 24px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.04em;margin:0}
-.title-dialog p {margin:0 0 14px;color:var(--navy-muted);overflow-wrap:anywhere}
-.title-dialog button {width:100%;min-height:48px;margin:4px 0;padding:2px 8px 5px}
-.title-dialog .title-close {
-  --button-frame:var(--title-frame-red);--button-icon:var(--title-icon-close);
-  display:grid;place-items:center;width:44px;min-height:44px;height:44px;margin:-6px -6px -6px 0;padding:0 0 3px;
-}
-.title-dialog .title-close::before {width:16px;height:16px}
-.title-dialog label {min-height:54px;border-top:1px solid var(--navy-edge);display:flex;align-items:center;justify-content:space-between;gap:12px}
-.title-dialog input[type="checkbox"] {appearance:none;width:42px;height:25px;background:#354350;border:1px solid #687786;border-radius:2px;position:relative;cursor:pointer;margin:0}
-.title-dialog input[type="checkbox"]::after {content:'';position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:1px;background:#f1f3e8}
-.title-dialog input[type="checkbox"]:checked {background:#58ade8;border-color:#74bbed}
-.title-dialog input[type="checkbox"]:checked::after {transform:translateX(16px);background:var(--navy-bg)}
-@media(max-width:540px) and (min-height:550px) {
-  .title-body {align-content:end;padding-bottom:clamp(64px,13vh,152px)}
-  #cityMenuTitle {font-size:clamp(41px,11.9vw,64px);margin-bottom:30px}
-  .title-bar {padding-inline:max(22px,env(safe-area-inset-left)) max(22px,env(safe-area-inset-right))}
-}
-@media(max-height:525px) {
-  .title-bar {padding-top:max(8px,env(safe-area-inset-top))}
-  .title-body {padding:8px 20px;align-content:safe center}
-  #cityMenuTitle {font-size:clamp(32px,10vh,48px);margin-bottom:12px}
-  .title-actions {gap:6px}
-  .title-actions button,#cityMenu #launchCity {min-height:44px}
-  #menuStatus {position:static;grid-column:1/-1}
-  #menuStatus:not(:empty){margin-top:2px}
-  .title-credit {padding-bottom:max(6px,env(safe-area-inset-bottom))}
-}
+#cityMenu button:focus-visible, .title-dialog :focus-visible,
+body:has(#cityMenu:not([hidden])) .player-account-dialog :focus-visible {outline:3px solid #fff8db; outline-offset:2px}
 
-/* Carry the title palette into the existing verified-account form. */
-body:has(#cityMenu:not([hidden])) .player-account-dialog {
-  width:min(380px,calc(100vw - 32px));padding:24px;
-  color:var(--navy-text);background:var(--navy-panel);border:2px solid var(--navy-edge);border-radius:2px;
-  box-shadow:0 18px 66px #071b2280;font:500 15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-}
-body:has(#cityMenu:not([hidden])) .player-account-dialog::backdrop {background:rgb(0 0 0 / 60%)}
-body:has(#cityMenu:not([hidden])) .player-account-dialog small {color:#ffda79;font:400 12px Silkscreen,monospace}
-body:has(#cityMenu:not([hidden])) .player-account-dialog h1 {color:#fff8e8;font:700 28px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.035em}
-body:has(#cityMenu:not([hidden])) .player-account-dialog input {padding:10px 12px;font-size:16px;border-color:var(--navy-edge);background:var(--navy-bg)}
-body:has(#cityMenu:not([hidden])) .player-account-dialog button {min-height:46px;padding:3px 6px 5px}
-body:has(#cityMenu:not([hidden])) .player-account-dialog .account-submit {--button-frame:var(--title-frame-gold);color:#243630;font-weight:700}
-
-/* ===== Button style sheet (Dec 2026): same buttons as the rest of the game =====
-   3px corners, a 1px darker edge, a light line on top and a darker line along
-   the bottom. Load game is the main action (yellow), Account blue, Settings
-   slate, close red, Save green. */
-.title-actions button, .title-dialog button,
-body:has(#cityMenu:not([hidden])) .player-account-dialog button {
-  --f:#329bd6; --t:#73cefa; --b:#207bad; --e:#195881; --x:#ffffff;
-  border:1px solid var(--e) !important; border-image:none !important; border-radius:3px !important;
-  background:var(--f) !important; color:var(--x) !important;
-  box-shadow:inset 0 1px var(--t), inset 0 -2px var(--b) !important;
-  font:400 19px/1 'VT323',monospace !important; text-transform:uppercase; letter-spacing:.06em;
-  image-rendering:auto;
-}
-.title-actions button { min-height:40px !important; padding:2px 8px 3px !important; }
-#menuSettings { --f:#6b7584; --t:#8892a0; --b:#535c69; --e:#353c46; --x:#eef2f6; }
-#cityMenu #launchCity {
-  --f:#ffd83d; --t:#fff08f; --b:#d9a514; --e:#7d5c00; --x:#3a2c00;
-  min-height:46px !important; padding:3px 8px 4px !important; font-size:24px !important; letter-spacing:.08em !important;
-}
-.title-dialog .title-close { --f:#e95168; --t:#ff8796; --b:#b8304a; --e:#6e1a2a; --x:#ffffff; }
-body:has(#cityMenu:not([hidden])) .player-account-dialog .account-submit { --f:#4bcb2b; --t:#88ec5f; --b:#2e9b19; --e:#1d5f12; --x:#0d2a06; font-weight:400 !important; }
-.title-dialog button { min-height:38px !important; padding:2px 8px 3px !important; }
-.title-actions button:not(:disabled):active, .title-dialog button:not(:disabled):active,
-body:has(#cityMenu:not([hidden])) .player-account-dialog button:not(:disabled):active {
-  transform:translateY(1px); filter:none; box-shadow:inset 0 2px #0000002e, inset 0 -1px var(--b) !important;
-}
-.title-actions button:disabled, .title-dialog button:disabled {
-  --f:#5f6875; --t:#78818e; --b:#4b535e; --e:#333942; --x:#d3d8df; opacity:1;
-}
-/* On / off: green when on, like the in-game toggles. */
-.title-dialog input[type="checkbox"] { border-radius:3px; border-color:#262c35; background:#4a5361; box-shadow:inset 0 1px #5d6776, inset 0 -2px #3a424e; }
-.title-dialog input[type="checkbox"]:checked { background:#4bcb2b; border-color:#1d5f12; box-shadow:inset 0 1px #88ec5f, inset 0 -2px #2e9b19; }
-.title-dialog input[type="checkbox"]:checked::after { background:#eaffd9; }
-
-/* Start screen actions. */
+/* Play and account */
+.mm-play {display:grid; gap:10px}
 #cityMenu #launchCity {
   --f:#4bcb2b; --t:#9cf27a; --b:#2e9b19; --e:#1d5f12; --x:#ffffff;
-  min-height:54px !important; font-size:28px !important; letter-spacing:.14em !important;
-  text-shadow:0 2px #1d5f12;
+  min-height:56px; font-size:30px; letter-spacing:.16em; text-shadow:0 2px #1d5f12;
 }
-#cityMenu #launchCity::before { filter:brightness(0) invert(1) drop-shadow(0 2px #1d5f12); }
-#cityMenu #menuAccount, #cityMenu #menuSettings {
-  --f:rgb(45 82 86 / 76%); --t:rgb(255 255 255 / 18%); --b:rgb(0 0 0 / 20%); --e:rgb(255 255 255 / 55%); --x:#ffffff;
-  -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
-  text-shadow:0 1px 2px rgb(0 0 0 / 45%);
+#cityMenu #launchCity::before {content:''; width:0; height:0; border-style:solid; border-width:9px 0 9px 14px; border-color:transparent transparent transparent #fff; filter:drop-shadow(0 2px #1d5f12)}
+.mm-who {display:flex; align-items:center; gap:10px; padding:8px 10px; background:var(--mm-deep); border:1px solid var(--mm-line); border-radius:3px; min-width:0}
+.mm-who svg {flex:none; color:var(--mm-gold)}
+.mm-who span {display:grid; min-width:0; line-height:1.05}
+.mm-who small {color:var(--mm-muted); font-size:15px}
+#menuProfile {font-size:22px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.title-actions {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px}
+#menuSettings {--f:#5d6b80; --t:#8392a8; --b:#46536a; --e:#2a3445; --x:#eef2f6}
+#menuSettings img {width:20px; height:20px; image-rendering:pixelated; pointer-events:none}
+#menuSave {grid-column:1/-1}
+#menuStatus {margin:0; min-height:0; text-align:center; color:#fff; font-size:18px}
+#menuStatus:empty {display:none}
+
+/* Events */
+.mm-event {display:flex; gap:12px; align-items:center; padding:12px; border-radius:3px; background:var(--mm-deep); border:1px dashed #6fa3e4}
+.mm-event b {display:block; font-weight:400; font-size:22px; color:#fff}
+.mm-event p {margin:2px 0 0; color:var(--mm-muted); font-size:17px; line-height:1.15}
+.mm-event-icon {flex:none; display:grid; place-items:center; width:44px; height:44px; border-radius:3px; background:#ffd83d; color:#3a2c00; font:400 22px/1 Silkscreen,monospace; box-shadow:inset 0 1px #fff08f, inset 0 -2px #d9a514; border:1px solid #7d5c00}
+
+/* Updates and fixes */
+.mm-updates {list-style:none; margin:0; padding:0; display:grid; gap:10px}
+.mm-update {background:var(--mm-deep); border:1px solid var(--mm-line); border-radius:3px; padding:10px 12px}
+.mm-update header {display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:4px}
+.mm-update h3 {margin:0; font-weight:400; font-size:21px; color:#fff; line-height:1.05}
+.mm-update time {flex:none; color:var(--mm-muted); font-size:16px}
+.mm-update ul {margin:0; padding-left:16px; color:#e2eeff; font-size:17px; line-height:1.18}
+.mm-update li {margin:2px 0}
+.mm-update li::marker {color:var(--mm-gold)}
+.mm-tag {display:inline-block; margin-right:6px; padding:1px 5px 0; border-radius:2px; font-size:13px; letter-spacing:.06em; text-transform:uppercase; vertical-align:2px}
+.mm-tag.new {background:#4bcb2b; color:#0d2a06}
+.mm-tag.fix {background:#ffd83d; color:#3a2c00}
+.mm-tag.balance {background:#8fc4ff; color:#0d2a4a}
+#mmMore {width:100%; margin-top:10px}
+.mm-empty {margin:0; color:var(--mm-muted)}
+
+/* Footer credit, out of the way */
+.title-credit {display:flex; align-items:center; justify-content:center; gap:8px; padding:10px 0 4px; color:#dbe8fb; opacity:.8; font:500 12px/1.1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.studio-byline {display:grid; gap:1px}
+.studio-byline small {color:#b9cff0; font-size:10px}
+.title-credit img {width:22px; height:22px; object-fit:contain}
+
+/* Dialogs on the menu: settings, account and the sign-in / verification screens */
+.title-dialog, body:has(#cityMenu:not([hidden])) .player-account-dialog {
+  box-sizing:border-box; width:min(380px,calc(100vw - 28px)); max-height:calc(100dvh - 32px); overflow:auto;
+  padding:20px; color:#fff; background:#1f5299; border:1px solid #4b8ad6; border-radius:4px; color-scheme:dark;
+  box-shadow:0 3px 0 #123a6b, 0 18px 60px #04163080; font:400 19px/1.3 'VT323',monospace;
 }
+.title-dialog::backdrop, body:has(#cityMenu:not([hidden])) .player-account-dialog::backdrop {background:rgb(6 22 48 / 70%)}
+.title-dialog header {display:flex; align-items:center; justify-content:space-between; margin:0 0 12px}
+.title-dialog h2 {margin:0; font:400 16px/1 Silkscreen,monospace; letter-spacing:.06em; text-transform:uppercase}
+.title-dialog p {margin:0 0 12px; color:#c9ddf5; overflow-wrap:anywhere}
+.title-dialog button {width:100%; margin:6px 0 0}
+.title-dialog .title-close {--f:#e95168; --t:#ff8796; --b:#b8304a; --e:#6e1a2a; width:40px; min-height:40px; margin:0; padding:0; font-size:20px}
+.title-dialog .title-close::before {content:'\2715'}
+.title-dialog label {min-height:50px; border-top:1px solid #3a74bd; display:flex; align-items:center; justify-content:space-between; gap:12px}
+.title-dialog input[type="checkbox"] {appearance:none; width:44px; height:26px; margin:0; position:relative; cursor:pointer; border-radius:3px; border:1px solid #262c35; background:#4a5361; box-shadow:inset 0 1px #5d6776, inset 0 -2px #3a424e}
+.title-dialog input[type="checkbox"]::after {content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:2px; background:#f1f3e8}
+.title-dialog input[type="checkbox"]:checked {background:#4bcb2b; border-color:#1d5f12; box-shadow:inset 0 1px #88ec5f, inset 0 -2px #2e9b19}
+.title-dialog input[type="checkbox"]:checked::after {transform:translateX(18px); background:#eaffd9}
+
+body:has(#cityMenu:not([hidden])) .player-account-dialog small {color:var(--mm-gold,#ffd83d); font:400 11px Silkscreen,monospace; letter-spacing:.1em}
+body:has(#cityMenu:not([hidden])) .player-account-dialog h1 {margin:6px 0 6px; color:#fff; font:400 18px/1.15 Silkscreen,monospace; letter-spacing:.02em}
+body:has(#cityMenu:not([hidden])) .player-account-dialog p {color:#c9ddf5; margin:0 0 10px; line-height:1.18}
+body:has(#cityMenu:not([hidden])) .player-account-dialog label {display:grid; gap:4px; margin:0 0 10px; color:#e6f0ff; font-size:18px}
+body:has(#cityMenu:not([hidden])) .player-account-dialog input {
+  box-sizing:border-box; width:100%; padding:9px 11px; border-radius:3px; border:1px solid #4b8ad6; background:#123a6b; color:#fff;
+  font:400 16px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+body:has(#cityMenu:not([hidden])) .player-account-dialog input[name="code"] {font:400 28px/1 'VT323',monospace; letter-spacing:.5em; text-align:center; padding:8px 4px}
+body:has(#cityMenu:not([hidden])) .player-account-dialog [role="status"]:not(:empty) {color:#ffe58a}
+body:has(#cityMenu:not([hidden])) .player-account-dialog .account-submit {--f:#4bcb2b; --t:#88ec5f; --b:#2e9b19; --e:#1d5f12; --x:#0d2a06; width:100%; margin:4px 0 8px; min-height:44px}
+body:has(#cityMenu:not([hidden])) .player-account-dialog [data-nav] {display:grid; gap:6px}
+body:has(#cityMenu:not([hidden])) .player-account-dialog [data-nav] button {--f:#2c5f9f; --t:#4f84c6; --b:#214c84; --e:#123a6b; min-height:38px; font-size:17px}
+body:has(#cityMenu:not([hidden])) .player-account-dialog h1:focus {outline:none}

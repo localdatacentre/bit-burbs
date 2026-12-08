@@ -111,18 +111,11 @@ function assertRequired(f) {
   partial.set({login:'demo',password});await partial.submit();
   assert.equal(await endPartial,'demo','verified accounts can sign in during an email outage');
 
-  // A pending player can paste a link on a different device, or return to an installed game.
+  // Verification is code only: no screen offers a link.
   for(const start of ['login','signup','link']){
-    const f=fixture(),done=f.start({cityName:'demo',cityKey,mailAvailable:start!=='login'});
-    if(start!=='login'){
-      f.click(start==='signup'?'Create player account':'Link an existing city');
-      f.set({name:'demo',email:'demo@example.test',password});await f.submit();
-      assert.equal(f.title(),'Check your email');
-    }
-    f.click('Paste verification link');
-    f.set({verificationLink:'https://example.test/bit-burbs/#verifyEmail='+token,password});
-    await f.submit();assert.equal(await done,'demo');
-    assert.deepEqual(f.calls.at(-1),{action:'verify',token,password});
+    const f=fixture();void f.start({cityName:'demo',cityKey,mode:start});
+    assert(!f.actions().includes('Paste verification link'),'no link option on '+start);
+    assert(f.actions().includes('Enter verification code'));
   }
 
   const signup=fixture(),intents=[];
@@ -142,19 +135,11 @@ function assertRequired(f) {
   assert.equal(signup.opens.length,0,'signup alone cannot open a city');
   assertRequired(signup);
 
-  signup.click('Paste verification link');
-  for(const url of ['https://other.test/bit-burbs/#verifyEmail='+token,'https://example.test/elsewhere/#verifyEmail='+token,
-      'https://example.test/bit-burbs/#resetPassword='+token,'https://example.test/bit-burbs/#verifyEmail=bad']){
-    signup.set({verificationLink:url,password});await signup.submit();
-    assert.match(signup.message(),/invalid/);
-    assert.equal(signup.calls.length,1);
-    assertRequired(signup);
-  }
-  signup.set({verificationLink:'https://example.test/bit-burbs/index.html#verifyEmail='+token,password});
-  await signup.submit();
-  assert.deepEqual(signup.calls[1],{action:'verify',token,password});
-  assert.equal(await endSignup,'demo');
-  assert.equal(signup.opens[0].mode,'verify');
+  assert(!signup.actions().includes('Paste verification link'));
+  assert(signup.actions().includes('Enter verification code'));
+  assert.match(signup.form().querySelector('[data-intro]').textContent,/six-digit code/);
+  assert.doesNotMatch(signup.form().querySelector('[data-intro]').textContent,/link/i);
+  void endSignup;
 
   for(const start of ['login','signup','link']){
     const f=fixture();
@@ -178,9 +163,9 @@ function assertRequired(f) {
     f.set({code:'1234',password});
     await f.submit();assert.match(f.message(),/six digits/);
     assert(!f.calls.some(row=>row.action==='verifyCode'));
-    f.click('Request a new code');await f.submit();
+    f.click('Get a new code');await f.submit();
     assert.deepEqual(f.calls.at(-1),{action:'resendVerification',name:'demo'});
-    assert.equal(f.title(),'Enter verification code');
+    assert.equal(f.title(),'Enter your code');
     assert.match(f.message(),/If that username has a pending/);
     f.set({code:'012345',password});
     f.respond(async()=>({ok:false,status:400,json:async()=>({error:'That code or password is invalid or expired.'})}));
@@ -195,7 +180,7 @@ function assertRequired(f) {
     assert.equal(f.opens.at(-1).mode,'verify','code verification uses the normal guest import and cloud session checks');
   }
   const oldService=fixture();void oldService.start();
-  assert(!oldService.actions().includes('Enter verification code'));
+  assert(oldService.actions().includes('Enter verification code'),'codes are the only way to verify');
 
   const recovery=fixture(),endRecovery=recovery.start();
   recovery.click('Forgot password?');
@@ -220,7 +205,7 @@ function assertRequired(f) {
   assert.equal(await endRecovery,'demo');
   assert.equal(recovery.opens[0].mode,'login');
 
-  for(const [field,action] of [['verifyEmail','verify'],['resetPassword','reset']]){
+  for(const [field,action] of [['resetPassword','reset']]){
     const f=fixture('#'+field+'='+token);
     assert.equal(f.location.hash,'');
     assert.equal(f.location.search,'?view=city');
@@ -237,7 +222,7 @@ function assertRequired(f) {
     f.respond(async()=>({ok:false,status:400,json:async()=>({error:'Invalid or expired email link.'})}));
     await f.submit();
     assert.equal(f.opens.length,0);assertRequired(f);
-    assert.match(f.message(),action==='verify'?/already verified, sign in.*fresh link/:/Forgot password.*fresh reset link/);
+    assert.match(f.message(),/Forgot password.*fresh reset link/);
     f.respond(async()=>({ok:true,json:async()=>({name:'demo',code:cityKey})}));
     await f.submit();assert.equal(f.message(),'Could not reach city.');
     assertRequired(f);
@@ -247,11 +232,37 @@ function assertRequired(f) {
     assert.equal(f.opens[1].mode,action);
   }
 
-  const bad=fixture();void bad.start({mode:'verify',token:'bad'});
+  const oldLink=fixture('#verifyEmail='+token);
+  assert.equal(oldLink.api.takeLink().action,'verify');
+  void oldLink.start({mode:'verify',token});
+  assert.equal(oldLink.title(),'Enter your code','old verification links open the code screen');
+  assert.match(oldLink.message(),/now uses codes/);
+
+  const bad=fixture();void bad.start({mode:'reset',token:'bad'});
   bad.set({password});await bad.submit();
   assert.match(bad.message(),/invalid/);
   assert.equal(bad.calls.length,0);
   assertRequired(bad);
+
+  // Password reset by code, once the server offers it.
+  const coded=fixture();let openedMode;
+  const endCoded=coded.start({passwordCodes:true,open:async(result,mode)=>{openedMode=mode;return result.name;}});
+  coded.click('Forgot password?');
+  assert.equal(coded.title(),'Reset your password');
+  coded.set({login:'Demo'});await coded.submit();
+  assert.deepEqual(coded.calls.at(-1),{action:'forgotCode',login:'Demo'});
+  assert.equal(coded.title(),'Choose a new password');
+  assert.match(coded.message(),/six-digit code/);
+  assert.equal(coded.field('login').value,'Demo');
+  coded.set({code:'12',password});await coded.submit();
+  assert.match(coded.message(),/six digits/);
+  coded.respond(async()=>({ok:true,json:async()=>({name:'demo',code:cityKey})}));
+  coded.set({code:'004321',password});await coded.submit();
+  assert.deepEqual(coded.calls.at(-1),{action:'resetCode',login:'Demo',code:'004321',password});
+  assert.equal(await endCoded,'demo');assert.equal(openedMode,'reset');
+
+  const oldReset=fixture();void oldReset.start({mode:'reset',token,passwordCodes:true});
+  assert.equal(oldReset.title(),'Reset your password','old reset links ask for a code once codes are available');
 
   for(const remembered of [false,true]){
     const legacy=fixture();
