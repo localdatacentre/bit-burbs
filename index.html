@@ -14699,19 +14699,25 @@ function dailyTaskProgress(t) {
   return '<div class="daily-progress" role="progressbar" aria-label="Task progress" aria-valuemin="0" aria-valuemax="'+target+'" aria-valuenow="'+progress+'" style="--task-steps:'+steps+'">'+chunks+'</div>';
 }
 const LOGIN_REWARDS=[
-  [{k:'crateVoucher',n:3}],
-  [{k:'voucher',n:1}],
-  [{k:'crateVoucher',n:4},{k:'ticket',n:1}],
-  [{k:'stars',n:5}],
-  [{k:'crateVoucher',n:5}],
-  [{k:'ticket',n:2}],
-  [{k:'crateVoucher',n:8},{k:'voucher',n:1}]
+  [{k:'crateVoucher',n:4}],
+  [{k:'crateVoucher',n:4},{k:'voucher',n:2}],
+  [{k:'crateVoucher',n:6},{k:'ticket',n:1}],
+  [{k:'crateVoucher',n:4},{k:'stars',n:8}],
+  [{k:'crateVoucher',n:10},{k:'voucher',n:1}],
+  [{k:'crateVoucher',n:6},{k:'ticket',n:2}],
+  [{k:'crateVoucher',n:20},{k:'voucher',n:2},{k:'stars',n:10},{k:'deed',n:1}]
 ];
+// A broken streak can be kept for Dosh if the player missed a few days.
+const LOGIN_SAVE_DOSH_PER_DAY=10,LOGIN_SAVE_MAX_DAYS=3;
 function loginRewardState(){
   const at=now(),day=Core.cycle(at);
   const saved=S.loginRewards;
   const continuing=saved?.day===day||saved?.day===Core.cycle(at-86400000);
-  return {day,index:continuing?saved.next:0,available:!saved?.day||saved.day<day};
+  const available=!saved?.day||saved.day<day;
+  const missed=saved?.day&&!continuing?Math.round((Date.parse(day)-Date.parse(saved.day))/86400000)-1:0;
+  const rescue=available&&saved?.next>0&&missed>=1&&missed<=LOGIN_SAVE_MAX_DAYS
+    ?{days:missed,streakDay:saved.next+1,cost:missed*LOGIN_SAVE_DOSH_PER_DAY}:null;
+  return {day,index:continuing?saved.next:0,available,rescue};
 }
 function claimLoginReward(){
   const {day,index,available}=loginRewardState();
@@ -14719,7 +14725,19 @@ function claimLoginReward(){
   const rewards=LOGIN_REWARDS[index].map(grant);
   S.loginRewards={day,next:(index+1)%LOGIN_REWARDS.length};
   changed();save();renderSheet(true);
+  snd(index===LOGIN_REWARDS.length-1?'rare':'coins');
   toast(rewards.join(' + '));
+}
+function saveLoginStreak(){
+  const {day,rescue}=loginRewardState();
+  if(!rescue)return;
+  if((S.stars||0)<rescue.cost){snd('error');toast('You need '+rescue.cost+' Dosh to keep your streak.');return;}
+  S.stars-=rescue.cost;
+  // Treat yesterday as claimed so today carries on from the saved day.
+  S.loginRewards={day:Core.cycle(now()-86400000),next:S.loginRewards.next};
+  changed();save();renderSheet(true);
+  snd('coins');
+  toast('Streak kept. Day '+rescue.streakDay+' is ready to collect.');
 }
 function collectButton(action,ready,collected,key){
   return `<button type="button" class="pixel-btn pb sm green collect-btn${collected?' collected':''}" data-act="${action}" ${key?'data-k="'+key+'"':''} ${collected||!ready?'disabled':''} ${collected?'aria-label="Reward collected"':''}><span class="collect-face">${collected?'Collected':'Collect'}</span></button>`;
@@ -14732,18 +14750,25 @@ function loginRewardIcons(rewards){
   }).join('')+'</span>';
 }
 function loginRewardsHTML(resetTime){
-  const {index,available}=loginRewardState();
+  const {index,available,rescue}=loginRewardState();
   const today=(index+LOGIN_REWARDS.length-1)%LOGIN_REWARDS.length;
-  const rows=LOGIN_REWARDS.map((rewards,i)=>{
-    const state=available&&i===index?' · Ready':!available&&i===today?' · Claimed today':'';
-    return `<li><b>Day ${i+1}${state}</b> ${loginRewardIcons(rewards)}</li>`;
+  const last=LOGIN_REWARDS.length-1;
+  const tiles=LOGIN_REWARDS.map((rewards,i)=>{
+    const done=available?i<index:i<=today;
+    const ready=available&&i===index;
+    const state=ready?'ready':done?'done':'locked';
+    const tag=ready?'Today':done?'Collected':i===last?'Jackpot':'';
+    return `<li class="login-tile ${state}${i===last?' jackpot':''}"><b>Day ${i+1}</b>${loginRewardIcons(rewards)}<small>${tag||'&nbsp;'}</small></li>`;
   }).join('');
   const day=available?index:today;
+  const save=rescue?`<div class="login-save"><p>You missed ${rescue.days===1?'a day':rescue.days+' days'}. Keep your Day ${rescue.streakDay} streak?</p>
+    <button type="button" class="pixel-btn pb sm login-save-btn" data-act="loginSave"><span class="collect-face">Keep for ${rescue.cost}</span><canvas data-icon="dosh" width="28" height="28" role="img" aria-label="Dosh"></canvas></button></div>`:'';
   return `<section class="sect login-strip"><div><h3>Daily login reward</h3>
-    <p class="login-today">Day ${day+1} ${loginRewardIcons(LOGIN_REWARDS[day])}</p>
+    <p>${available?'Day '+(day+1)+' is ready':'Day '+(day+1)+' collected'}</p>
     ${available?'':`<p>Next reward at ${resetTime}</p>`}</div>
     ${collectButton('loginReward',available,!available)}
-    <details data-login-schedule><summary>See all seven rewards</summary><p>Miss a day and your streak resets to Day 1.</p><ol>${rows}</ol></details></section>`;
+    ${save}<ol class="login-tiles">${tiles}</ol>
+    <p class="login-note">Miss a day and your streak resets to Day 1, unless you keep it with Dosh.</p></section>`;
 }
 function tasksHTML() {
   labSyncTasks();
@@ -14903,6 +14928,7 @@ sheetEl.addEventListener('click', e => {
     snd('toggle');renderSheet(true);return;
   }
   else if (a === 'loginReward') claimLoginReward();
+  else if (a === 'loginSave') saveLoginStreak();
   else if (a === 'dclaim') {
     const key=b.dataset.k;
     claimDaily(key);

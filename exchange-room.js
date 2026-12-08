@@ -968,11 +968,33 @@ body #sheet[data-view="tasks"] #sheetBody .login-strip {
 body #sheet[data-view="tasks"] #sheetBody .login-strip h3 { color: #cfe6ff !important; }
 body #sheet[data-view="tasks"] #sheetBody .login-strip :is(p, summary) { color: #eaf4ff !important; }
 body #sheet[data-view="tasks"] #sheetBody .login-strip details { color: #cfe2f7 !important; }
-body #sheet .login-strip .login-rewards { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; vertical-align: middle; margin-inline-start: 6px; }
-body #sheet .login-strip .login-reward { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-body #sheet .login-strip .login-reward canvas { width: 20px; height: 20px; image-rendering: pixelated; }
-body #sheet .login-strip li .login-reward canvas { width: 16px; height: 16px; }
-body #sheet .login-strip li { margin: 3px 0; }
+body #sheet #sheetBody .login-strip .login-rewards { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; vertical-align: middle; margin-inline-start: 6px; }
+body #sheet #sheetBody .login-strip .login-reward { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+body #sheet #sheetBody .login-strip .login-reward canvas { width: 20px; height: 20px; image-rendering: pixelated; }
+body #sheet #sheetBody .login-strip li .login-reward canvas { width: 16px; height: 16px; }
+body #sheet #sheetBody .login-strip .login-tiles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 4px 0 0; padding: 0; list-style: none; }
+body #sheet #sheetBody .login-strip .login-tile { display: grid; justify-items: center; align-content: start; gap: 3px; margin: 0; padding: 5px 2px; min-width: 0; background: #244a7a; border: 1px solid #4a7cb8; box-shadow: inset 0 1px #3b6aa3; color: #cfe2f7 !important; font: 400 16px/1 'VT323', monospace; text-align: center; }
+body #sheet #sheetBody .login-strip .login-tile b { font: 400 16px/1 'VT323', monospace; color: #eaf4ff !important; }
+body #sheet #sheetBody .login-strip .login-tile small { font: 400 13px/1 'VT323', monospace; letter-spacing: .04em; text-transform: uppercase; color: #9fc3ea !important; }
+body #sheet #sheetBody .login-strip .login-tile .login-rewards { margin: 0; justify-content: center; gap: 2px 6px; }
+body #sheet #sheetBody .login-strip .login-tile .login-reward canvas { width: 16px; height: 16px; }
+body #sheet #sheetBody .login-strip .login-tile.done { background: #4f5865; border-color: #6b7584 !important; box-shadow: none; color: #d3d8df !important; }
+body #sheet #sheetBody .login-strip .login-tile.done :is(b, small) { color: #c3cad3 !important; }
+body #sheet #sheetBody .login-strip .login-tile.done canvas { opacity: .7; }
+body #sheet #sheetBody .login-strip .login-tile.ready { background: #ffd83d; border: 2px solid #fff08f; box-shadow: 0 0 0 1px #7d5c00; color: #3a2c00 !important; }
+body #sheet #sheetBody .login-strip .login-tile.ready :is(b, small) { color: #3a2c00 !important; }
+body #sheet #sheetBody .login-strip .login-tile.jackpot { grid-column: span 2; background: #6b4d0a; border: 2px solid #ffd83d; box-shadow: inset 0 2px #8d6a17; }
+body #sheet #sheetBody .login-strip .login-tile.jackpot :is(b, small) { color: #ffe58a !important; }
+body #sheet #sheetBody .login-strip .login-tile.jackpot.done { background: #4f5865; border-color: #6b7584 !important; box-shadow: none; }
+body #sheet #sheetBody .login-strip .login-tile.jackpot.done :is(b, small) { color: #c3cad3 !important; }
+body #sheet #sheetBody .login-strip .login-tile.jackpot.ready { background: #ffd83d; border-color: #fff08f !important; }
+body #sheet #sheetBody .login-strip .login-tile.jackpot.ready :is(b, small) { color: #3a2c00 !important; }
+body #sheet[data-view="tasks"] #sheetBody .login-strip .login-note { grid-column: 1 / -1; font-size: 15px; color: #b9d3f0 !important; }
+body #sheet #sheetBody .login-strip .login-save { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; background: #214470; border: 1px solid #ffd83d; }
+body #sheet[data-view="tasks"] #sheetBody .login-strip .login-save p { margin: 0; font-size: 17px; color: #fff4c2 !important; }
+body #sheet[data-view="tasks"] #sheetBody .login-save-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 28px !important; padding: 0 8px !important; font-size: 16px !important; white-space: nowrap; color: #3a2c00 !important; --bb-face: #ffd83d !important; --bb-top: #fff08f !important; --bb-bottom: #d9a514 !important; --bb-edge: #7d5c00 !important; }
+body #sheet[data-view="tasks"] #sheetBody .login-save-btn .collect-face { width: auto; height: auto; padding: 0; }
+body #sheet[data-view="tasks"] #sheetBody .login-save-btn canvas { width: 16px; height: 16px; image-rendering: pixelated; }
 body #sheet[data-view="tasks"] #sheetBody .collect-btn {
   color: #3a2c00 !important;
   --bb-face: #ffd83d !important;
