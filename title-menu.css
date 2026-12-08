@@ -31,7 +31,7 @@ body:has(> #cityMenu:not([hidden]))::after {content:none!important}
 }
 #cityMenuTitle span {color:var(--mm-gold); text-shadow:0 .04em 0 #d7ac4c,0 .08em 0 #173f73,0 .12em 0 #10305a}
 .mm-tags {display:flex; gap:8px; align-items:center; color:var(--mm-muted); font-size:18px}
-.title-edition {border:1px solid #ffffff66; border-radius:3px; padding:3px 7px 2px; color:#fff; background:#ffffff1f; font:400 11px/1 Silkscreen,monospace; letter-spacing:.09em}
+.title-edition {border:1px solid #ffffff73; border-radius:3px; padding:5px 11px 4px; color:#fff; background:#ffffff24; font:400 14px/1 Silkscreen,monospace; letter-spacing:.12em}
 
 /* Cards */
 .mm-card {background:var(--mm-card); border:1px solid var(--mm-edge); border-radius:4px; box-shadow:inset 0 1px #ffffff1f, 0 3px 0 #123a6b; padding:14px}
