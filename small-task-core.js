@@ -57,7 +57,7 @@ function tierFor(done){
 }
 function rewards(city,count,income=0,random=Math.random,ms=Date.now()){
  const level=Math.max(1,Math.min(100,Math.floor(city.level||1))),n=Math.max(1,Math.min(5,Math.floor(count)||1));
- const seconds=5+3*(n-1),floor=20+Math.min(30,level)+10*(n-1),cap=(100+60*level)*(1+.6*(n-1));
+ const seconds=75+15*(n-1),floor=20+Math.min(30,level)+10*(n-1),cap=(2000+500*level)*(1+.2*(n-1));
  const base=Math.min(cap,Math.max(floor,(Number(income)||0)*seconds/60));
  const tier=tierFor(doneToday(city,ms));
  const reward=tier===0?5*n:Math.max(5,Math.round(base*tier/5)*5),xp=tier===1?Math.ceil(n/2):0;

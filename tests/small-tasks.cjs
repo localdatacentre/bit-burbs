@@ -30,7 +30,7 @@ for(let n=0;n<tasks.jobs.length;n++){
  for(const target of task.targets)assert.ok(tasks.items[target.item]);
  for(let i=0;i<job.count;i++)tasks.collect(loaded,i);
 }
-assert.equal(tasks.start({level:1000,cash:0},positions,1e9).reward,20740,'rewards are capped by level');
+assert.equal(tasks.start({level:1000,cash:0},positions,1e9).reward,93600,'rewards are capped by level');
 const html=fs.readFileSync('index.html','utf8');
 const source=html.slice(html.indexOf('function huntFree('),html.indexOf('function updateHunt('));
 const context=vm.createContext({Number,Math,clamp:(n,a,b)=>Math.max(a,Math.min(b,n)),N:12,W:400,H:800,V:{z:1},TW:64,hulls:[],mapCenterY:400,screenToWorld:()=>({x:6,y:6}),
@@ -94,13 +94,19 @@ function quote(n,income,done=0,random=quiet){
  const city={level:28,smallTask:{today:done,day:tasks.day(at)}};
  return tasks.rewards(city,n,income,random,at);
 }
-assert.deepEqual([1,2,3,4,5].map(n=>quote(n,6000).reward),[500,800,1100,1400,1700],
- 'Each target adds three seconds to the initial five seconds of earnings.');
+assert.deepEqual([1,2,3,4,5].map(n=>quote(n,6000).reward),[7500,9000,10500,12000,13500],
+ 'Each target adds 15 seconds to the initial 75 seconds of normal earnings.');
 assert.deepEqual([1,2,3,4,5].map(n=>quote(n,6000).xp),[1,1,2,2,3]);
 assert.equal(quote(1,0).reward,50);
 assert.equal(quote(5,0).reward,90);
-assert.equal(quote(1,1e9).reward,1780);
-assert.equal(quote(5,1e9).reward,6050);
+assert.equal(quote(1,1e9).reward,16000);
+assert.equal(quote(5,1e9).reward,28800);
+
+// A 13,600/minute unboosted, fully staffed HUD rate is 11,968 after normal restocking.
+const screenshotNet=13600*(1-.12);
+assert.equal(screenshotNet,11968);
+assert.deepEqual([quote(1,screenshotNet).reward,quote(5,screenshotNet).reward],[14960,26930]);
+assert.equal(quote(1,13600).reward,16000,'Even an unusually productive city is capped by its level.');
 
 // Check every prize boundary with a dense, deterministic set of possible rolls.
 for(const n of [1,2,3,5]){
@@ -124,8 +130,8 @@ for(let index=0;index<30;index++){
  assert.equal(tasks.collect(repeatCity,0,at).reward,task.reward);
  assert.equal(tasks.collect(repeatCity,0,at),null);
 }
-assert.deepEqual(payouts,[...Array(6).fill(1135),...Array(6).fill(455),...Array(12).fill(170),...Array(6).fill(5)]);
-assert.equal(repeatCity.cash,11610);assert.equal(repeatCity.tickets,6);
+assert.deepEqual(payouts,[...Array(6).fill(16000),...Array(6).fill(6400),...Array(12).fill(2400),...Array(6).fill(5)]);
+assert.equal(repeatCity.cash,163230);assert.equal(repeatCity.tickets,6);
 assert.equal(tasks.doneToday(repeatCity,at),30);
 assert.deepEqual([1,2,3,4,5].map(n=>quote(n,1e9,24).reward),[5,10,15,20,25]);
 const rollover=Date.parse('2026-12-08T08:00:00Z'); // 6 pm Brisbane.
@@ -137,7 +143,7 @@ assert.equal(tasks.doneToday(repeatCity,rollover),0);
 assert.equal(tasks.collect(repeatCity,0,rollover).reward,5,'A saved quote survives the reset.');
 assert.equal(tasks.doneToday(repeatCity,rollover),1,'Credit belongs to the day of completion.');
 repeatCity.smallTask.nextJob=oneFind;
-assert.equal(tasks.start(repeatCity,positions.slice(0,1),regularIncome,quiet,rollover).reward,1135);
+assert.equal(tasks.start(repeatCity,positions.slice(0,1),regularIncome,quiet,rollover).reward,16000);
 
 const chosenBonus={field:'stars',amount:2,label:'2 dosh'};
 const noRequote=()=>{throw Error('Previously shown rewards must not be re-priced or re-rolled');};
@@ -160,15 +166,15 @@ for(const oldBonus of [chosenBonus,null]){
  assert.equal(tasks.collect(restored,2,at),null);
  restored.smallTask.nextJob=oneFind;
  const next=tasks.start(restored,positions.slice(0,1),regularIncome,()=>0,at);
- assert.equal(next.reward,455);assert.equal(next.xp,0);assert.equal(next.bonus,null);
+ assert.equal(next.reward,6400);assert.equal(next.xp,0);assert.equal(next.bonus,null);
 }
 const earlier={level:28,smallTask:{active:{item:1,rewardVersion:4,reward:200,bonus:chosenBonus,targets:[{item:1,found:false}]}}};
 let incomeReads=0;
 assert.equal(tasks.upgrade(earlier,()=>{incomeReads++;return regularIncome;},quiet,at),true);
-assert.equal(incomeReads,1);assert.equal(earlier.smallTask.active.reward,1135);
+assert.equal(incomeReads,1);assert.equal(earlier.smallTask.active.reward,16000);
 assert.deepEqual(earlier.smallTask.active.bonus,chosenBonus);
 assert.equal(tasks.upgrade(earlier,noRequote,noRequote,at),false);
-console.log('PASS short income-based quotes, all daily tiers and reset, bounded bonus odds, and saved job payouts.');
+console.log('PASS normal-income quotes, all daily tiers and reset, bounded bonus odds, and saved job payouts.');
 
 // Exercise the game's actual quote source with a staffed business under different temporary conditions.
 const cityRewards=require('../city-reward-core.js');
