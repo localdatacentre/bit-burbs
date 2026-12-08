@@ -17131,6 +17131,12 @@ delete S.tutorialTown;
 // Small map tasks were retired; drop their saved progress.
 delete S.smallTask;
 try{localStorage.removeItem('bit-burbs-task-collapsed');}catch{}
+// One-off gift for 9 Dec 2026 (Brisbane time): every city gets Day 6 of the login
+// rewards ready to collect, once per city.
+if(!S.loginBoostDay6&&new Date(now()+36e6).toISOString().slice(0,10)==='2026-12-09'){
+  S.loginRewards={day:Core.cycle(now()-86400000),next:5};
+  S.loginBoostDay6=true;
+}
 // Reindex saved towns before footprint reconciliation reads their anchors.
 if (S.tiles.length !== N * N) {
   const oldSize = Math.sqrt(S.tiles.length);
