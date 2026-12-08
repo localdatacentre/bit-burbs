@@ -1370,7 +1370,7 @@ body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:is(.collect-btn, #ru
   --bb-face:#ffd83d !important; --bb-top:#fff08f !important; --bb-bottom:#d9a514 !important; --bb-edge:#7d5c00 !important; color:#3a2c00 !important; text-shadow:none !important;
 }
 body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:is([data-act="confirmPlace"], [data-act="donePlace"], [data-act="confirmRoad"], [data-act="buildHere"], [data-act="buildRoundaboutHere"], [data-act="buyDaily"], [data-act="accountSave"], [data-act="saveCityNow"], [data-act="buildUtilities"], [data-act="expand"], .wl-r) {
-  --bb-face:#4bcb2b !important; --bb-top:#88ec5f !important; --bb-bottom:#2e9b19 !important; --bb-edge:#1d5f12 !important; color:#0d2a06 !important; text-shadow:none !important;
+  --bb-face:#5cb84a !important; --bb-top:#93dc7f !important; --bb-bottom:#43923a !important; --bb-edge:#2a5f24 !important; color:#ffffff !important; text-shadow:0 1px #2a5f24 !important;
 }
 body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:is(#rsAll, .rsall, [data-act="businessStock"], [data-act="order"], [data-act="restock"], [data-act="starterQuickGuide"], [data-act="useCoinBoost"], [data-act="redeemVoucher"]) {
   --bb-face:#329bd6 !important; --bb-top:#73cefa !important; --bb-bottom:#207bad !important; --bb-edge:#195881 !important; color:#ffffff !important;
@@ -1416,7 +1416,7 @@ body #sheet #sheetBody button.pixel-btn.settings-toggle {
   --bb-face:#4a5361 !important; --bb-top:#5d6776 !important; --bb-bottom:#3a424e !important; --bb-edge:#262c35 !important; color:#d3d8df !important;
 }
 body #sheet #sheetBody button.pixel-btn.settings-toggle[aria-pressed="true"] {
-  --bb-face:#4bcb2b !important; --bb-top:#88ec5f !important; --bb-bottom:#2e9b19 !important; --bb-edge:#1d5f12 !important; color:#0d2a06 !important;
+  --bb-face:#5cb84a !important; --bb-top:#93dc7f !important; --bb-bottom:#43923a !important; --bb-edge:#2a5f24 !important; color:#ffffff !important;
 }
 /* Pick one: the chosen performance option goes yellow. */
 body #sheet #sheetBody button.pixel-btn[data-act="performanceMode"] {
