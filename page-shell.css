@@ -758,7 +758,8 @@ body :is(#sheet, #mg, #modal, #card) button.pixel-btn:is(.secondary, [data-act="
   --bb-face:#6b7584 !important; --bb-top:#8892a0 !important; --bb-bottom:#535c69 !important; --bb-edge:#353c46 !important; color:#eef2f6 !important;
 }
 /* Done or not available yet */
-body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:disabled:not(.collect-btn) {
+/* :not(#none) lifts this above the colour roles, so unavailable always wins. */
+body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:disabled:not(.collect-btn):not(#none) {
   --bb-face:#5f6875 !important; --bb-top:#78818e !important; --bb-bottom:#4b535e !important; --bb-edge:#333942 !important; color:#d3d8df !important; opacity:1 !important; filter:none !important;
 }
 
