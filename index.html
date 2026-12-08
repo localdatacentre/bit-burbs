@@ -14691,7 +14691,8 @@ function previewInto(cvs, id) {
 }
 function dailyTaskProgress(t) {
   const target=Math.max(1,Number(t.n)||1),progress=Math.max(0,Math.min(target,Number(t.p)||0));
-  const steps=Math.min(20,Math.ceil(target));
+  // One segment per thing to do; big targets (like coins) split into tenths.
+  const steps=target<=10?Math.ceil(target):10;
   const chunks=Array.from({length:steps},(_,i)=>{
     const fill=Math.max(0,Math.min(100,(progress/target*steps-i)*100));
     return '<span class="daily-progress-step"><i style="width:'+fill+'%"></i></span>';

@@ -945,6 +945,19 @@ body #sheet[data-view="tasks"] #sheetBody .mission-row { min-height: 80px; }
 body #sheet #sheetBody .daily-progress-step {
   background: var(--navy-bg);
 }
+/* Daily tasks: warm light segments, one per step, that light up as the task fills. */
+body #sheet[data-view="tasks"] #sheetBody .mission-objective .daily-progress {
+  display: grid; grid-template-columns: repeat(var(--task-steps, 1), minmax(0, 1fr)); gap: 3px;
+  height: 8px; margin: 3px 0 0; padding: 0; background: none !important; border: 0 !important; box-shadow: none !important;
+}
+body #sheet[data-view="tasks"] #sheetBody .mission-objective .daily-progress::after { display: none; }
+body #sheet[data-view="tasks"] #sheetBody .mission-objective .daily-progress-step {
+  height: 100%; background: #0e2523 !important; border: 1px solid #2f5c55; box-sizing: border-box; overflow: hidden;
+}
+body #sheet[data-view="tasks"] #sheetBody .mission-objective .daily-progress-step i {
+  height: 100%; background: #ffc44d !important;
+  box-shadow: inset 0 2px #ffe8a3, inset 0 -2px #e0912b, 0 0 6px rgba(255, 186, 72, .55) !important;
+}
 body #sheet[data-view="tasks"] #sheetBody .collect-btn {
   color: var(--navy-accent-dark) !important;
   --bb-face: var(--navy-accent) !important;
