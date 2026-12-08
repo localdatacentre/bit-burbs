@@ -16266,11 +16266,20 @@ function safeFootpathPoint(x,y){
       const model=tileAt(a[0],a[1]);
       if(!model||model.id==='road')continue;
       const [w,h]=fpOf(model.id,model.turned,model.compactHall);
-      const clearance=model.id==='fountain'?.52:.20;
+      // Models stay inside their plots, so the kerb beside one is open
+      // pavement. Depth strips draw walkers there in front of the wall.
+      // A wider margin left every doorstep kerb unreachable: nobody spawned.
+      const clearance=model.id==='fountain'?.52:.02;
       if(x>a[0]-clearance&&x<a[0]+w+clearance
         &&y>a[1]-clearance&&y<a[1]+h+clearance)return false;
     }
   }
+  return true;
+}
+// Wait at a driveway or bus stop while a vehicle is crossing the footpath.
+function pedestrianVehicleClear(p){
+  for(const list of [traffic,buses])for(const v of list)
+    if(Math.abs(v.x-p.x)<.2&&Math.abs(v.y-p.y)<.2&&Math.hypot(v.x-p.x,v.y-p.y)<.17)return false;
   return true;
 }
 function safeFootpathSegment(a,b){
@@ -16430,7 +16439,7 @@ function startWalker(path){
     }
   }
   walkers.push({path,routeTiles,x:p.x,y:p.y,index:1,progress:0,travel:0,phase:0,
-    pace:.21+Math.random()*.065,skin:Math.floor(Math.random()*4),facing:1,alpha:0});
+    pace:.21+Math.random()*.065,skin:Math.floor(Math.random()*walkerColours.length),facing:1,alpha:0});
 }
 function updateWalkers(dt){
   if(!WALKING_NPCS_ENABLED){
@@ -16439,10 +16448,10 @@ function updateWalkers(dt){
   }
   if(document.hidden || dt<=0)return;
   if(!walkingGraph)walkingGraph=makeWalkingGraph();
-  const target=Math.min(16,Math.ceil(S.pop/3));
+  const target=Math.min(40,Math.ceil(S.pop/4));
   nextWalkerIn-=dt;
   if(walkingGraph.length && walkers.length<target && nextWalkerIn<=0){
-    spawnWalker();nextWalkerIn=1.8+Math.random()*2.8;
+    spawnWalker();nextWalkerIn=walkers.length<target/2?.35+Math.random()*.5:.9+Math.random()*1.6;
   }
   for(let k=walkers.length-1;k>=0;k--){
     const w=walkers[k];
@@ -16494,25 +16503,52 @@ const walkerColours=[
   ['#514643','#bf926e','#d99577','#b57765','#58616a'],
   ['#806c56','#d0a481','#8caca1','#698f87','#505e63'],
   ['#413d39','#916d56','#d7b372','#b49968','#535c68'],
-  ['#6b6060','#d5b59c','#91a7b8','#788b9e','#655d64']
+  ['#6b6060','#d5b59c','#91a7b8','#788b9e','#655d64'],
+  ['#2f2a28','#8a5c43','#e0b04f','#b98b3a','#3f4a5c'],
+  ['#c9a35e','#e3bfa0','#d06a5a','#a8524a','#4b5a4f'],
+  ['#3a3230','#6e4a37','#6f9fd0','#5680ad','#5b5550'],
+  ['#5c4632','#c99a78','#f2efe6','#c9c5ba','#3d4a63']
 ];
+// Walkers are tiny pixel sprites on a whole-pixel grid: crisp at every zoom,
+// shaded for night, cached per outfit, stride, facing and light level.
+const WALKER_BODY=['..HHH..','..HSS..','..SSS..','...S...','..CCC..','.DCCCC.','.DCCCC.','.SCCCS.','..CCC..'];
+const WALKER_LEGS={
+  0:['..TTT..','..TT...','..TT...','..TT...','..BBB..'],
+  1:['..TTT..','..U.T..','.U...T.','.U...T.','BB...BB'],
+  [-1]:['..TTT..','..T.U..','.T...U.','.T...U.','BB...BB']
+};
+const walkerSprites=new Map();
+function walkerSprite(skin,stride,facing){
+  const q=Math.round(DARK*20),key=skin+'|'+stride+'|'+facing+'|'+q;
+  let sprite=walkerSprites.get(key);
+  if(sprite)return sprite;
+  const [hair,face,shirt,shade,trousers]=walkerColours[skin];
+  const rows=[...WALKER_BODY,...WALKER_LEGS[stride]];
+  if(skin===1||skin===5){rows[2]='..HSS..';rows[3]='..HS...';}
+  if(skin===2)rows[0]='..AAAA.';
+  if(skin===6)rows[0]='..AAA..';
+  const colour={H:hair,S:face,C:shirt,D:shade,T:trousers,U:mix(trousers,'#000000',.28),B:'#3f4748',
+    A:skin===2?'#6a765d':'#c7473f'};
+  const canvas=document.createElement('canvas');canvas.width=7;canvas.height=15;
+  const g=canvas.getContext('2d');
+  g.fillStyle='rgba(32,40,42,.22)';g.fillRect(1,14,5,1);
+  rows.forEach((row,y)=>{for(let x=0;x<7;x++){
+    const ch=row[facing<0?6-x:x];
+    if(ch!=='.'){g.fillStyle=T(colour[ch]);g.fillRect(x,y,1,1);}
+  }});
+  if(walkerSprites.size>400)walkerSprites.clear();
+  walkerSprites.set(key,canvas);
+  return canvas;
+}
 function drawWalker(w){
   if(!WALKING_NPCS_ENABLED)return;
-  const c=V.ctx,p=P(w.x,w.y),k=V.z*.61;
-  const [hair,skin,shirt,shade,trousers]=walkerColours[w.skin];
-  const stride=Math.round(w.phase*1.4);
-  c.save();c.translate(p.x,p.y);c.scale(w.facing*k,k);c.globalAlpha*=w.alpha;
-  function patch(x,y,width,height,colour){c.fillStyle=T(colour);c.fillRect(x,y,width,height);}
-  c.fillStyle='rgba(32,40,42,.19)';c.fillRect(-2.5,-.5,6,1.4);
-  patch(-1-stride,-5,1.6,4,trousers);patch(-1-stride,-1.6,2.4,1.4,'#3f4748');
-  patch(stride,-5.5,1.8,4.5,trousers);patch(stride,-1.6,2.5,1.4,'#444846');
-  c.translate(0,Math.abs(stride)*-.4);
-  patch(-2,-10,4.4,5.4,shirt);patch(-2,-7,1,2.5,shade);
-  patch(-2+stride*.55,-9,1.5,2.6,shade);patch(-2+stride*.55,-6.5,1.3,1.7,skin);
-  patch(-1,-13.5,3.1,3.7,skin);patch(1.7,-12,1,.9,skin);
-  patch(-1.5,-14.3,3.5,1.6,hair);patch(-1.5,-13,1.1,1.9,hair);
-  if(w.skin===2)patch(-1.8,-13.4,4.9,.85,'#6a765d');
-  if(w.skin===1)patch(-2.5,-10,1.5,1.5,hair);
+  const c=V.ctx,p=P(w.x,w.y),m=c.getTransform();
+  // Device pixels per sprite pixel, a whole number so every pixel stays square.
+  const px=Math.max(1,Math.round(.62*V.z*m.a));
+  const sprite=walkerSprite(w.skin,Math.max(-1,Math.min(1,Math.round(w.phase*1.4))),w.facing<0?-1:1);
+  const x=Math.round(p.x*m.a+m.e-3.5*px),y=Math.round(p.y*m.d+m.f-14*px);
+  c.save();c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnabled=false;c.globalAlpha*=w.alpha;
+  c.drawImage(sprite,x,y,7*px,15*px);
   c.restore();
 }
 
