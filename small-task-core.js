@@ -44,41 +44,51 @@ for(let item=24;item<items.length;item++){
  jobs.push({item,count:1,label:'Find the '+items[item].name,story:'Look around the island for the '+items[item].name+'. Only this animal counts.'});
 }
 function plan(city){return jobs[city.smallTask?.nextJob??0]||jobs[0];}
-// Reward version 5: coins follow the city's income, finds award XP, and the
-// day's first 12 jobs pay in full. Later jobs taper so hunts can't replace
-// running the city. The day turns over at 6 pm Brisbane, like the economy.
-const REWARD_VERSION=5,FULL_JOBS=12,TAPERED_JOBS=24;
+// Quotes use normal operating income. A job keeps its quote until it is finished,
+// even if the city's income changes or the 6 pm Brisbane reset occurs.
+const REWARD_VERSION=6,FULL_JOBS=6,MID_JOBS=12,TAPERED_JOBS=24;
 function day(ms){return new Date(ms+10*3600000-18*3600000).toISOString().slice(0,10);}
 function doneToday(city,ms=Date.now()){const s=city.smallTask;return s&&s.day===day(ms)?Math.max(0,Math.floor(s.today||0)):0;}
+function tierFor(done){
+ if(done<FULL_JOBS)return 1;
+ if(done<MID_JOBS)return .4;
+ if(done<TAPERED_JOBS)return .15;
+ return 0;
+}
 function rewards(city,count,income=0,random=Math.random,ms=Date.now()){
  const level=Math.max(1,Math.min(100,Math.floor(city.level||1))),n=Math.max(1,Math.min(5,Math.floor(count)||1));
- // About two minutes of city income for one find, up to seven for five.
- const minutes=2+1.25*(n-1),floor=(100+20*level)*(1+.35*(n-1)),cap=2000+60*level*level;
- const base=Math.min(cap,Math.max(floor,Math.max(0,Number(income)||0)*minutes));
- const done=doneToday(city,ms),tier=done<FULL_JOBS?1:done<TAPERED_JOBS?.4:.1;
- const reward=Math.max(10,Math.round(base*tier/10)*10),xp=tier===1?2+2*n:0;
+ const seconds=75+15*(n-1),floor=20+Math.min(30,level)+10*(n-1),cap=(2000+500*level)*(1+.2*(n-1));
+ const base=Math.min(cap,Math.max(floor,(Number(income)||0)*seconds/60));
+ const tier=tierFor(doneToday(city,ms));
+ const reward=Math.max(5*n,Math.round(base*tier/5)*5),xp=tier===1?Math.ceil(n/2):0;
  let bonus=null;
  if(tier===1){
-  const roll=random()/(n>=3?1.5:1);
-  if(roll<.05)bonus={field:'tickets',amount:1,label:'1 wheel spin'};
-  else if(roll<.12)bonus={field:'crateVouchers',amount:1,label:'1 crate voucher'};
-  else if(roll<.22)bonus={field:'restockVouchers',amount:1,label:'1 restock voucher'};
-  else if(roll<.32)bonus={field:'stars',amount:n>=3?2:1,label:n>=3?'2 dosh':'1 dosh'};
+  const roll=random(),scale=n>=3?1.5:1;
+  if(roll<scale/100)bonus={field:'tickets',amount:1,label:'1 wheel spin'};
+  else if(roll<2*scale/100)bonus={field:'crateVouchers',amount:1,label:'1 crate voucher'};
+  else if(roll<3*scale/100)bonus={field:'restockVouchers',amount:1,label:'1 restock voucher'};
+  else if(roll<7*scale/100)bonus={field:'stars',amount:1,label:'1 dosh'};
  }
  return {reward,xp,bonus,rewardVersion:REWARD_VERSION,tier};
 }
 function upgrade(city,income=0,random=Math.random,ms=Date.now()){
  const task=city.smallTask?.active;if(!task)return false;
+ let repaired=false;
  if(task.item>=24&&task.item<items.length&&task.targets.some(t=>t.item!==task.item)){
   task.targets.forEach(t=>t.item=task.item);
   task.label='Find: '+items[task.item].name;
   task.story='Look for the '+items[task.item].name+'. Only this animal counts. Your collected progress is kept.';
+  repaired=true;
+ }
+ if(task.rewardVersion>=REWARD_VERSION)return repaired;
+ if(task.rewardVersion===5&&Number.isFinite(task.reward)&&task.reward>0){
+  task.rewardVersion=REWARD_VERSION;
   return true;
  }
- if(task.rewardVersion===REWARD_VERSION)return false;
- // A bonus already rolled for this job is kept rather than rolled again.
- const kept=task.rewardVersion===4?task.bonus:undefined;
- Object.assign(task,rewards(city,task.targets.length,income,random,ms));
+ // Legacy bonuses, including a recorded miss, were determined when the job began.
+ const kept=task.rewardVersion>=4?task.bonus:undefined;
+ const rate=typeof income==='function'?income():income;
+ Object.assign(task,rewards(city,task.targets.length,rate,kept===undefined?random:()=>1,ms));
  if(kept!==undefined)task.bonus=kept;
  return true;
 }
@@ -124,6 +134,6 @@ function paint(ctx,item,x,y,size){
  const rows=item.pixels.split('/'),s=size/8;
  rows.forEach((row,j)=>{[...row].forEach((v,i)=>{if(v!=='0'){ctx.fillStyle=colors[+v];ctx.fillRect(Math.round(x+i*s),Math.round(y+j*s),Math.ceil(s),Math.ceil(s));}});});
 }
-const api={items,jobs,plan,start,collect,draw,upgrade,rewards,doneToday,day,FULL_JOBS,TAPERED_JOBS,REWARD_VERSION};root.SmallTasks=api;
+const api={items,jobs,plan,start,collect,draw,upgrade,rewards,doneToday,day,tierFor,FULL_JOBS,MID_JOBS,TAPERED_JOBS,REWARD_VERSION};root.SmallTasks=api;
 if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

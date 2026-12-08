@@ -6,8 +6,8 @@ const positions=Array.from({length:5},(_,i)=>({i:i*2,j:5}));
 assert.equal(tasks.start(city,null),null);
 assert.equal(tasks.start(city,positions.slice(0,4)),null);
 const first=tasks.start(city,positions,0,()=>0);
-assert.equal(first.reward,480);
-assert.equal(first.xp,12);
+assert.equal(first.reward,65);
+assert.equal(first.xp,3);
 assert.equal(first.targets.length,5);
 assert.equal(tasks.start(city,positions),null);
 assert.equal(tasks.collect(city,0).reward,0);
@@ -16,8 +16,8 @@ assert.equal(city.cash,1000);
 const loaded=JSON.parse(JSON.stringify(city));
 assert.equal(loaded.smallTask.active.targets[0].found,true);
 for(let n=1;n<4;n++)assert.equal(tasks.collect(loaded,n).reward,0);
-{const done=tasks.collect(loaded,4);assert.equal(done.reward,480);assert.equal(done.xp,12);}
-assert.equal(loaded.cash,1480);
+{const done=tasks.collect(loaded,4);assert.equal(done.reward,65);assert.equal(done.xp,3);}
+assert.equal(loaded.cash,1065);
 assert.equal(loaded.smallTask.today,1);
 assert.equal(loaded.tickets,1);
 assert.equal(tasks.collect(loaded,4),null);
@@ -30,7 +30,7 @@ for(let n=0;n<tasks.jobs.length;n++){
  for(const target of task.targets)assert.ok(tasks.items[target.item]);
  for(let i=0;i<job.count;i++)tasks.collect(loaded,i);
 }
-assert.equal(tasks.start({level:1000,cash:0},positions,1e9).reward,602000,'rewards are capped by level');
+assert.equal(tasks.start({level:1000,cash:0},positions,1e9).reward,93600,'rewards are capped by level');
 const html=fs.readFileSync('index.html','utf8');
 const source=html.slice(html.indexOf('function huntFree('),html.indexOf('function updateHunt('));
 const context=vm.createContext({Number,Math,clamp:(n,a,b)=>Math.max(a,Math.min(b,n)),N:12,W:400,H:800,V:{z:1},TW:64,hulls:[],mapCenterY:400,screenToWorld:()=>({x:6,y:6}),
@@ -56,7 +56,7 @@ console.log('PASS: optional hunts, repeat claims, persistence, single and collec
 
 assert.equal(tasks.items.length,37);
 assert.equal(tasks.jobs.length,37);
-for(const [roll,field,amount] of [[0,'tickets',1],[.08,'crateVouchers',1],[.15,'restockVouchers',1],[.25,'stars',1]]){
+for(const [roll,field,amount] of [[0,'tickets',1],[.015,'crateVouchers',1],[.025,'restockVouchers',1],[.05,'stars',1]]){
  const saved={cash:0,level:1,smallTask:{completed:1,nextJob:1}};
  const task=tasks.start(saved,[positions[0]],0,()=>roll);
  const restored=JSON.parse(JSON.stringify(saved));
@@ -66,7 +66,7 @@ for(const [roll,field,amount] of [[0,'tickets',1],[.08,'crateVouchers',1],[.15,'
  assert.equal(tasks.collect(restored,0),null);assert.equal(restored[field],amount);
 }
 const old={cash:0,level:1,smallTask:{completed:0,active:{reward:50,targets:[{i:1,j:1,found:true},{i:2,j:2,found:false}]}}};
-assert.equal(tasks.upgrade(old,0,()=>.08),true);
+assert.equal(tasks.upgrade(old,0,()=>.015),true);
 assert.equal(old.smallTask.active.targets[0].found,true);
 assert.equal(tasks.upgrade(old,999999,()=>0),false);
 assert.equal(tasks.collect(old,1).bonus.field,'crateVouchers');
@@ -82,38 +82,137 @@ const mixed={cash:0,smallTask:{active:{item:36,reward:400,rewardVersion:4,target
 assert.equal(tasks.upgrade(mixed),true);
 assert.ok(mixed.smallTask.active.targets.every(t=>t.item===36));
 assert.equal(mixed.smallTask.active.targets[0].found,true);
-assert.equal(mixed.smallTask.active.reward,400);
-assert.equal(mixed.smallTask.active.rewardVersion,4);
-assert.equal(tasks.upgrade(mixed),true,'version 4 rewards move to version 5');
-assert.equal(mixed.smallTask.active.rewardVersion,5);
+assert.equal(mixed.smallTask.active.rewardVersion,tasks.REWARD_VERSION);
 assert.equal(tasks.upgrade(mixed),false);
 
-// Version 5: income-scaled coins, XP, and a daily taper so hunts can't be farmed.
-{
- const at=Date.parse('2026-12-08T04:00:00Z');
- const r1=tasks.rewards({level:20},1,726,()=>.99,at),r5=tasks.rewards({level:20},5,726,()=>.99,at);
- assert.equal(r1.reward,1450);assert.equal(r1.xp,4);
- assert.equal(r5.reward,5080);assert.equal(r5.xp,12);
- assert.ok(tasks.rewards({level:20},1,0,()=>.99,at).reward>=500,'a level floor still applies with no income');
- const city={cash:0,level:20,smallTask:{completed:0,nextJob:3}};
- const rewardsSeen=[];
- for(let n=0;n<30;n++){
-  city.smallTask.nextJob=3;const task=tasks.start(city,[positions[0]],726,()=>0,at);
-  rewardsSeen.push([task.reward,task.xp,!!task.bonus]);
-  assert.ok(tasks.collect(city,0,at).reward>0);
- }
- assert.deepEqual(rewardsSeen[0],[1450,4,true]);
- assert.deepEqual(rewardsSeen[11],[1450,4,true]);
- assert.deepEqual(rewardsSeen[12],[580,0,false],'jobs 13-24 pay 40% with no XP or bonus');
- assert.deepEqual(rewardsSeen[24],[150,0,false],'later jobs pay 10%');
- assert.equal(city.smallTask.today,30);
- // The count starts again after the 6 pm Brisbane turnover.
- const next=at+8*3600000;
- assert.equal(tasks.doneToday(city,next),0);
- city.smallTask.nextJob=3;assert.equal(tasks.start(city,[positions[0]],726,()=>.99,next).reward,1450);
- // A bonus already rolled on a version 4 job is kept when it upgrades.
- const legacy={level:20,smallTask:{active:{item:1,rewardVersion:4,reward:200,bonus:{field:'stars',amount:1,label:'1 dosh'},targets:[{item:1,found:false}]}}};
- assert.equal(tasks.upgrade(legacy,726,()=>.99,at),true);
- assert.equal(legacy.smallTask.active.reward,1450);assert.equal(legacy.smallTask.active.bonus.field,'stars');
+const at=Date.parse('2026-12-08T06:00:00Z');
+const regularIncome=13600;
+const quiet=()=>.99;
+const oneFind=tasks.jobs.findIndex(job=>job.count===1);
+
+function quote(n,income,done=0,random=quiet){
+ const city={level:28,smallTask:{today:done,day:tasks.day(at)}};
+ return tasks.rewards(city,n,income,random,at);
 }
-console.log('PASS: income-scaled rewards, XP, daily taper and turnover, kept bonuses');
+assert.deepEqual([1,2,3,4,5].map(n=>quote(n,6000).reward),[7500,9000,10500,12000,13500],
+ 'Each target adds 15 seconds to the initial 75 seconds of normal earnings.');
+assert.deepEqual([1,2,3,4,5].map(n=>quote(n,6000).xp),[1,1,2,2,3]);
+assert.equal(quote(1,0).reward,50);
+assert.equal(quote(5,0).reward,90);
+assert.equal(quote(1,1e9).reward,16000);
+assert.equal(quote(5,1e9).reward,28800);
+
+// A 13,600/minute unboosted, fully staffed HUD rate is 11,968 after normal restocking.
+const screenshotNet=13600*(1-.12);
+assert.equal(screenshotNet,11968);
+assert.deepEqual([quote(1,screenshotNet).reward,quote(5,screenshotNet).reward],[14960,26930]);
+assert.equal(quote(1,13600).reward,16000,'Even an unusually productive city is capped by its level.');
+
+// Check every prize boundary with a dense, deterministic set of possible rolls.
+for(const n of [1,2,3,5]){
+ const counts={tickets:0,crateVouchers:0,restockVouchers:0,stars:0,none:0};
+ for(let i=0;i<1000;i++){
+  const bonus=quote(n,regularIncome,0,()=>(i+.5)/1000).bonus;
+  counts[bonus?.field||'none']++;
+  if(bonus)assert.equal(bonus.amount,1);
+ }
+ const expected=n<3?[10,10,10,40,930]:[15,15,15,60,895];
+ assert.deepEqual(Object.values(counts),expected);
+}
+const repeatCity={cash:0,level:28,smallTask:{nextJob:oneFind}};
+const payouts=[];
+for(let index=0;index<30;index++){
+ repeatCity.smallTask.nextJob=oneFind;
+ const task=tasks.start(repeatCity,positions.slice(0,1),regularIncome,()=>0,at);
+ payouts.push(task.reward);
+ assert.equal(task.xp,index<6?1:0);
+ assert.equal(Boolean(task.bonus),index<6);
+ assert.equal(tasks.collect(repeatCity,0,at).reward,task.reward);
+ assert.equal(tasks.collect(repeatCity,0,at),null);
+}
+assert.deepEqual(payouts,[...Array(6).fill(16000),...Array(6).fill(6400),...Array(12).fill(2400),...Array(6).fill(5)]);
+assert.equal(repeatCity.cash,163230);assert.equal(repeatCity.tickets,6);
+assert.equal(tasks.doneToday(repeatCity,at),30);
+assert.deepEqual([1,2,3,4,5].map(n=>quote(n,1e9,24).reward),[5,10,15,20,25]);
+// Even with no businesses, finishing more jobs never increases the pay per target.
+for(let targets=1;targets<=5;targets++){
+ const starterTiers=[0,6,12,24].map(done=>{
+  const starter={level:1,smallTask:{day:tasks.day(at),today:done}};
+  return tasks.rewards(starter,targets,0,quiet,at).reward;
+ });
+ assert.equal(starterTiers.at(-1),5*targets);
+ for(let tier=1;tier<starterTiers.length;tier++)assert.ok(starterTiers[tier]<=starterTiers[tier-1]);
+ if(targets===5)assert.deepEqual(starterTiers,[60,25,25,25]);
+}
+const rollover=Date.parse('2026-12-08T08:00:00Z'); // 6 pm Brisbane.
+repeatCity.smallTask.nextJob=oneFind;
+const spanning=tasks.start(repeatCity,positions.slice(0,1),regularIncome,quiet,rollover-1);
+assert.equal(spanning.reward,5);
+assert.equal(tasks.doneToday(repeatCity,rollover-1),30);
+assert.equal(tasks.doneToday(repeatCity,rollover),0);
+assert.equal(tasks.collect(repeatCity,0,rollover).reward,5,'A saved quote survives the reset.');
+assert.equal(tasks.doneToday(repeatCity,rollover),1,'Credit belongs to the day of completion.');
+repeatCity.smallTask.nextJob=oneFind;
+assert.equal(tasks.start(repeatCity,positions.slice(0,1),regularIncome,quiet,rollover).reward,16000);
+
+const chosenBonus={field:'stars',amount:2,label:'2 dosh'};
+const noRequote=()=>{throw Error('Previously shown rewards must not be re-priced or re-rolled');};
+for(const oldBonus of [chosenBonus,null]){
+ const legacy={cash:910,level:28,smallTask:{completed:5,today:5,day:tasks.day(at),active:{
+  item:0,jobIndex:2,rewardVersion:5,reward:39800,xp:8,bonus:oldBonus,
+  targets:[{item:0,found:true},{item:0,found:false},{item:0,found:false}]}}};
+ const snapshot=JSON.parse(JSON.stringify(legacy.smallTask.active.targets));
+ tasks.upgrade(legacy,noRequote,noRequote,at);
+ assert.deepEqual(legacy.smallTask.active.targets,snapshot);
+ assert.deepEqual([legacy.smallTask.active.reward,legacy.smallTask.active.xp,legacy.smallTask.active.bonus],
+  [39800,8,oldBonus]);
+ assert.equal(tasks.upgrade(legacy,noRequote,noRequote,at),false);
+ assert.equal(tasks.collect(legacy,0,at),null);
+ assert.equal(tasks.collect(legacy,1,at).reward,0);
+ const restored=JSON.parse(JSON.stringify(legacy));
+ const completion=tasks.collect(restored,2,at);
+ assert.deepEqual([completion.reward,completion.xp,completion.bonus],[39800,8,oldBonus]);
+ assert.equal(restored.cash,40710);assert.equal(restored.stars||0,oldBonus?2:0);
+ assert.equal(tasks.collect(restored,2,at),null);
+ restored.smallTask.nextJob=oneFind;
+ const next=tasks.start(restored,positions.slice(0,1),regularIncome,()=>0,at);
+ assert.equal(next.reward,6400);assert.equal(next.xp,0);assert.equal(next.bonus,null);
+}
+const earlier={level:28,smallTask:{active:{item:1,rewardVersion:4,reward:200,bonus:chosenBonus,targets:[{item:1,found:false}]}}};
+let incomeReads=0;
+assert.equal(tasks.upgrade(earlier,()=>{incomeReads++;return regularIncome;},quiet,at),true);
+assert.equal(incomeReads,1);assert.equal(earlier.smallTask.active.reward,16000);
+assert.deepEqual(earlier.smallTask.active.bonus,chosenBonus);
+assert.equal(tasks.upgrade(earlier,noRequote,noRequote,at),false);
+console.log('PASS normal-income quotes, all daily tiers and reset, bounded bonus odds, and saved job payouts.');
+
+// Exercise the game's actual quote source with a staffed business under different temporary conditions.
+const cityRewards=require('../city-reward-core.js');
+const staffed={cash:0,level:28,tiles:[{id:'warehouse',lvl:1,hired:277,stock:0}]};
+context.S=staffed;context.BBCityRewards=cityRewards;
+const normalRate=vm.runInContext('huntIncome()',context);
+assert.ok(normalRate>0);
+staffed.boostUntil=Date.now()+3600000;staffed.tiles[0].stock=100;
+assert.equal(vm.runInContext('huntIncome()',context),normalRate);
+assert.match(html,/SmallTasks\.start\(S,positions,huntIncome\(\)\)/);
+assert.match(html,/SmallTasks\.upgrade\(S,huntIncome\)/,'Refreshing the hunt panel passes a lazy snapshot');
+
+// At the last tap the save must already contain the wallet, XP and the one daily-board credit.
+const tapSource=html.slice(html.indexOf('function tapHunt('),html.indexOf('/* ================= icons (shared)'));
+const twoFindIndex=tasks.jobs.findIndex(job=>job.count===2);
+const tapCity={cash:100,xp:0,level:28,smallTask:{nextJob:twoFindIndex}};
+const tapJob=tasks.start(tapCity,positions.slice(0,2),6000,()=>0);
+const savedTaps=[],dailyCredits=[];
+const tapContext=vm.createContext({S:tapCity,SmallTasks:tasks,huntHits:[{index:0,x:0,y:0},{index:1,x:100,y:0}],
+ huntEffects:[],performance,huntAllowed:()=>true,huntOccluded:()=>false,
+ changed(){},updateHunt(){},popup(){},toast(){},fmtExact:String,
+ addXP(amount){tapCity.xp+=amount;},dailyAction(action){dailyCredits.push(action);},
+ save(){savedTaps.push([tapCity.cash,tapCity.xp,tapCity.tickets||0,dailyCredits.length]);}});
+vm.runInContext(tapSource,tapContext);
+assert.equal(tapContext.tapHunt(0,0),true);
+assert.equal(tapContext.tapHunt(0,0),false);
+assert.equal(tapContext.tapHunt(100,0),true);
+assert.equal(tapContext.tapHunt(100,0),false);
+assert.deepEqual(savedTaps,[[100,0,0,0],[100+tapJob.reward,tapJob.xp,1,1]]);
+assert.deepEqual(dailyCredits,['smallTasks']);
+console.log('PASS net income snapshot and single settlement of wallet, XP and daily progress from map taps');

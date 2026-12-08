@@ -685,7 +685,9 @@ def check_small_tasks(browser, base):
     page.add_init_script("""(() => {
       const key='bit-burbs-full-test-city-v1',city=JSON.parse(localStorage.getItem(key));
       if(!city||city.huntFixture)return;
-      city.tiles=city.tiles.map(t=>t?.id==='road'?t:null);city.bagPopupPending=0;city.storedBuildings=[];city.xp=0;city.smallTask=null;city.huntFixture=true;
+      city.tiles=city.tiles.map(t=>t?.id==='road'?t:null);city.bagPopupPending=0;city.storedBuildings=[];city.xp=0;city.huntFixture=true;
+      // Complete the last full-price job on screen and check the transition after reload.
+      city.smallTask={completed:0,today:5,day:new Date(Date.now()-8*3600000).toISOString().slice(0,10)};
       localStorage.setItem(key,JSON.stringify(city));
     })()""")
     page.reload(wait_until='domcontentloaded')
@@ -695,6 +697,7 @@ def check_small_tasks(browser, base):
     page.wait_for_function("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask?.active")
     before=page.evaluate("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1'))")
     task=before['smallTask']['active']
+    assert task['xp']==3 and f"+{task['reward']}" in panel.inner_text() and '3 XP' in panel.inner_text()
     for n in range(5):
         panel.locator('.hunt-hint').tap()
         # Hint shows an 8-by-8 area; project the saved target for the test tap.
@@ -718,14 +721,17 @@ def check_small_tasks(browser, base):
             page.wait_for_function("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask?.completed === 1")
     after=page.evaluate("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1'))")
     assert after['cash']==before['cash']+task['reward'],(before['cash'],after['cash'],task)
+    assert after['xp']==before['xp']+task['xp'] and after['smallTask']['today']==6
     if task.get('bonus'):
         bonus=task['bonus']
         assert after[bonus['field']]==before.get(bonus['field'],0)+bonus['amount']
     page.reload(wait_until='domcontentloaded')
     panel.wait_for(state='visible')
-    assert 'new job' in panel.inner_text()
+    assert '40% pay' in panel.inner_text(), panel.inner_text()
     panel.locator('.hunt-main').tap()
     assert panel.locator('.hunt-hint').is_visible()
+    next_job=page.evaluate("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask.active")
+    assert next_job['xp']==0 and next_job['bonus'] is None and 'XP' not in panel.inner_text()
     expanded = panel.bounding_box()
     # Collapse to a single icon tile; the hunt stays active and the choice persists.
     panel.locator('.hunt-icon').tap()
