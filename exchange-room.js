@@ -1323,6 +1323,119 @@ body #sheet[data-view="tasks"] #sheetBody .mission-row.is-collected .mission-pay
 body #sheet[data-view="tasks"] #sheetBody .mission-row.is-collected .collect-btn { margin: 0; }
 body #sheet[data-view="tasks"] #sheetBody .mission-rewards { gap: 3px 4px; }
 body #sheet[data-view="tasks"] #sheetBody .mission-reward canvas { width: 15px; height: 15px; }
+
+/* ===== Button style sheet (Dec 2026) =====
+   Every button: 3px corners, a 1px darker edge, a light line on top and a
+   darker line along the bottom. Colour means something: yellow rewards,
+   green go, blue stock, pink wheel, lilac crates, red danger, slate everyday,
+   grey done. */
+body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #nav > button.pixel-btn, #mapctl button.pixel-btn, #modal button.pixel-btn, #hud button.pixel-btn, #card button.pixel-btn, .exchange button, .exchange a.city-close, .city-auth button)::before {
+  clip-path: none !important;
+  border-radius: 3px !important;
+  inset: 0 !important;
+}
+body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #nav > button.pixel-btn, #mapctl button.pixel-btn, #modal button.pixel-btn, #hud button.pixel-btn, #card button.pixel-btn, .exchange button, .exchange a.city-close, .city-auth button)::after {
+  clip-path: none !important;
+  border-radius: 2px !important;
+  inset: 1px !important;
+  box-shadow: inset 0 1px var(--bb-top, #ffffff40), inset 0 -2px var(--bb-bottom, #00000033) !important;
+}
+body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #modal button.pixel-btn, #hud button.pixel-btn, #card button.pixel-btn, .exchange button):active:not(:disabled) {
+  transform: translateY(1px);
+}
+body :is(#sheet #sheetBody button.pixel-btn, #mg #mgPanel button.pixel-btn, #modal button.pixel-btn, #hud button.pixel-btn, #card button.pixel-btn, .exchange button):active:not(:disabled)::after {
+  box-shadow: inset 0 2px #0000002e, inset 0 -1px var(--bb-bottom, #00000033) !important;
+}
+body :is(#sheet #sheetBody, #mg #mgPanel, #modal, #card, #hud) button.pixel-btn:not(.sq):not(.bcard):not(.crate-slot):not(.collect-btn):not(.login-save-btn) {
+  letter-spacing: .06em;
+}
+
+/* Colour roles */
+body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:is(.collect-btn, #rushAll, .rush, .gold, .buy, [data-act="upgrade"], [data-act="loginSave"], [data-act="rush"], [data-act="collect"], [data-act="rent"]) {
+  --bb-face:#ffd83d !important; --bb-top:#fff08f !important; --bb-bottom:#d9a514 !important; --bb-edge:#7d5c00 !important; color:#3a2c00 !important; text-shadow:none !important;
+}
+body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:is([data-act="confirmPlace"], [data-act="donePlace"], [data-act="confirmRoad"], [data-act="buildHere"], [data-act="buildRoundaboutHere"], [data-act="buyDaily"], [data-act="accountSave"], [data-act="saveCityNow"], [data-act="buildUtilities"], [data-act="expand"], .wl-r) {
+  --bb-face:#4bcb2b !important; --bb-top:#88ec5f !important; --bb-bottom:#2e9b19 !important; --bb-edge:#1d5f12 !important; color:#0d2a06 !important; text-shadow:none !important;
+}
+body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:is(#rsAll, .rsall, [data-act="businessStock"], [data-act="order"], [data-act="restock"], [data-act="starterQuickGuide"], [data-act="useCoinBoost"], [data-act="redeemVoucher"]) {
+  --bb-face:#329bd6 !important; --bb-top:#73cefa !important; --bb-bottom:#207bad !important; --bb-edge:#195881 !important; color:#ffffff !important;
+}
+body #mg #mgPanel button.pixel-btn:is(#spinBtn, [data-act="spin"]) {
+  --bb-face:#ef6f9a !important; --bb-top:#ff9fbf !important; --bb-bottom:#c44a75 !important; --bb-edge:#7a2446 !important; color:#ffffff !important;
+}
+body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:is(.red, .pixel-close, [data-act="reset"], [data-act="demolish"], [data-act="cityLogout"]) {
+  --bb-face:#e95168 !important; --bb-top:#ff8796 !important; --bb-bottom:#b8304a !important; --bb-edge:#6e1a2a !important; color:#ffffff !important;
+}
+body :is(#sheet, #mg, #modal, #card) button.pixel-btn:is(.secondary, [data-act="manageProperty"], [data-act="businessMove"], [data-act="businessRotate"], [data-act="pickUpBuilding"], [data-act="cancelPlace"], [data-act="manageBack"], [data-act="playerFeedback"], [data-act="loc"], [data-act="chooseMove"], [data-act="rotateBuilding"], [data-act="mainMenu"], [data-act="switchUsername"], [data-act="emailReset"]) {
+  --bb-face:#6b7584 !important; --bb-top:#8892a0 !important; --bb-bottom:#535c69 !important; --bb-edge:#353c46 !important; color:#eef2f6 !important;
+}
+/* Done or not available yet */
+body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:disabled:not(.collect-btn) {
+  --bb-face:#5f6875 !important; --bb-top:#78818e !important; --bb-bottom:#4b535e !important; --bb-edge:#333942 !important; color:#d3d8df !important; opacity:1 !important; filter:none !important;
+}
+
+/* Sizes: medium 32px for everyday buttons, large 38px for the one main action. */
+body :is(#sheet #sheetBody, #card, #modal) button.pixel-btn.pb:not(.sq):not(.sm):not(.bcard):not(.crate-slot):not(.collect-btn):not(.login-save-btn) {
+  min-height: 32px !important; height: auto !important; padding-block: 2px !important;
+}
+body #card button.pixel-btn.pb:not(.sq) { min-height: 32px !important; height: 32px !important; }
+body #mg #mgPanel button.pixel-btn:is(#spinBtn, #openBtn) { min-height: 38px !important; height: 38px !important; }
+body #hud button.pixel-btn:is(#rsAll, #rushAll) { min-height: 32px !important; height: 32px !important; }
+
+/* Tabs: the open one fills in with the page colour. */
+body #sheet #sheetBody button.pixel-btn[data-act="tab"] {
+  min-height: 28px !important; height: 28px !important;
+  --bb-face: transparent !important; --bb-top: transparent !important; --bb-bottom: transparent !important; --bb-edge: var(--navy-edge) !important;
+  color: var(--navy-muted, #a9c9c2) !important;
+}
+body #sheet #sheetBody button.pixel-btn[data-act="tab"]::after { background: var(--navy-panel) !important; }
+body #sheet #sheetBody button.pixel-btn[data-act="tab"][aria-pressed="true"] {
+  --bb-top: #ffffff59 !important; --bb-bottom: #00000026 !important; color: #0b1b24 !important;
+}
+body #sheet #sheetBody button.pixel-btn[data-act="tab"][aria-pressed="true"]::after { background: var(--navy-accent) !important; }
+
+/* On / off toggles: green when on. */
+body #sheet #sheetBody button.pixel-btn.settings-toggle {
+  min-height: 28px !important; height: 28px !important;
+  --bb-face:#4a5361 !important; --bb-top:#5d6776 !important; --bb-bottom:#3a424e !important; --bb-edge:#262c35 !important; color:#d3d8df !important;
+}
+body #sheet #sheetBody button.pixel-btn.settings-toggle[aria-pressed="true"] {
+  --bb-face:#4bcb2b !important; --bb-top:#88ec5f !important; --bb-bottom:#2e9b19 !important; --bb-edge:#1d5f12 !important; color:#0d2a06 !important;
+}
+/* Pick one: the chosen performance option goes yellow. */
+body #sheet #sheetBody button.pixel-btn[data-act="performanceMode"] {
+  --bb-face:#3a434f !important; --bb-top:#4a5361 !important; --bb-bottom:#2b3139 !important; --bb-edge:#262c35 !important; color:#c3cad3 !important;
+}
+body #sheet #sheetBody button.pixel-btn[data-act="performanceMode"].active {
+  --bb-face:#ffd83d !important; --bb-top:#fff08f !important; --bb-bottom:#d9a514 !important; --bb-edge:#7d5c00 !important; color:#3a2c00 !important;
+}
+
+/* Bottom dock: dark tiles with a colour underline; the open menu lights up.
+   The icons themselves are untouched. */
+body #nav > button.pixel-btn[data-open="build"] { --dock:#58ade8; }
+body #nav > button.pixel-btn[data-open="tasks"] { --dock:#5fd9cc; }
+body #nav > button.pixel-btn[data-open="crates"] { --dock:#8f9ce6; }
+body #nav > button.pixel-btn[data-open="wheel"] { --dock:#f28bd6; }
+body #nav > button.pixel-btn[data-open="bag"] { --dock:#e9bf70; }
+body #nav > button.pixel-btn[data-open="market"] { --dock:#88cba2; }
+body #nav > button.pixel-btn[data-open], body #nav > #zmkt.pixel-btn[data-open] {
+  --bb-face:#16272f !important; --bb-edge:#2c4552 !important; --bb-top:#233a46 !important; --bb-bottom:var(--dock, #58ade8) !important;
+  --button-fill:#16272f !important; color:#cfdbe2 !important; text-shadow:none !important;
+}
+body[data-menu-page="build"] #nav > button.pixel-btn[data-open="build"],
+body[data-menu-page="tasks"] #nav > button.pixel-btn[data-open="tasks"],
+body[data-menu-page="wheel"] #nav > button.pixel-btn[data-open="wheel"],
+body[data-menu-page="bag"] #nav > button.pixel-btn[data-open="bag"] {
+  --bb-face:#203947 !important; --button-fill:#203947 !important; --bb-edge:var(--dock) !important; color:#ffffff !important;
+}
+
+/* Currency chips: quiet dark edge to match. */
+body #hud .chip { border-radius: 3px !important; }
+/* Close buttons: same squarer shape as every other button. */
+body :is(#sheet #sheetBody,#sheet,#mg #mgPanel,#mg,#card,#modal,.exchange)
+:is(button.pixel-close,button.mgx,a.city-close):is(.pixel-close,.mgx,.city-close)::before { clip-path:none !important; border-radius:3px !important; background:#6e1a2a !important; }
+body :is(#sheet #sheetBody,#sheet,#mg #mgPanel,#mg,#card,#modal,.exchange)
+:is(button.pixel-close,button.mgx,a.city-close):is(.pixel-close,.mgx,.city-close)::after { clip-path:none !important; border-radius:2px !important; inset:1px !important; box-shadow:inset 0 1px #ff8796,inset 0 -2px #b8304a !important; }
 </style>
 <style>:root { --safe-top:0px; --safe-right:0px; --safe-bottom:0px; --safe-left:0px; }</style></head><body>
 <div class="exchange"><header><h1>Banksia Exchange</h1><small>BANKSIA BAY</small><div id="wallet"></div><a hidden class="city-close" href="./" aria-label="Back to city" title="Back to city">✕</a><div id="roomNotice" role="status" aria-atomic="true"></div></header><div id="exchangeAccount" class="small"></div><nav id="pageNav" aria-label="Crate rooms"></nav><main id="screen"></main><div id="modalRoot"></div></div><script>
