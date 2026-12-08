@@ -42,15 +42,15 @@ vm.runInContext(html.slice(html.indexOf('let cityRequestSnapshot='),html.indexOf
   starterGate:()=>false,cityRoom:null,namedPlay:true,username:'fixture',cityConflict:false,
   prepareCityRoom:()=>session,crypto:{randomUUID:()=> 'visit'},document:{activeElement:null},
   window:{},returningToCity:false,pushRoomHistory(){},acknowledgeMenuNotice(){},pauseCityFrames(){},Event,
-  SAVE_KEY:'save',saveJSON:()=> '{"cash":10}',
+  updateBrowserTint(){events.push('tint');},SAVE_KEY:'save',saveJSON:()=> '{"cash":10}',
   localStorage:{setItem(){events.push('snapshot');}},pushCity:async()=>{events.push('save');}
  });
  vm.runInContext(html.slice(html.indexOf('function openCityExchange('),html.indexOf('function prepareRoomsWhenIdle(')),entry);
  entry.openCityExchange();
- assert.deepEqual(events,['snapshot','save','visible']);
+ assert.deepEqual(events,['snapshot','save','visible','tint']);
  entry.cityRoom=null;session.needsRecovery=true;events.length=0;
  entry.openCityExchange();
- assert.deepEqual(events,['visible'],'an uncertain transaction cannot upload a stale snapshot');
+ assert.deepEqual(events,['visible','tint'],'an uncertain transaction cannot upload a stale snapshot');
 }
 // Each view owns a single frame loop, capped by Performance options. Sheets keep
 // ticking and a room or hidden tab leaves the confirmed snapshot untouched.
