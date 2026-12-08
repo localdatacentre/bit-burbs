@@ -940,6 +940,8 @@ body #sheet #sheetBody .mission-row {
 body #sheet #sheetBody .mission-payout {
   background: var(--navy-raised) !important;
 }
+/* Collect only shows once a task is done; keep rows the same height either way. */
+body #sheet[data-view="tasks"] #sheetBody .mission-row { min-height: 80px; }
 body #sheet #sheetBody .daily-progress-step {
   background: var(--navy-bg);
 }

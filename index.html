@@ -14790,7 +14790,7 @@ function tasksHTML() {
           <span class="mission-reward">${t.reward.xp} XP</span>
           ${t.reward.wheelTickets?`<span class="mission-reward" title="Lucky Wheel spins"><canvas data-icon="ticket" width="28" height="28" role="img" aria-label="Lucky Wheel spins"></canvas>${t.reward.wheelTickets}</span>`:''}
         </div>
-        ${collectButton('dclaim',t.progress>=t.target,t.claimed,t.key)}
+        ${t.claimed||t.progress>=t.target?collectButton('dclaim',true,t.claimed,t.key):''}
       </div>
     </article>`).join('');
   return `<div class="mission-board">${loginRewardsHTML(localDailyResetTime())}<div class="mission-summary"><div>${complete}/${tasks.length} claimed<small>${new Date(daily.day+'T12:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'})} · Resets at ${resetTime}</small></div></div>
