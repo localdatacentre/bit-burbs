@@ -29,7 +29,7 @@ function migrate(city,defs,config,ms){
 }
 function originalGross(d,t,rates){return [1,1.5,2.2].reduce((s,m)=>s+Math.max(1,Math.round((rates[d.legacyIncomeJobs??d.jobs]||0)*m*(LEVELS[t?.lvl||1]||1))),0);}
 function baseGross(d,t,employees,p,rates){const full=Number.isFinite(p.baseGross)?p.baseGross*(LEVELS[t?.lvl||1]||1):Math.round(originalGross(d,t,rates)*p.factor*1.05*10)/10;const earningStaff=p.earningStaff??p.jobs;return full*clamp(employees,0,earningStaff)/earningStaff;}
-const EARNINGS_CATALOGUE_VERSION=7, POWER_CATALOGUE_VERSION=8, UTILITY_CATALOGUE_VERSION=9, WATER_CATALOGUE_VERSION=10;
+const EARNINGS_CATALOGUE_VERSION=7, POWER_CATALOGUE_VERSION=8, UTILITY_CATALOGUE_VERSION=9, WATER_CATALOGUE_VERSION=10, PARCEL_CATALOGUE_VERSION=11;
 const PREVIOUS_EARNINGS_MULTIPLIER=1.2075;
 const BUSINESS_EARNINGS_MULTIPLIER=PREVIOUS_EARNINGS_MULTIPLIER*.75;
 const RESTOCK_SHARE=.12;
@@ -46,8 +46,12 @@ function configFor(city,config){
  const eased=city.economyLab?.sizeCatalogueVersion>=4;
  const moreJobs=city.economyLab?.sizeCatalogueVersion>=5;
  const latestJobs=city.economyLab?.sizeCatalogueVersion>=6;
- if(balanced&&latestJobs)return config;
- return Object.fromEntries(Object.entries(config).map(([id,p])=>[id,{...p,...(!latestJobs?p.beforeLatestJobIncrease:{}),...(!moreJobs?p.beforeJobIncrease:{}),...(!eased&&workforce?p.beforeStaffReduction:{}),...(!workforce&&p.beforeWorkforce?{...p.beforeWorkforce,baseGross:undefined}:{}),...(!balanced?p.previous:{}),...(!ordered?p.beforeSizeCatalogue:{})}]));
+ const parcelEarnings=city.economyLab?.sizeCatalogueVersion>=PARCEL_CATALOGUE_VERSION;
+ if(balanced&&latestJobs){
+  if(parcelEarnings||!config.warehouse?.beforeParcelEarnings)return config;
+  return {...config,warehouse:{...config.warehouse,...config.warehouse.beforeParcelEarnings}};
+ }
+ return Object.fromEntries(Object.entries(config).map(([id,p])=>[id,{...p,...(!parcelEarnings?p.beforeParcelEarnings:{}),...(!latestJobs?p.beforeLatestJobIncrease:{}),...(!moreJobs?p.beforeJobIncrease:{}),...(!eased&&workforce?p.beforeStaffReduction:{}),...(!workforce&&p.beforeWorkforce?{...p.beforeWorkforce,baseGross:undefined}:{}),...(!balanced?p.previous:{}),...(!ordered?p.beforeSizeCatalogue:{})}]));
 }
 function rebalance(city,config,at=city.economyLab?.settled){
  const e=city.economyLab;if(!e||e.balanceVersion>=BALANCE_VERSION)return false;
@@ -85,7 +89,7 @@ function settle(city,list,to,config,rates,{offline=false,school=1}={}){
 function award(city,n){n=Math.max(0,Number(n)||0);if(!n)return [];if(city.level>=100){city.xp=Math.min(city.xp||0,need(100)-1);return [];}city.xp=(city.xp||0)+n;const gained=[];while(city.level<100&&city.xp>=need(city.level)){city.xp-=need(city.level);city.level++;if(API.onLevel)API.onLevel(city,city.level);city.stars=(city.stars||0)+2;if(city.level%5===0){city.deeds=(city.deeds||0)+1;city.tickets=(city.tickets||0)+1;}gained.push(city.level);}city.xp=Math.round(city.xp*1000)/1000;return gained;}
 function development(city,key,n,ms){const e=ensure(city,ms);if(e.claims[key])return 0;e.claims[key]=true;const paid=Math.max(0,Math.min(n,100-e.development));e.development+=paid;award(city,paid);return paid;}
 function operation(city,minutes,onlineCoins,ms,services=true){const e=ensure(city,ms),before=e.minutes,after=before+minutes;const first=Math.max(0,Math.min(120,after)-Math.min(120,before));const extra=Math.max(0,Math.min(240,after)-Math.max(120,before));e.minutes=after;e.weekMinutes+=minutes;if(services){e.serviceMinutes=(e.serviceMinutes||0)+minutes;e.weekServiceMinutes=(e.weekServiceMinutes||0)+minutes;}e.onlineCoins+=onlineCoins;const xp=first*6+extra;award(city,xp);return xp;}
-const API={VERSION,POWER_CATALOGUE_VERSION,UTILITY_CATALOGUE_VERSION,WATER_CATALOGUE_VERSION,BALANCE_VERSION,AWAY_RATE,need,legacyNeed,cycle,week,ensure,migrate,originalGross,gross,fee,configFor,rebalance,intervals,unionMs,settle,award,development,operation};root.LabCore=API;if(typeof module!=='undefined')module.exports=API;
+const API={VERSION,POWER_CATALOGUE_VERSION,UTILITY_CATALOGUE_VERSION,WATER_CATALOGUE_VERSION,PARCEL_CATALOGUE_VERSION,BALANCE_VERSION,AWAY_RATE,need,legacyNeed,cycle,week,ensure,migrate,originalGross,gross,fee,configFor,rebalance,intervals,unionMs,settle,award,development,operation};root.LabCore=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof globalThis!=='undefined'?globalThis:this);
 
 

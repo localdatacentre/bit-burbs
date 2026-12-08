@@ -48,7 +48,7 @@ assert.equal(run('migrateSizeCatalogue()'),false);
 assert.deepEqual(cloneIn('S'),repaired);
 // Persist/restore a checkpoint before reopening or retrying. Even an old-version
 // replay carrying the receipt must not duplicate grants or upgrade another tile.
-start({map:repaired.tiles,stored:repaired.storedBuildings,catalogue:10});
+start({map:repaired.tiles,stored:repaired.storedBuildings,catalogue:repaired.economyLab.sizeCatalogueVersion});
 assert.equal(run('migrateSizeCatalogue()'),false);
 start({map:repaired.tiles,stored:repaired.storedBuildings,catalogue:8});
 ctx.receipt=repaired.economyLab.legacyWaterRepair;
