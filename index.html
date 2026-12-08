@@ -24,7 +24,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="preload" as="script" href="./economy-core.js?v=parcel11">
 <link rel="preload" as="script" href="./daily-task-core.js?v=no-small-tasks1">
 <link rel="preload" as="script" href="./daily-task-session.js">
-<link rel="preload" as="style" href="./page-shell.css?v=coastal1">
+<link rel="preload" as="style" href="./page-shell.css?v=dock-seven1">
 <style>
 /* Legacy renderer styles isolated; new design is in pocket-ui.css. */
 @layer legacy {
@@ -2519,7 +2519,7 @@ body.sheet-open #coach,body:has(#mg.show) #coach,body:has(#modal.show) #coach{
 </style>
 <style>#bayTravel{position:fixed;inset:0;margin:0;width:100vw;height:100%;max-width:none;max-height:none;padding:0;border:0;background:#000;color:white;text-align:center;font:inherit}#bayTravel[open]{display:grid;place-items:center}#bayTravel::backdrop{background:transparent}</style>
 <style>
-#nav{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:4px!important;padding-inline:5px!important}
+#nav{grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:4px!important;padding-inline:5px!important}
 #nav > button.pixel-btn[data-open]{height:52px!important;min-height:52px!important;max-height:52px!important;gap:2px!important}
 #nav .dock-icon{width:28px;height:28px}
 @media(max-width:540px){#nav > button.pixel-btn[data-open]{font-size:clamp(14px,4vw,16px)!important}}
@@ -2850,7 +2850,7 @@ body,button,input,select,textarea{font-family:'VT323',monospace}
 #mgPanel .wheel-content > *{flex-shrink:0;max-width:100%}
 #mgPanel .mg-page-foot{flex:none;height:env(safe-area-inset-bottom,0px);background:var(--wheel-face)}
 </style>
-<link rel="stylesheet" href="./page-shell.css?v=coastal1">
+<link rel="stylesheet" href="./page-shell.css?v=dock-seven1">
 <style>
 .city-exchange-room { position:fixed; inset:0; box-sizing:border-box; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); overflow:hidden; background:#171b28; }
 .city-exchange-room[data-room=shop] { background:#102b20; }
@@ -3114,7 +3114,6 @@ function cityFailed(message){
 <div id="legend"></div>
 <div hidden id="coach" role="status" aria-live="polite"><div class="coach-top"><span id="coachStep" class="coach-step">TUTORIAL</span></div><b id="coachT"></b><p id="coachD"></p></div>
 <div id="mapctl">
-  <button class="pixel-btn pb sq" id="settingsBtn" data-open="settings" aria-label="Settings" title="Settings"><img class="dock-icon" width="24" height="24" alt="" src="./sprites/settings.png"></button>
   <button class="pixel-btn pb purple sq" id="zin" aria-label="Zoom in"><canvas data-icon="plus" width="56" height="56" style="width:22px;height:22px" aria-hidden="true"></canvas></button>
   <button class="pixel-btn pb purple sq" id="zout" aria-label="Zoom out"><canvas data-icon="minus" width="56" height="56" style="width:22px;height:22px" aria-hidden="true"></canvas></button>
   <button class="pixel-btn pb sq" id="moveTool" aria-label="Move buildings" aria-pressed="false" title="Move buildings"><canvas data-icon="moveTurn" width="48" height="48" style="width:28px;height:28px" aria-hidden="true"></canvas></button>
@@ -3131,6 +3130,7 @@ function cityFailed(message){
   <button class="pixel-btn pb purple" data-open="wheel" aria-label="Wheel" title="Wheel"><img class="dock-icon" width="24" height="24" alt="" src="./sprites/dock/wheel.png"><span class="dot" id="dotWheel" aria-hidden="true" hidden></span></button>
   <button class="pixel-btn pb" data-open="bag" aria-label="Item bag" title="Item bag"><img class="dock-icon" width="24" height="24" alt="" src="./sprites/dock/bag.png"><span class="dot" id="dotBag" hidden aria-hidden="true"></span></button>
   <button class="pixel-btn pb" id="zmkt" data-open="market" title="Dosh Shop" aria-label="Dosh Shop" style="position:relative"><img class="dock-icon" width="24" height="24" alt="" src="./sprites/dock/shop.png"><span class="dot" id="dotMkt" aria-hidden="true" hidden>!</span></button>
+  <button type="button" class="pixel-btn pb" id="settingsBtn" data-open="settings" aria-label="Settings" title="Settings"><img class="dock-icon" width="24" height="24" alt="" src="./sprites/settings.png"></button>
 </nav>
 
 <div id="scrim"></div>
@@ -8715,7 +8715,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=coastal1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
+<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=dock-seven1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
 <script>
 (async () => {
 'use strict';
@@ -10840,7 +10840,13 @@ function readGameViewport(){
   const standalone=window.navigator.standalone===true||window.matchMedia('(display-mode: standalone)').matches;
   const width=standalone?Math.max(v?.width||0,window.innerWidth||0,document.documentElement.clientWidth||0):(v?.width||window.innerWidth||document.documentElement.clientWidth);
   const height=standalone?Math.max(v?.height||0,window.innerHeight||0,document.documentElement.clientHeight||0):(v?.height||window.innerHeight||document.documentElement.clientHeight);
-  return {width:Math.max(1,Math.round(width)),height:Math.max(1,Math.round(height)),
+  // Some installed iPhones leave a status-bar-sized strip below the drawable view.
+  // Its space already clears the home indicator. Keep canvas and hit testing inside the view.
+  const fullWidthPhone=window.navigator.standalone===true && height>=width && Math.abs(window.screen.width-width)<1;
+  const missingHeight=fullWidthPhone ? window.screen.height-height : 0;
+  const topInset=missingHeight>0 ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--phone-top-inset')) : 0;
+  const outsideBottom=topInset>0 && Math.abs(missingHeight-topInset)<=1 ? Math.round(missingHeight) : 0;
+  return {width:Math.max(1,Math.round(width)),height:Math.max(1,Math.round(height)),outsideBottom,
     left:standalone?0:Math.max(0,v?.offsetLeft||0),top:standalone?0:Math.max(0,v?.offsetTop||0)};
 }
 function resize() {
@@ -10848,6 +10854,7 @@ function resize() {
   const view=readGameViewport(),style=document.documentElement.style;
   style.setProperty('--app-width',view.width+'px');style.setProperty('--app-height',view.height+'px');
   style.setProperty('--app-left',view.left+'px');style.setProperty('--app-top',view.top+'px');
+  style.setProperty('--outside-app-bottom',view.outsideBottom+'px');
   DPR=Math.min(3,window.devicePixelRatio||1);W=view.width;H=view.height;
   const pixelW=Math.round(W*DPR),pixelH=Math.round(H*DPR);
   if(overlay.width!==pixelW||overlay.height!==pixelH){overlay.width=pixelW;overlay.height=pixelH;}
@@ -14149,8 +14156,9 @@ function openMenuSettings(section,trigger){
   const control=section==='account'?sheetBody.querySelector('[data-act="saveCityNow"]'):sheetBody.querySelector('[data-act="sound"]');
   control?.focus({preventScroll:true});control?.closest('.sect')?.scrollIntoView({block:'start'});
 }
-function closeSheet() { snd('close'); document.body.classList.remove('sheet-open'); sheet = null; buildTarget = null; sheetEl.classList.remove('open'); scrim.classList.remove('open'); syncPageChrome(null); renderCard(true); queueCityFrame();
+function closeSheet() { const wasSettings=sheet==='settings'; snd('close'); document.body.classList.remove('sheet-open'); sheet = null; buildTarget = null; sheetEl.classList.remove('open'); scrim.classList.remove('open'); syncPageChrome(null); renderCard(true); queueCityFrame();
  if(menuSheetTrigger){cityMenu.hidden=false;menuSheetTrigger.focus();menuSheetTrigger=null;}
+ else if(wasSettings){$('#settingsBtn').focus({preventScroll:true});}
 }
 scrim.addEventListener('click', closeSheet);
 function ownedBuildingCounts(){

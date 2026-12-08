@@ -20,13 +20,14 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 def check_home_menu(page, visible):
     dock = page.locator("#nav")
-    assert dock.locator("> button[data-open]:visible").count() == (6 if visible else 0)
-    assert dock.get_by_role("button").count() == (6 if visible else 0)
+    assert dock.locator("> button[data-open]:visible").count() == (7 if visible else 0)
+    assert dock.get_by_role("button").count() == (7 if visible else 0)
     if visible:
         surface = dock.evaluate("""nav => {
             const normalise = document.createElement('canvas').getContext('2d');
             return [getComputedStyle(nav).backgroundColor,
                     getComputedStyle(document.documentElement).backgroundColor,
+                    getComputedStyle(document.body).backgroundColor,
                     document.querySelector('meta[name="theme-color"]').content].map(colour => {
                 if (!CSS.supports('color', colour)) return null;
                 normalise.fillStyle = colour;
@@ -38,14 +39,18 @@ def check_home_menu(page, visible):
             'build': 'rgb(88, 173, 232)', 'tasks': 'rgb(95, 217, 204)',
             'crates': 'rgb(143, 156, 230)', 'wheel': 'rgb(242, 139, 214)',
             'bag': 'rgb(233, 191, 112)', 'market': 'rgb(136, 203, 162)',
+            'settings': 'rgb(170, 184, 201)',
         }
         paint = dock.locator("> button[data-open]").evaluate_all("""buttons => buttons.map(button => {
             const base = getComputedStyle(button), face = getComputedStyle(button, '::after');
-            return {route: button.dataset.open, colour: face.backgroundColor, shadow: face.boxShadow,
+            const bounds = button.getBoundingClientRect();
+            return {route: button.dataset.open, x: bounds.x, y: bounds.y, colour: face.backgroundColor, shadow: face.boxShadow,
                 rounded: parseFloat(face.borderRadius) > 0 || face.clipPath.startsWith('polygon('),
                 background: base.backgroundColor, image: base.backgroundImage, clip: base.clipPath};
         })""")
-        assert {tile['route'] for tile in paint} == set(accents)
+        assert [tile['route'] for tile in sorted(paint, key=lambda tile: tile['x'])] == list(accents), paint
+        assert len({tile['y'] for tile in paint}) == 1, paint
+        assert dock.get_by_role('button', name='Settings', exact=True).count() == 1
         for tile in paint:
             assert tile['colour'] == 'rgb(44, 69, 82)', tile
             assert f"{accents[tile['route']]} 0px -2px 0px 0px inset" in tile['shadow'], tile
