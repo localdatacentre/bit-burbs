@@ -647,7 +647,7 @@ body:not([data-city-preview]) #exchangeAccount {
   --navy-bg: #081426;
   --browser-tint: var(--navy-bg);
   /* The in-game HUD and dock stay navy; the main menu has its own blue. */
-  --home-band: #12243b;
+  --home-band: #1f4673;
   --phone-top-inset: env(safe-area-inset-top, 0px);
   --dock-bottom-clearance: clamp(2px, calc(env(safe-area-inset-bottom, 0px) - var(--outside-app-bottom, 0px)), 14px);
   --navy-panel: #12243b;
@@ -1442,7 +1442,7 @@ body #nav > button.pixel-btn[data-open="bag"] { --dock:#e9bf70; }
 body #nav > button.pixel-btn[data-open="market"] { --dock:#88cba2; }
 body #nav > button.pixel-btn[data-open="settings"] { --dock:#aab8c9; }
 body #nav > button.pixel-btn[data-open], body #nav > #zmkt.pixel-btn[data-open] {
-  --bb-face:#16272f !important; --bb-edge:#2c4552 !important; --bb-top:#233a46 !important; --bb-bottom:var(--dock, #58ade8) !important;
+  --bb-face:#183a61 !important; --bb-edge:#305f93 !important; --bb-top:#24507d !important; --bb-bottom:var(--dock, #58ade8) !important;
   --button-fill:var(--bb-face) !important; color:#cfdbe2 !important; text-shadow:none !important;
 }
 body[data-menu-page="build"] #nav > button.pixel-btn[data-open="build"],
@@ -1450,7 +1450,7 @@ body[data-menu-page="tasks"] #nav > button.pixel-btn[data-open="tasks"],
 body[data-menu-page="wheel"] #nav > button.pixel-btn[data-open="wheel"],
 body[data-menu-page="bag"] #nav > button.pixel-btn[data-open="bag"],
 body[data-menu-page="settings"] #nav > button.pixel-btn[data-open="settings"] {
-  --bb-face:#203947 !important; --bb-edge:var(--dock) !important; color:#ffffff !important;
+  --bb-face:#2a5a8e !important; --bb-edge:var(--dock) !important; color:#ffffff !important;
 }
 
 /* Currency chips: quiet dark edge to match. */
