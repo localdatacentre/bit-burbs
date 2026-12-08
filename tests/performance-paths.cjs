@@ -68,7 +68,7 @@ vm.runInContext(html.slice(html.indexOf('let cityRequestSnapshot='),html.indexOf
   zoomAnim:null,pointers:new Map(),clamp:(x,min,max)=>Math.min(max,Math.max(min,x)),
   PERFORMANCE_FPS:{low:15,regular:30,ultra:60},performanceMode:'ultra',
   // Main-only frame steps that this cadence test does not exercise.
-  updateRoadHandles:noop,warmCityArt:noop,cityMenu:{hidden:true},save:noop,
+  updateRoadHandles:noop,warmCityArt:noop,cityMenu:{hidden:true},save:noop,routineSaveInterval:()=>5,
   cityFailed:message=>{throw Error(message);},console:{error:(m,e)=>{throw e;}}
  });
  vm.runInContext(html.slice(html.indexOf('let cityFrameRequest='),html.indexOf('/* ================= boot')),ctx);
