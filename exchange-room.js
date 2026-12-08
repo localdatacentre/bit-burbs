@@ -957,17 +957,17 @@ body #sheet[data-view="tasks"] #sheetBody .collect-btn:disabled {
 }
 body #sheet .login-strip details { color: var(--navy-muted); }
 
-/* Daily tasks: a sky-blue bonus box for the login reward, and claim buttons in
+/* Daily tasks: an ocean-blue bonus box for the login reward, and claim buttons in
    their own colours so they stand out from the teal page. */
 body #sheet[data-view="tasks"] #sheetBody .login-strip {
-  background: #3a7cc4 !important;
-  border-color: #9cc9f5 !important;
-  box-shadow: inset 0 2px #5e98d6, inset 0 -2px #2c639f !important;
-  color: #f5faff !important;
+  background: #2e5b93 !important;
+  border-color: #6fa6e6 !important;
+  box-shadow: inset 0 2px #4a7cb8, inset 0 -2px #214470 !important;
+  color: #f2f8ff !important;
 }
-body #sheet[data-view="tasks"] #sheetBody .login-strip h3 { color: #e0f0ff !important; }
-body #sheet[data-view="tasks"] #sheetBody .login-strip :is(p, summary) { color: #f5faff !important; }
-body #sheet[data-view="tasks"] #sheetBody .login-strip details { color: #e0f0ff !important; }
+body #sheet[data-view="tasks"] #sheetBody .login-strip h3 { color: #cfe6ff !important; }
+body #sheet[data-view="tasks"] #sheetBody .login-strip :is(p, summary) { color: #eaf4ff !important; }
+body #sheet[data-view="tasks"] #sheetBody .login-strip details { color: #cfe2f7 !important; }
 body #sheet .login-strip .login-rewards { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; vertical-align: middle; margin-inline-start: 6px; }
 body #sheet .login-strip .login-reward { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 body #sheet .login-strip .login-reward canvas { width: 20px; height: 20px; image-rendering: pixelated; }
