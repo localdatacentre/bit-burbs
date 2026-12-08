@@ -9865,7 +9865,13 @@ function saveJSON() {
   // Startup also saves during legacy catch-up. Only publish a snapshot once the
   // current city has finished loading its catalogue, residents and stock.
   const city = {...S, dashboardStats: dashboardStatsReady ? dashboardStatsAt(S.saved) : undefined};
-  return JSON.stringify(city, (k, v) => k === '_' || k === '_ownerGiftSync' ? undefined : v);
+  delete city._ownerGiftSync;
+  // Tiles carry their live record as a non-enumerable '_', so the native
+  // fast path applies. Fall back to the filter if an old tile still has one.
+  const filtered = () => JSON.stringify(city, (k, v) => k === '_' || k === '_ownerGiftSync' ? undefined : v);
+  let json;
+  try { json = JSON.stringify(city); } catch { return filtered(); }
+  return json.includes('"_":') ? filtered() : json;
 }
 function lastSyncLabel(slot){
  const at=Number(localStorage.getItem(slot+':last-sync'));
@@ -9959,7 +9965,9 @@ async function manualCitySave(report){
  report('Saved on this device. Syncing…');
  report(await pushCity(true)?'Saved on this device and synced online.':'Saved on this device. Cloud sync is pending.');
 }
-function save() { if(deferLegacySave||micksDriveDemo||cityHandedToExchange)return;try { S.saved = now(); const raw=saveJSON();localStorage.setItem(SAVE_KEY,raw);void pushCity(); } catch (e) { /* storage unavailable */ } cloudSave(false); }
+let lastSaveBytes=0;
+function routineSaveInterval(){return Math.min(20,Math.max(5,lastSaveBytes/40000));}
+function save() { if(deferLegacySave||micksDriveDemo||cityHandedToExchange)return;try { S.saved = now(); const raw=saveJSON();lastSaveBytes=raw.length;localStorage.setItem(SAVE_KEY,raw);void pushCity(); } catch (e) { /* storage unavailable */ } cloudSave(false); }
 /* cloud save: keeps each player's city on their claude.ai account so it survives cleared browsers and other devices */
 let CLOUD = null, cloudT = 0, cloudBusy = false;
 function cloudSave(force) { if (testCity || micksDriveDemo || facilityRoadDemo || !CLOUD || cloudBusy) return; const t = Date.now(); if (!force && t - cloudT < 30000) return; cloudT = t; cloudBusy = true;
@@ -10346,7 +10354,9 @@ function derive() {
   const serviceUsers = list.filter(b=>b.d.type==='home'||ECON[b.t.id]);
   const servicesOK = serviceUsers.length>0 && serviceUsers.every(b=>b.ok&&b.pow&&b.wat);
   D = { list, occupiedHomes: homes.filter(h=>h.res>0), schoolMultiplier: 1 + schoolBonusPct(list) / 100, homes, shops, ind, happy, cap, jobs, availableJobs, servicesOK, employed, supP, supW, useP: supP - remP, useW: supW - remW, utilities: utilityNotices({list,supP,supW}), demand, val, svc, poll };
-  list.forEach(b => { b.t._ = b; });
+  // The live record rides on each tile but never into saves: kept
+  // non-enumerable, saving needs no per-key filter (slow on big cities).
+  list.forEach(b => { Object.defineProperty(b.t, '_', {value: b, writable: true, configurable: true, enumerable: false}); });
 }
 function cityBuildings() {
   const list = [];
@@ -10952,7 +10962,7 @@ function buildingSlices(i, j, t) {
     // Anything standing in front of this strip's wall is deeper than f;
     // anything behind its back wall is shallower than b.
     const d = Math.min(f - .01, Math.max(f - .5, b + .05));
-    out.push({ d, i, j, t, slice: { lo: c === sMin ? -Infinity : c - .5, hi: c === sMax ? Infinity : c + .5, n } });
+    out.push({ d, i, j, t, fs0: sMin - 2, fs1: sMax + 2, slice: { lo: c === sMin ? -Infinity : c - .5, hi: c === sMax ? Infinity : c + .5, n } });
   }
   return out;
 }
@@ -10963,6 +10973,37 @@ function buildingTopDepth(id, i, j, w, h) {
   const [, x1, , y1] = buildingViewBox(i, j, w, h);
   return Math.max(flat, x1 + y1);
 }
+// Screen columns (in strip units) an object's sprite can cover; null if unknown.
+function drawSpan(o) {
+  if (o.slices) {
+    let a = Infinity, b = -Infinity;
+    for (const { lo, hi } of o.slices) { a = Math.min(a, Math.max(lo, o.fs0)); b = Math.max(b, Math.min(hi, o.fs1)); }
+    return [a, b];
+  }
+  // Buildings and plants keep their span until the camera rotates.
+  if (o._spanRot === ROT) return o._span;
+  if (o.t && !o.ghost) {
+    const [w, h] = fpOf(o.t.id, o.t.turned, o.t.compactHall), [x0, x1, y0, y1] = buildingViewBox(o.i, o.j, w, h);
+    o._spanRot = ROT; return o._span = [x0 - y1 - 1.5, x1 - y0 + 1.5];
+  }
+  if (o.native) {
+    const v = rotXY(o.native.i + .5, o.native.j + .5), s = v[0] - v[1];
+    o._spanRot = ROT; return o._span = [s - 1.1, s + 1.1];
+  }
+  let x, y, r;
+  if (o.native) { x = o.native.i + .5; y = o.native.j + .5; r = 1.1; }
+  else if (o.walker) { x = o.walker.x; y = o.walker.y; r = .35; }
+  else if (o.vehicle) { x = o.vehicle.x; y = o.vehicle.y; r = 1.2; }
+  else if (o.lamp) { x = o.lamp.x; y = o.lamp.y; r = .5; }
+  else if (o.animal) { x = o.animal.x; y = o.animal.y; r = .8; }
+  else if (o.signal) { x = o.x; y = o.y; r = .6; }
+  else return null;
+  const v = rotXY(x, y), s = v[0] - v[1];
+  return [s - r, s + r];
+}
+// People shrink with the city but never below one screen pixel per art pixel;
+// zoomed out past that they would look oversized, so they are not drawn.
+function walkersReadable() { return .62 * V.z * (worldScale || 1) >= .6; }
 function clipBuildingSlices(c, slices) {
   const k = worldScale || 1, unit = (TW / 2) * V.z, edge = s => Math.round((V.cx + s * unit) * k) / k;
   c.save(); c.beginPath();
@@ -12609,15 +12650,13 @@ function facilityGrassImage(b){
 // rescales, once per model. Device pixels per CSS pixel while the world draws:
 let worldScale=0;
 const scaledArt=new WeakMap();
-function blitWorld(c,src,sx,sy,sw,sh,dx,dy,dw,dh){
+// The pre-scaled copy of an art cell, or null where it is drawn directly.
+function scaledWorldArt(c,src,sx,sy,sw,sh,dw,dh){
   const k=worldScale;
-  if(c!==lowCtx||!k||zoomAnim||pinchC||(src instanceof HTMLImageElement&&!src.complete)){
-    c.drawImage(src,sx,sy,sw,sh,dx,dy,dw,dh);return;
-  }
+  if(c!==lowCtx||!k||zoomAnim||pinchC||(src instanceof HTMLImageElement&&!src.complete))return null;
   const w=Math.round(dw*k),h=Math.round(dh*k);
-  if(w<1||h<1)return;
   // Close zooms make big models; drawing those directly saves the memory.
-  if(w*h>480000){c.drawImage(src,sx,sy,sw,sh,dx,dy,dw,dh);return;}
+  if(w<1||h<1||w*h>480000)return null;
   let bySource=scaledArt.get(src);
   if(!bySource){bySource=new Map();scaledArt.set(src,bySource);}
   // One atlas cell can draw at several sizes in a frame (plants vary in scale).
@@ -12632,9 +12671,40 @@ function blitWorld(c,src,sx,sy,sw,sh,dx,dy,dw,dh){
     a.drawImage(src,sx,sy,sw,sh,0,0,w,h);
     art={canvas,sw,sh};bySource.set(key,art);
   }
+  return art.canvas;
+}
+function blitWorld(c,src,sx,sy,sw,sh,dx,dy,dw,dh){
+  const art=scaledWorldArt(c,src,sx,sy,sw,sh,dw,dh);
+  if(!art){
+    if(Math.round(dw*(worldScale||1))>=1&&Math.round(dh*(worldScale||1))>=1)c.drawImage(src,sx,sy,sw,sh,dx,dy,dw,dh);
+    return;
+  }
+  const k=worldScale;
   c.setTransform(1,0,0,1,0,0);
-  c.drawImage(art.canvas,Math.round(dx*k),Math.round(dy*k));
+  c.drawImage(art,Math.round(dx*k),Math.round(dy*k));
   c.setTransform(k,0,0,k,0,0);
+}
+// A building split into strip groups: copy just its columns from the
+// pre-scaled art, no clip and no full-sprite redraw. False when the model
+// needs its full draw (lots, signals, rotors) or has no pre-scaled copy.
+function blitBuildingColumns(o,b){
+  if(!b||parkSpec(o.t.id)||b.sp.signalHeads?.length||b.sp.rotor)return false;
+  const c=V.ctx,src=spriteImg(b.sp,b.mir),art=scaledWorldArt(c,src,0,0,src.width,src.height,b.w,b.h);
+  if(!art)return false;
+  const k=worldScale,unit=(TW/2)*V.z,ax=Math.round(b.x*k),ay=Math.round(b.y*k);
+  const edge=s=>s===-Infinity?ax:s===Infinity?ax+art.width:Math.min(ax+art.width,Math.max(ax,Math.round((V.cx+s*unit)*k)));
+  const runs=o.slices.map(({lo,hi})=>[lo,hi]).sort((p,q)=>p[0]-q[0]);
+  const sm=c.imageSmoothingEnabled;c.imageSmoothingEnabled=false;
+  c.setTransform(1,0,0,1,0,0);
+  for(let n=0;n<runs.length;n++){
+    let [lo,hi]=runs[n];
+    while(n+1<runs.length&&runs[n+1][0]<=hi){hi=Math.max(hi,runs[n+1][1]);n++;}
+    const x0=edge(lo),x1=edge(hi);
+    if(x1>x0)c.drawImage(art,x0-ax,0,x1-x0,art.height,x0,ay,x1-x0,art.height);
+  }
+  c.setTransform(k,0,0,k,0,0);
+  c.imageSmoothingEnabled=sm;
+  return true;
 }
 function drawBuilding(i, j, id, turned=tileAt(i,j)?.turned, placed=tileAt(i,j), b=spriteBox(i,j,id,turned,placed)) {
   // The warehouse sprite loads asynchronously. Draw it on the next ready frame.
@@ -12765,9 +12835,12 @@ function pxBox(c, x, y, w, h, fill, ink) { c.fillStyle = ink; c.fillRect(x + 2, 
 // Badges repeat on every frame and building. Draw each label once at the
 // overlay's resolution, then copy it.
 const badgeArt=new Map();
+let badgeFontReady=false;
 function badge(x, y, text, bg, fg) {
   const c = V.ctx;
-  if (c !== ctx || !document.fonts?.check("10px 'VT323'")) return drawBadge(x, y, text, bg, fg);
+  // Ask about the font only until it has loaded: the check is not free.
+  if (!badgeFontReady) badgeFontReady = Boolean(document.fonts?.check("10px 'VT323'"));
+  if (c !== ctx || !badgeFontReady) return drawBadge(x, y, text, bg, fg);
   const key = text + '|' + bg + '|' + DPR;
   let art = badgeArt.get(key);
   if (!art) {
@@ -13077,7 +13150,7 @@ function render() {
       depth=vdepth(r.i+w/2,r.j+h/2)+(w+h-2)*.5+(visible?.06:-.06);}
     objs.push({vehicle,d:depth});
   }
-  for(const walker of walkers)if(walker.x>=left-1&&walker.x<=right+1&&walker.y>=top-1&&walker.y<=bottom+1){const at=walker.depthAt||walker;objs.push({walker,d:vdepth(at.x,at.y)+.015});}
+  if(walkersReadable())for(const walker of walkers)if(walker.x>=left-1&&walker.x<=right+1&&walker.y>=top-1&&walker.y<=bottom+1){const at=walker.depthAt||walker;objs.push({walker,d:vdepth(at.x,at.y)+.015});}
   if (placing && placing.ghost && placing.id !== 'road') {
     const { i, j } = placing.ghost, [fx, fy] = fpOf(placing.id,placing.turned);
     objs.push({ d: vdepth(i + fx / 2, j + fy / 2) + (fx + fy - 2) * .5, i, j, ghost: placing.id, valid: ghostFits });
@@ -13091,9 +13164,20 @@ function render() {
     // At equal depth, props precede traffic, then plants, then wildlife.
     if(!moving||(fixed&&(fixed.d<moving.d||(fixed.d===moving.d&&(!fixed.native||moving.animal))))){
       // Strips of one building with nothing drawn between them share a draw.
-      const last=ordered[ordered.length-1];
-      if(fixed.slice&&last?.slices&&last.t===fixed.t)last.slices.push(fixed.slice);
-      else ordered.push(fixed.slice?{d:fixed.d,i:fixed.i,j:fixed.j,t:fixed.t,slices:[fixed.slice]}:fixed);
+      // A strip can also join an earlier draw of its building when nothing
+      // drawn since then reaches its screen columns, so a car or person
+      // in front of one wall doesn't make the whole building draw twice.
+      let merged=false;
+      if(fixed.slice){
+        const lo=Math.max(fixed.slice.lo,fixed.fs0),hi=Math.min(fixed.slice.hi,fixed.fs1);
+        for(let n=ordered.length-1,stop=Math.max(0,ordered.length-24);n>=stop;n--){
+          const o=ordered[n];
+          if(o.slices&&o.t===fixed.t){o.slices.push(fixed.slice);merged=true;break;}
+          const span=drawSpan(o);
+          if(!span||(span[1]>lo&&span[0]<hi))break;
+        }
+      }
+      if(!merged)ordered.push(fixed.slice?{d:fixed.d,i:fixed.i,j:fixed.j,t:fixed.t,fs0:fixed.fs0,fs1:fixed.fs1,slices:[fixed.slice]}:fixed);
       staticIndex++;
     }else{ordered.push(moving);dynamicIndex++;}
   }
@@ -13124,12 +13208,15 @@ function render() {
       if(x+r < -4||x-r>W+4||y+r < -4||y-r>H+4)return;
     }
     const clipped=o.slices&&o.slices.length<o.slices[0].n;
+    if(clipped&&!fadedBuildings()&&blitBuildingColumns(o,sb)){}
+    else{
     if(clipped)clipBuildingSlices(V.ctx,o.slices);
     try{
       if(isDriveShop(o.t.id)){V.ctx.save();if(fadedBuildings())V.ctx.globalAlpha*=.22;drawShopLayer(o.i,o.j,o.t.id,o.t.turned,'shell');V.ctx.restore();}
       else if (fadedBuildings()) { V.ctx.save(); V.ctx.globalAlpha = .22; drawBuilding(o.i,o.j,o.t.id,o.t.turned,o.t,sb); V.ctx.restore(); }
       else drawBuilding(o.i,o.j,o.t.id,o.t.turned,o.t,sb);
     }finally{if(clipped)V.ctx.restore();}
+    }
     // A building split by props in front of it is drawn in parts; it gets one hull and one cat.
     if(drawnBuildings.has(o.t))return;
     drawnBuildings.add(o.t);
@@ -13165,8 +13252,12 @@ function render() {
   drawHunt();
   drawTutArrow();
   badgeHits = []; const tnow = now(); const hideBadges = !!placing||pickingMove||fadedBuildings();
-  D.list.forEach(b => {
-    const d = b.d, t = b.t; if (hideBadges || !roadRequired(t.id)) return;
+  // Skip buildings far off screen before any projection work: a massive city
+  // has thousands. The margin covers the tallest tower's badge.
+  const badgeLeft=left-8,badgeRight=right+8,badgeTop=top-8,badgeBottom=bottom+8;
+  if(!hideBadges)D.list.forEach(b => {
+    if (b.i < badgeLeft || b.i > badgeRight || b.j < badgeTop || b.j > badgeBottom) return;
+    const d = b.d, t = b.t; if (!roadRequired(t.id)) return;
     const a = up(P(b.i + .5, b.j + .5), (d.h || 20) * hFac(t) * V.z + 10); let hit = null;
     const detailed = V.z >= 1.45;
     if (detailed && canUp(d) && lvlOf(t) > 1) {
@@ -16256,40 +16347,53 @@ const walkers = [];
 const WALKER_CAP = 160;
 // A pedestrian's ground position must stay on the narrow kerb-side pavement.
 // Never step into road lanes, building plots, parks or the fountain.
-// Collision clearance is calculated from every placed model, not a hardcoded
-// fountain-only exception. Roads remain the sole walking surface.
+// Models stay inside their plots, so the kerb beside one is open pavement
+// (depth strips draw walkers there in front of the wall); only a cell of an
+// adjoining plot can come within the 0.02 margin. The fountain basin spills
+// over its lot, so people keep 0.52 clear of it.
+let walkFountains=null;
+function footpathFountains(){
+  if(walkFountains)return walkFountains;
+  walkFountains=[];
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+    const t=tileAt(i,j);
+    if(t&&t.id==='fountain'){const [w,h]=fpOf(t.id,t.turned,t.compactHall);walkFountains.push({x:i,y:j,w,h});}
+  }
+  return walkFountains;
+}
+const plotCell=(i,j)=>{const t=tileAt(i,j);return Boolean(t)&&t.id!=='road';};
 function safeFootpathPoint(x,y){
   if(!Number.isFinite(x)||!Number.isFinite(y))return false;
   const i=Math.floor(x),j=Math.floor(y);
   if(i<0||j<0||i>=N||j>=N||!isRoad(i,j))return false;
   const fx=x-i,fy=y-j;
   if(!(fx<=.115||fx>=.885||fy<=.115||fy>=.885))return false;
-  const checked=new Set();
-  for(let yy=Math.max(0,j-2);yy<=Math.min(N-1,j+2);yy++){
-    for(let xx=Math.max(0,i-2);xx<=Math.min(N-1,i+2);xx++){
-      const cell=tileAt(xx,yy);
-      if(!cell||cell.id==='road')continue;
-      const a=cell.id==='_occ'?cell.ref:[xx,yy];
-      const key=a[1]*N+a[0];
-      if(checked.has(key))continue;
-      checked.add(key);
-      const model=tileAt(a[0],a[1]);
-      if(!model||model.id==='road')continue;
-      const [w,h]=fpOf(model.id,model.turned,model.compactHall);
-      // Models stay inside their plots, so the kerb beside one is open
-      // pavement. Depth strips draw walkers there in front of the wall.
-      // A wider margin left every doorstep kerb unreachable: nobody spawned.
-      const clearance=model.id==='fountain'?.52:.02;
-      if(x>a[0]-clearance&&x<a[0]+w+clearance
-        &&y>a[1]-clearance&&y<a[1]+h+clearance)return false;
-    }
-  }
+  const dx=fx<.02?-1:fx>.98?1:0,dy=fy<.02?-1:fy>.98?1:0;
+  if((dx&&plotCell(i+dx,j))||(dy&&plotCell(i,j+dy))||(dx&&dy&&plotCell(i+dx,j+dy)))return false;
+  for(const f of footpathFountains())
+    if(x>f.x-.52&&x<f.x+f.w+.52&&y>f.y-.52&&y<f.y+f.h+.52)return false;
   return true;
+}
+// Vehicles bucketed by tile once per walker update, so each person checks
+// only the cars beside them, not every car in a massive city.
+let walkerTraffic=null;
+function bucketWalkerTraffic(){
+  walkerTraffic=new Map();
+  for(const list of [traffic,buses])for(const v of list){
+    const key=Math.floor(v.y)*N+Math.floor(v.x);
+    const cell=walkerTraffic.get(key);
+    if(cell)cell.push(v);else walkerTraffic.set(key,[v]);
+  }
 }
 // Wait at a driveway or bus stop while a vehicle is crossing the footpath.
 function pedestrianVehicleClear(p){
-  for(const list of [traffic,buses])for(const v of list)
-    if(Math.abs(v.x-p.x)<.2&&Math.abs(v.y-p.y)<.2&&Math.hypot(v.x-p.x,v.y-p.y)<.17)return false;
+  const i=Math.floor(p.x),j=Math.floor(p.y);
+  for(let y=j-1;y<=j+1;y++)for(let x=i-1;x<=i+1;x++){
+    const cell=walkerTraffic?walkerTraffic.get(y*N+x):[...traffic,...buses];
+    if(cell)for(const v of cell)
+      if(Math.abs(v.x-p.x)<.2&&Math.abs(v.y-p.y)<.2&&Math.hypot(v.x-p.x,v.y-p.y)<.17)return false;
+    if(!walkerTraffic)return true;
+  }
   return true;
 }
 function safeFootpathSegment(a,b){
@@ -16302,14 +16406,19 @@ function safeFootpathSegment(a,b){
   return true;
 }
 function makeWalkingGraph() {
+  walkFountains=null;
   const nodes = new Map(), stops = [];
   function node(x,y) {
     const key = Math.round(x*1000)+','+Math.round(y*1000);
     if (!nodes.has(key)) nodes.set(key,{key,x,y,links:[]});
     return nodes.get(key);
   }
+  // Kerb nodes sit inside road tiles, clear of every plot, so only a
+  // fountain's basin can block a link: test the full path only near one.
+  const fountains=footpathFountains();
+  const nearFountain=(a,b)=>fountains.some(f=>Math.max(a.x,b.x)>f.x-.6&&Math.min(a.x,b.x)<f.x+f.w+.6&&Math.max(a.y,b.y)>f.y-.6&&Math.min(a.y,b.y)<f.y+f.h+.6);
   function link(a,b) {
-    if (a===b || a.links.includes(b) || !safeFootpathSegment(a,b)) return;
+    if (a===b || a.links.includes(b) || (nearFountain(a,b)&&!safeFootpathSegment(a,b))) return;
     a.links.push(b); b.links.push(a);
   }
   const sides=[[0,-1],[1,0],[0,1],[-1,0]];
@@ -16371,7 +16480,7 @@ function makeWalkingGraph() {
         if(best && distance>=best.distance)continue;
         const along=s=>((forward?s-gate.s:gate.s-s)+perimeter)%perimeter;
         const corners=rim.filter(c=>along(c.s)>.001 && along(c.s)<span-.001).sort((p,q)=>along(p.s)-along(q.s));
-        best={distance,kerb:a.kerb,path:[{x,y},gate,...corners,a,a.kerb]};
+        best={distance,kerb:a.kerb,door:true,path:[{x,y},gate,...corners,a,a.kerb]};
       }
     }
     // People only use a door with footpath straight out front of it, so
@@ -16395,21 +16504,19 @@ function makeWalkingGraph() {
     if(!groups.has(n.component))groups.set(n.component,{nodes:[],stops:[]});
     groups.get(n.component).nodes.push(n);
   }
-  for(const stop of stops)groups.get(stop.kerb.component)?.stops.push(stop);
+  for(const stop of stops){
+    const g=groups.get(stop.kerb.component);if(!g)continue;
+    g.stops.push(stop);
+    if(!g.byKerb)g.byKerb=new Map();
+    const list=g.byKerb.get(stop.kerb);if(list)list.push(stop);else g.byKerb.set(stop.kerb,[stop]);
+  }
   walkingKerbs=nodes;
   walkingDestinations=stops;
   return [...groups.values()].filter(g=>g.stops.length&&g.nodes.length>1);
 }
 // Kerb-to-kerb along the footpath only: no link in the network crosses a road.
-function kerbRoute(from,to){
-  const queue=[from],parent=new Map([[from,null]]);
-  for(let k=0;k<queue.length && !parent.has(to);k++){
-    for(const next of queue[k].links)if(!parent.has(next)){parent.set(next,queue[k]);queue.push(next);}
-  }
-  if(!parent.has(to))return [];
-  const raw=[];
-  for(let n=to;n;n=parent.get(n))raw.push({x:n.x,y:n.y});
-  raw.reverse();
+// Links were checked when the network was built, so routes need no rechecks.
+function roundKerbPath(raw){
   const pts=[];
   for(const p of raw)if(!pts.length || Math.hypot(p.x-pts.at(-1).x,p.y-pts.at(-1).y)>.003)pts.push(p);
   // Round small turns inside the footpath.
@@ -16421,12 +16528,23 @@ function kerbRoute(from,to){
     rounded.push(p,{x:(p.x+2*b.x+q.x)/4,y:(p.y+2*b.y+q.y)/4},q);
   }
   if(pts.length>1)rounded.push(pts.at(-1));
-  for(let i=1;i<rounded.length;i++)if(!safeFootpathSegment(rounded[i-1],rounded[i]))return [];
   return rounded;
 }
+function tracePath(parent,to){
+  const raw=[];
+  for(let n=to;n;n=parent.get(n))raw.push({x:n.x,y:n.y});
+  return roundKerbPath(raw.reverse());
+}
+function kerbRoute(from,to){
+  const queue=[from],parent=new Map([[from,null]]);
+  for(let k=0;k<queue.length && !parent.has(to) && k<20000;k++){
+    for(const next of queue[k].links)if(!parent.has(next)){parent.set(next,queue[k]);queue.push(next);}
+  }
+  return parent.has(to)?tracePath(parent,to):[];
+}
 // The walk between a front door and its kerb: door, the lot edge in front of
-// it, round the lot rim if the road is at the side, then the kerb. Points on
-// the lot are marked; only the door and gate pair is drawn at the gate depth.
+// it, then the kerb. Points on the lot are marked; between the gate and the
+// door people draw at the gate's depth.
 function doorLeg(stop){
   const [door,gate,...rest]=stop.path;
   return [{x:door.x,y:door.y,lot:true,door:true},{x:gate.x,y:gate.y,lot:true,gate:true},
@@ -16436,36 +16554,38 @@ function doorLeg(stop){
 function walkRoute(from,to){
   const road=kerbRoute(from.kerb,to.kerb);
   if(!road.length)return [];
-  const out=from.path&&from.path[0]&&stopsHaveDoor(from)?doorLeg(from):[];
+  const out=from.door?doorLeg(from):[];
   return [...out,...road,...doorLeg(to).reverse()];
 }
-function stopsHaveDoor(from){return walkingDestinations.includes(from);}
 function spawnWalker() {
   // Bigger footpath networks get proportionally more people.
   let total=0;for(const g of walkingGraph)total+=g.nodes.length;
   let pick=Math.random()*total,group=walkingGraph[0];
   for(const g of walkingGraph){pick-=g.nodes.length;if(pick<=0){group=g;break;}}
-  const to=group.stops[Math.floor(Math.random()*group.stops.length)];
-  let from;
-  if(group.stops.length>1&&Math.random()<.25){
-    // Step out of another front door.
-    do from=group.stops[Math.floor(Math.random()*group.stops.length)];while(from===to);
-  }else{
-    // Already out walking somewhere along the footpath.
-    const node=group.nodes[Math.floor(Math.random()*group.nodes.length)];
-    if(node===to.kerb)return;
-    from={kerb:node};
+  // Start out walking at a random kerb point, or step out of a front door.
+  const fromStop=Math.random()<.25?group.stops[Math.floor(Math.random()*group.stops.length)]:null;
+  const start=fromStop?fromStop.kerb:group.nodes[Math.floor(Math.random()*group.nodes.length)];
+  if(walkers.some(w=>Math.abs(w.x-start.x)<.7&&Math.abs(w.y-start.y)<.7))return;
+  // Head for one of the nearer front doors: search outwards along the
+  // footpath and stop early, so a massive city costs no more than a small one.
+  const queue=[start],parent=new Map([[start,null]]),found=[];
+  for(let k=0;k<queue.length&&k<1500&&found.length<6;k++){
+    const n=queue[k];
+    if(k>3)for(const stop of group.byKerb.get(n)||[])if(stop!==fromStop)found.push(stop);
+    for(const next of n.links)if(!parent.has(next)){parent.set(next,n);queue.push(next);}
   }
-  startWalker(walkRoute(from,to));
+  if(!found.length)return;
+  const to=found[Math.floor(Math.random()*found.length)];
+  const road=tracePath(parent,to.kerb);
+  if(road.length<2)return;
+  startWalker([...(fromStop?doorLeg(fromStop):[]),...road,...doorLeg(to).reverse()]);
 }
 const lotSegment=(a,b)=>a.lot||b.lot;
 function startWalker(path){
   if(!WALKING_NPCS_ENABLED)return;
-  if(path.length<2 || !path.every(p=>p.lot||safeFootpathPoint(p.x,p.y))
-    || path.some((p,i)=>i>0&&!lotSegment(path[i-1],p)&&!safeFootpathSegment(path[i-1],p))
-    || !pedestrianVehicleClear(path[0])
+  if(path.length<2 || !pedestrianVehicleClear(path[0])
     // Spread people out: never start right beside someone else.
-    || walkers.some(w=>Math.hypot(w.x-path[0].x,w.y-path[0].y)<(path[0].lot?.2:.7)))return;
+    || (!path[0].lot&&walkers.some(w=>Math.abs(w.x-path[0].x)<.7&&Math.abs(w.y-path[0].y)<.7)))return;
   const p=path[0], routeTiles=new Set();
   for(let k=1;k<path.length;k++){
     const a=path[k-1],b=path[k],steps=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)*4));
@@ -16497,11 +16617,11 @@ function updateWalkers(dt){
     const before=walkers.length;spawnWalker();
     nextWalkerIn=walkers.length>before?Math.max(.15,24/target)*(.6+Math.random()*.8):.1;
   }
+  bucketWalkerTraffic();
   for(let k=walkers.length-1;k>=0;k--){
     const w=walkers[k];
-    const seg=w.index<w.path.length&&lotSegment(w.path[w.index-1],w.path[w.index]);
-    // A road edit can remove the footpath under someone: they leave at once.
-    if(!seg&&!safeFootpathPoint(w.x,w.y)){walkers.splice(k,1);continue;}
+    // A road or building edit on someone's route retires them in setTile;
+    // routes come from the checked network, so no per-frame checks here.
     if(w.retire){w.alpha=Math.max(0,w.alpha-dt*4);if(!w.alpha)walkers.splice(k,1);continue;}
     const lastPoint=w.path.at(-1);
     const nearEnd=w.index>=w.path.length-2?Math.hypot(w.x-lastPoint.x,w.y-lastPoint.y):1;
@@ -16517,10 +16637,6 @@ function updateWalkers(dt){
       const keep=(travel,x,y)=>onLot?0:.026*Math.min(1,travel/.12,Math.hypot(lastPoint.x-x,lastPoint.y-y)/.12);
       const futureMargin=keep(nextTravel,candidate.x,candidate.y);
       candidate.x+=(b.y-a.y)/length*futureMargin;candidate.y-=(b.x-a.x)/length*futureMargin;
-      if(!onLot&&(!safeFootpathPoint(candidate.x,candidate.y)
-        || !safeFootpathSegment({x:w.x,y:w.y},candidate))){
-        w.retire=true;remaining=0;break;
-      }
       if(!pedestrianVehicleClear(candidate)){
         // Wait for the car to pass rather than vanishing on the footpath.
         w.blockedFor=(w.blockedFor||0)+dt;
@@ -16536,8 +16652,11 @@ function updateWalkers(dt){
       // Between the gate and the door, draw at the gate so the wall the door
       // is in never covers them before they reach it.
       w.depthAt=a.door?b:b.door?a:null;
-      const s=P(a.x,a.y),e=P(b.x,b.y);
-      if(Math.abs(e.x-s.x)>.001)w.facing=Math.sign(e.x-s.x);
+      if(w.facedIndex!==w.index){
+        w.facedIndex=w.index;
+        const s=P(a.x,a.y),e=P(b.x,b.y);
+        if(Math.abs(e.x-s.x)>.001)w.facing=Math.sign(e.x-s.x);
+      }
       w.phase=Math.sin(w.travel*42);
       const end=w.path.at(-1);
       const exit=w.index>=w.path.length-2?Math.hypot(end.x-w.x,end.y-w.y):1;
@@ -16708,7 +16827,9 @@ function runFrame(t) {
   drawFx();
   uiAcc += dt;
   if (uiAcc > .25 || hudDirty) { uiAcc = 0; hudDirty=false; updateHunt(); paintNewIcons(); updateHUD(); checkDaily(); showDaily(); renderCard(false); renderSheet(false); showBagNotice(); tutTick(); updateDiceUI(); updateWheelUI(); updateCrateUI(); updateMarketUI(); if (pendingLevel && !$('#modal').classList.contains('show')) showLevel(); }
-  saveAcc += dt; if (saveAcc > 5 || (dirty && saveAcc > 1)) { saveAcc = 0; dirty = false; save(); }
+  // Routine autosaves space out as the save grows (a massive city's save is
+  // a long frame); changes still save within a second, and backgrounding saves.
+  saveAcc += dt; if (saveAcc > routineSaveInterval() || (dirty && saveAcc > 1)) { saveAcc = 0; dirty = false; save(); }
   // Static sheets still run the economy, buses, autosaves and HUD at their normal cadence.
   if(cityFrameRequest!==null)return;
   if(sheet&&!mg&&!parts.length&&!bigWin&&!fx._on){

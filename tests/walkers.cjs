@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
-const start = html.indexOf('function safeFootpathPoint('), end = html.indexOf('function makeWalkingGraph(', start);
+const start = html.indexOf('let walkFountains=null;'), end = html.indexOf('function makeWalkingGraph(', start);
 assert.ok(start >= 0 && end > start);
 
 const tiles = new Map([['5,5', {id: 'house'}], ['5,4', {id: 'road'}], ['4,4', {id: 'road'}], ['8,4', {id: 'fountain'}], ['7,4', {id: 'road'}]]);
