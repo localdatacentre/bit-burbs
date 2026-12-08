@@ -14722,7 +14722,7 @@ function claimLoginReward(){
   toast(rewards.join(' + '));
 }
 function collectButton(action,ready,collected,key){
-  return `<button type="button" class="pixel-btn pb sm green collect-btn${collected?' collected':''}" data-act="${action}" ${key?'data-k="'+key+'"':''} ${collected||!ready?'disabled':''} ${collected?'aria-label="Reward collected"':''}><span class="collect-face">${collected?'✓':'Collect'}</span></button>`;
+  return `<button type="button" class="pixel-btn pb sm green collect-btn${collected?' collected':''}" data-act="${action}" ${key?'data-k="'+key+'"':''} ${collected||!ready?'disabled':''} ${collected?'aria-label="Reward collected"':''}><span class="collect-face">${collected?'Collected':'Collect'}</span></button>`;
 }
 function loginRewardsHTML(resetTime){
   const {index,available}=loginRewardState();

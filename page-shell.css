@@ -357,11 +357,11 @@ body #sheet[data-view="tasks"] #sheetBody .login-strip h3 { color: #ffd8ff !impo
 body #sheet[data-view="tasks"] #sheetBody .login-strip :is(p, summary) { color: #f2ddff !important; }
 body #sheet[data-view="tasks"] #sheetBody .login-strip details { color: #e3c7f5 !important; }
 body #sheet[data-view="tasks"] #sheetBody .collect-btn {
-  color: #3b2a05 !important;
-  --bb-face: #f7c948 !important;
-  --bb-top: #ffe38a !important;
-  --bb-bottom: #c9921d !important;
-  --bb-edge: #7a5510 !important;
+  color: #3a2c00 !important;
+  --bb-face: #ffd83d !important;
+  --bb-top: #fff08f !important;
+  --bb-bottom: #d9a514 !important;
+  --bb-edge: #7d5c00 !important;
 }
 body #sheet[data-view="tasks"] #sheetBody .collect-btn:disabled {
   color: #c3cad3 !important;
@@ -371,11 +371,12 @@ body #sheet[data-view="tasks"] #sheetBody .collect-btn:disabled {
   --bb-edge: #262c35 !important;
 }
 body #sheet[data-view="tasks"] #sheetBody .collect-btn.collected {
-  color: #ffffff !important;
-  --bb-face: #4bcb2b !important;
-  --bb-top: #88ec5f !important;
-  --bb-bottom: #2e9b19 !important;
-  --bb-edge: #1d5f12 !important;
+  color: #9aa2ad !important;
+  letter-spacing: 0 !important;
+  --bb-face: #3a414c !important;
+  --bb-top: #4a525e !important;
+  --bb-bottom: #2d333c !important;
+  --bb-edge: #20252d !important;
 }
 
 /* Paint a filled stepped outline and an inset face. The button itself stays
