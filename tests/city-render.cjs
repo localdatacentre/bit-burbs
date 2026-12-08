@@ -65,7 +65,7 @@ Object.assign(map, {
   PX: 1.5, DARK: 0, ISL: {}, placing: false, zoomAnim: {}, pinchC: null,
   groundCanvas: {}, groundSpare: {}, BBStreetArt: {bakes: 0},
   groundContext: {setTransform() {}, clearRect() {}, save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, drawImage() {}},
-  groundSpareContext: {setTransform() {}, drawImage() {}, globalCompositeOperation: 'source-over'},
+  groundSpareContext: {setTransform() {}, clearRect() {}, save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, drawImage() {}},
   groundBounds: () => ({left: 0, right: 0, top: 0, bottom: 0}), drawGround() {},
   drawCityFrontages() {}, drawRoadNetwork() { paints++; baked = {...map.V}; }
 });
@@ -110,7 +110,8 @@ assert.equal(baked.z, map.V.z);
 // Panning slides the cached ground and paints only the strips that scroll in.
 {
   const strips = [];
-  map.groundContext.rect = (x, y, w, h) => strips.push([x, y, w, h]);
+  // Scrolling swaps the two ground surfaces, so record strips on both.
+  map.groundContext.rect = map.groundSpareContext.rect = (x, y, w, h) => strips.push([x, y, w, h]);
   const full = paints;
   // The renderer snaps the camera to whole low-resolution pixels before drawing.
   map.V.cx = Math.round(map.V.cx/map.PX)*map.PX; map.V.cy = Math.round(map.V.cy/map.PX)*map.PX;
