@@ -12194,7 +12194,7 @@ function dropPassengers(stop){
   const x=stop.x+.5+stop.sx*.44,y=stop.y+.5+stop.sy*.44;
   const boarding=walkingKerbs?.get(Math.round(x*1000)+','+Math.round(y*1000));
   const destinations=boarding?walkingDestinations.filter(s=>s.kerb.component===boarding.component):[];
-  for(let n=0;n<2 && walkers.length<24;n++){
+  for(let n=0;n<2 && walkers.length<WALKER_CAP;n++){
     const side=n?1:-1,origin={x:x+stop.dx*side*.035,y:y+stop.dy*side*.035};
     let path;
     if(destinations.length){
@@ -13076,7 +13076,7 @@ function render() {
       depth=vdepth(r.i+w/2,r.j+h/2)+(w+h-2)*.5+(visible?.06:-.06);}
     objs.push({vehicle,d:depth});
   }
-  for(const walker of walkers)if(walker.x>=left-1&&walker.x<=right+1&&walker.y>=top-1&&walker.y<=bottom+1)objs.push({walker,d:vdepth(walker.x,walker.y)+.015});
+  for(const walker of walkers)if(walker.x>=left-1&&walker.x<=right+1&&walker.y>=top-1&&walker.y<=bottom+1){const at=walker.depthAt||walker;objs.push({walker,d:vdepth(at.x,at.y)+.015});}
   if (placing && placing.ghost && placing.id !== 'road') {
     const { i, j } = placing.ghost, [fx, fy] = fpOf(placing.id,placing.turned);
     objs.push({ d: vdepth(i + fx / 2, j + fy / 2) + (fx + fy - 2) * .5, i, j, ghost: placing.id, valid: ghostFits });
@@ -16365,7 +16365,9 @@ function makeWalkingGraph() {
         best={distance,kerb:a.kerb,path:[{x,y},gate,...corners,a,a.kerb]};
       }
     }
-    if(best)stops.push(best);
+    // People only use a door with footpath straight out front of it, so
+    // nobody cuts across a lot or round the side of a building.
+    if(best&&best.path.length===4&&Math.hypot(best.path[2].x-best.path[1].x,best.path[2].y-best.path[1].y)<.6)stops.push(best);
   }
   // Cache connected components, so a disconnected town never spawns a
   // pedestrian with an unreachable destination.
@@ -16376,35 +16378,31 @@ function makeWalkingGraph() {
     for(let k=0;k<queue.length;k++)for(const to of queue[k].links)
       if(!to.component){to.component=component;queue.push(to);}
   }
+  // Every footpath network with at least one front door gets people. They
+  // start anywhere along its kerbs, or step out of a door, and always finish
+  // by walking in through a front door.
   const groups=new Map();
-  for(const stop of stops){
-    const c=stop.kerb.component;
-    if(!groups.has(c))groups.set(c,[]);
-    groups.get(c).push(stop);
+  for(const n of nodes.values())if(n.links.length){
+    if(!groups.has(n.component))groups.set(n.component,{nodes:[],stops:[]});
+    groups.get(n.component).nodes.push(n);
   }
+  for(const stop of stops)groups.get(stop.kerb.component)?.stops.push(stop);
   walkingKerbs=nodes;
   walkingDestinations=stops;
-  return [...groups.values()].filter(g=>g.length>1);
+  return [...groups.values()].filter(g=>g.stops.length&&g.nodes.length>1);
 }
-function walkRoute(from,to){
-  const queue=[from.kerb],parent=new Map([[from.kerb,null]]);
-  for(let k=0;k<queue.length && !parent.has(to.kerb);k++){
-    const n=queue[k];
-    for(const to of n.links)if(!parent.has(to)){
-      parent.set(to,n);queue.push(to);
-    }
+// Kerb-to-kerb along the footpath only: no link in the network crosses a road.
+function kerbRoute(from,to){
+  const queue=[from],parent=new Map([[from,null]]);
+  for(let k=0;k<queue.length && !parent.has(to);k++){
+    for(const next of queue[k].links)if(!parent.has(next)){parent.set(next,queue[k]);queue.push(next);}
   }
-  if(!parent.has(to.kerb))return [];
-  const road=[];
-  for(let n=to.kerb;n!==from.kerb;){
-    road.push({x:n.x,y:n.y});n=parent.get(n);
-  }
-  // Use kerb nodes exclusively. Doors and internal plot rims are not public
-  // pavement: drawing NPCs there caused clipping through tall models/fountains.
-  const raw=[{x:from.kerb.x,y:from.kerb.y},...road.reverse()];
+  if(!parent.has(to))return [];
+  const raw=[];
+  for(let n=to;n;n=parent.get(n))raw.push({x:n.x,y:n.y});
+  raw.reverse();
   const pts=[];
   for(const p of raw)if(!pts.length || Math.hypot(p.x-pts.at(-1).x,p.y-pts.at(-1).y)>.003)pts.push(p);
-  if(pts.length<2)return [];
   // Round small turns inside the footpath.
   const rounded=[pts[0]];
   for(let i=1;i<pts.length-1;i++){
@@ -16413,22 +16411,52 @@ function walkRoute(from,to){
     const p={x:b.x+(a.x-b.x)*r/m,y:b.y+(a.y-b.y)*r/m},q={x:b.x+(c.x-b.x)*r/n,y:b.y+(c.y-b.y)*r/n};
     rounded.push(p,{x:(p.x+2*b.x+q.x)/4,y:(p.y+2*b.y+q.y)/4},q);
   }
-  rounded.push(pts.at(-1));
+  if(pts.length>1)rounded.push(pts.at(-1));
   for(let i=1;i<rounded.length;i++)if(!safeFootpathSegment(rounded[i-1],rounded[i]))return [];
   return rounded;
 }
-function spawnWalker() {
-  const group=walkingGraph[Math.floor(Math.random()*walkingGraph.length)];
-  const start=Math.floor(Math.random()*group.length);
-  const end=(start+1+Math.floor(Math.random()*(group.length-1)))%group.length;
-  const path=walkRoute(group[start],group[end]);
-  startWalker(path);
+// The walk between a front door and its kerb: door, the lot edge in front of
+// it, round the lot rim if the road is at the side, then the kerb. Points on
+// the lot are marked; only the door and gate pair is drawn at the gate depth.
+function doorLeg(stop){
+  const [door,gate,...rest]=stop.path;
+  return [{x:door.x,y:door.y,lot:true,door:true},{x:gate.x,y:gate.y,lot:true,gate:true},
+    ...rest.slice(0,-1).map(p=>({x:p.x,y:p.y,lot:true}))];
 }
+// From a door or a kerb point to a stop's front door.
+function walkRoute(from,to){
+  const road=kerbRoute(from.kerb,to.kerb);
+  if(!road.length)return [];
+  const out=from.path&&from.path[0]&&stopsHaveDoor(from)?doorLeg(from):[];
+  return [...out,...road,...doorLeg(to).reverse()];
+}
+function stopsHaveDoor(from){return walkingDestinations.includes(from);}
+function spawnWalker() {
+  // Bigger footpath networks get proportionally more people.
+  let total=0;for(const g of walkingGraph)total+=g.nodes.length;
+  let pick=Math.random()*total,group=walkingGraph[0];
+  for(const g of walkingGraph){pick-=g.nodes.length;if(pick<=0){group=g;break;}}
+  const to=group.stops[Math.floor(Math.random()*group.stops.length)];
+  let from;
+  if(group.stops.length>1&&Math.random()<.25){
+    // Step out of another front door.
+    do from=group.stops[Math.floor(Math.random()*group.stops.length)];while(from===to);
+  }else{
+    // Already out walking somewhere along the footpath.
+    const node=group.nodes[Math.floor(Math.random()*group.nodes.length)];
+    if(node===to.kerb)return;
+    from={kerb:node};
+  }
+  startWalker(walkRoute(from,to));
+}
+const lotSegment=(a,b)=>a.lot||b.lot;
 function startWalker(path){
   if(!WALKING_NPCS_ENABLED)return;
-  if(path.length<2 || !path.every(p=>safeFootpathPoint(p.x,p.y))
-    || path.some((p,i)=>i>0&&!safeFootpathSegment(path[i-1],p))
-    || !pedestrianVehicleClear(path[0]) || walkers.some(w=>Math.hypot(w.x-path[0].x,w.y-path[0].y)<.13))return;
+  if(path.length<2 || !path.every(p=>p.lot||safeFootpathPoint(p.x,p.y))
+    || path.some((p,i)=>i>0&&!lotSegment(path[i-1],p)&&!safeFootpathSegment(path[i-1],p))
+    || !pedestrianVehicleClear(path[0])
+    // Spread people out: never start right beside someone else.
+    || walkers.some(w=>Math.hypot(w.x-path[0].x,w.y-path[0].y)<(path[0].lot?.2:.7)))return;
   const p=path[0], routeTiles=new Set();
   for(let k=1;k<path.length;k++){
     const a=path[k-1],b=path[k],steps=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)*4));
@@ -16440,7 +16468,8 @@ function startWalker(path){
     }
   }
   walkers.push({path,routeTiles,x:p.x,y:p.y,index:1,progress:0,travel:0,phase:0,
-    pace:.21+Math.random()*.065,skin:Math.floor(Math.random()*walkerColours.length),facing:1,alpha:0});
+    pace:.21+Math.random()*.065,skin:Math.floor(Math.random()*walkerColours.length),facing:1,alpha:0,
+    fromDoor:Boolean(p.door),depthAt:null});
 }
 function updateWalkers(dt){
   if(!WALKING_NPCS_ENABLED){
@@ -16461,44 +16490,50 @@ function updateWalkers(dt){
   }
   for(let k=walkers.length-1;k>=0;k--){
     const w=walkers[k];
-    // Remove old invalid walkers immediately so they cannot remain visibly
-    // embedded in fountain models while fading out.
-    if(!safeFootpathPoint(w.x,w.y)){walkers.splice(k,1);continue;}
+    const seg=w.index<w.path.length&&lotSegment(w.path[w.index-1],w.path[w.index]);
+    // A road edit can remove the footpath under someone: they leave at once.
+    if(!seg&&!safeFootpathPoint(w.x,w.y)){walkers.splice(k,1);continue;}
     if(w.retire){w.alpha=Math.max(0,w.alpha-dt*4);if(!w.alpha)walkers.splice(k,1);continue;}
     const lastPoint=w.path.at(-1);
     const nearEnd=w.index>=w.path.length-2?Math.hypot(w.x-lastPoint.x,w.y-lastPoint.y):1;
     const ease=Math.min(1,.45+5*Math.min(w.travel,nearEnd));
     let remaining=w.pace*dt*ease;
     while(remaining>0 && w.index<w.path.length){
-      const a=w.path[w.index-1],b=w.path[w.index];
+      const a=w.path[w.index-1],b=w.path[w.index],onLot=lotSegment(a,b);
       const length=Math.hypot(b.x-a.x,b.y-a.y);
       const step=Math.min(remaining,length-w.progress);
       const nextProgress=w.progress+step,nextTravel=w.travel+step,future=nextProgress/length;
       const candidate={x:a.x+(b.x-a.x)*future,y:a.y+(b.y-a.y)*future};
-      const futureMargin=.026*Math.min(1,nextTravel/.12,Math.hypot(lastPoint.x-candidate.x,lastPoint.y-candidate.y)/.12);
+      // Keep left on the footpath so people pass; walk straight on a lot.
+      const keep=(travel,x,y)=>onLot?0:.026*Math.min(1,travel/.12,Math.hypot(lastPoint.x-x,lastPoint.y-y)/.12);
+      const futureMargin=keep(nextTravel,candidate.x,candidate.y);
       candidate.x+=(b.y-a.y)/length*futureMargin;candidate.y-=(b.x-a.x)/length*futureMargin;
-      if(!safeFootpathPoint(candidate.x,candidate.y)
-        || !safeFootpathSegment({x:w.x,y:w.y},candidate)){
-        w.alpha=0;w.retire=true;remaining=0;break;
+      if(!onLot&&(!safeFootpathPoint(candidate.x,candidate.y)
+        || !safeFootpathSegment({x:w.x,y:w.y},candidate))){
+        w.retire=true;remaining=0;break;
       }
       if(!pedestrianVehicleClear(candidate)){
+        // Wait for the car to pass rather than vanishing on the footpath.
         w.blockedFor=(w.blockedFor||0)+dt;
-        if(w.blockedFor>.8)w.retire=true;
+        if(w.blockedFor>12)w.retire=true;
         remaining=0;break;
       }
       w.blockedFor=0;
       w.progress+=step;w.travel+=step;remaining-=step;
       const f=w.progress/length;
       w.x=a.x+(b.x-a.x)*f;w.y=a.y+(b.y-a.y)*f;
-      // Pass on opposite halves of the footpath. Keep doorstep endpoints exact.
-      const margin=.026*Math.min(1,w.travel/.12,Math.hypot(lastPoint.x-w.x,lastPoint.y-w.y)/.12);
+      const margin=keep(w.travel,w.x,w.y);
       w.x+=(b.y-a.y)/length*margin;w.y-=(b.x-a.x)/length*margin;
+      // Between the gate and the door, draw at the gate so the wall the door
+      // is in never covers them before they reach it.
+      w.depthAt=a.door?b:b.door?a:null;
       const s=P(a.x,a.y),e=P(b.x,b.y);
       if(Math.abs(e.x-s.x)>.001)w.facing=Math.sign(e.x-s.x);
       w.phase=Math.sin(w.travel*42);
       const end=w.path.at(-1);
       const exit=w.index>=w.path.length-2?Math.hypot(end.x-w.x,end.y-w.y):1;
-      const opacity=Math.min(1,w.travel/.09,exit/.09);
+      // Fade in stepping out of a door or starting a walk; fade out only in a doorway.
+      const opacity=Math.min(1,w.travel/(w.fromDoor?.09:.18),exit/.09);
       w.alpha=opacity*opacity*(3-2*opacity);
       if(w.progress>=length-.000001){w.index++;w.progress=0;}
     }
