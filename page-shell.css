@@ -345,6 +345,39 @@ body #sheet[data-view="tasks"] #sheetBody .collect-btn:disabled {
 }
 body #sheet .login-strip details { color: var(--navy-muted); }
 
+/* Daily tasks: a purple bonus box for the login reward, and claim buttons in
+   their own colours so they stand out from the teal page. */
+body #sheet[data-view="tasks"] #sheetBody .login-strip {
+  background: #5a3478 !important;
+  border-color: #b07ad6 !important;
+  box-shadow: inset 0 2px #7d4fa3, inset 0 -2px #43245c !important;
+  color: #fbefff !important;
+}
+body #sheet[data-view="tasks"] #sheetBody .login-strip h3 { color: #ffd8ff !important; }
+body #sheet[data-view="tasks"] #sheetBody .login-strip :is(p, summary) { color: #f2ddff !important; }
+body #sheet[data-view="tasks"] #sheetBody .login-strip details { color: #e3c7f5 !important; }
+body #sheet[data-view="tasks"] #sheetBody .collect-btn {
+  color: #3b2a05 !important;
+  --bb-face: #f7c948 !important;
+  --bb-top: #ffe38a !important;
+  --bb-bottom: #c9921d !important;
+  --bb-edge: #7a5510 !important;
+}
+body #sheet[data-view="tasks"] #sheetBody .collect-btn:disabled {
+  color: #c3cad3 !important;
+  --bb-face: #4a5361 !important;
+  --bb-top: #626c7b !important;
+  --bb-bottom: #363d48 !important;
+  --bb-edge: #262c35 !important;
+}
+body #sheet[data-view="tasks"] #sheetBody .collect-btn.collected {
+  color: #ffffff !important;
+  --bb-face: #4bcb2b !important;
+  --bb-top: #88ec5f !important;
+  --bb-bottom: #2e9b19 !important;
+  --bb-edge: #1d5f12 !important;
+}
+
 /* Paint a filled stepped outline and an inset face. The button itself stays
    unclipped, so its focus ring and notification are never cut off. */
 :root {
