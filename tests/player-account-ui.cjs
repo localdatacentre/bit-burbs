@@ -156,6 +156,47 @@ function assertRequired(f) {
   assert.equal(await endSignup,'demo');
   assert.equal(signup.opens[0].mode,'verify');
 
+  for(const start of ['login','signup','link']){
+    const f=fixture();
+    let opens=0;
+    const end=f.start({mode:start,codesAvailable:true,cityKey,open:async result=>{
+      if(++opens===1)throw Error('Try loading the city again.');
+      return result.name;
+    }});
+    if(start==='login')f.set({login:'Demo'});
+    else{
+      f.set({name:'Demo',email:'demo@example.test',password});
+      await f.submit();
+      assert.match(f.form().querySelector('[data-intro]').textContent,/six-digit code/);
+    }
+    f.click('Enter verification code');
+    assert.equal(f.field('name').value.toLowerCase(),'demo');
+    assert.equal(f.field('code').type,'text');
+    assert.equal(f.field('code').inputMode,'numeric');
+    assert.equal(f.field('code').autocomplete,'one-time-code');
+    assert.equal(f.field('password').value,'');
+    f.set({code:'1234',password});
+    await f.submit();assert.match(f.message(),/six digits/);
+    assert(!f.calls.some(row=>row.action==='verifyCode'));
+    f.click('Request a new code');await f.submit();
+    assert.deepEqual(f.calls.at(-1),{action:'resendVerification',name:'demo'});
+    assert.equal(f.title(),'Enter verification code');
+    assert.match(f.message(),/If that username has a pending/);
+    f.set({code:'012345',password});
+    f.respond(async()=>({ok:false,status:400,json:async()=>({error:'That code or password is invalid or expired.'})}));
+    await f.submit();assert.equal(f.opens.length,0);assertRequired(f);
+    assert.match(f.message(),/invalid or expired/);
+    f.respond(async()=>({ok:true,json:async()=>({name:'demo',code:cityKey})}));
+    await f.submit();assert.equal(f.message(),'Try loading the city again.');
+    await f.submit();
+    assert.equal(await end,'demo');
+    assert.deepEqual(f.calls.at(-1),{action:'verifyCode',name:'demo',code:'012345',password});
+    assert.equal(f.calls.filter(r=>r.action==='verifyCode').length,2,'city load retry preserves the verified session');
+    assert.equal(f.opens.at(-1).mode,'verify','code verification uses the normal guest import and cloud session checks');
+  }
+  const oldService=fixture();void oldService.start();
+  assert(!oldService.actions().includes('Enter verification code'));
+
   const recovery=fixture(),endRecovery=recovery.start();
   recovery.click('Forgot password?');
   recovery.set({login:'test@example.test'});

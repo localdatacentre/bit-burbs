@@ -3093,7 +3093,7 @@ function cityFailed(message){
 <script src="./road-signals.js?v=3"></script>
 <script src="./studio-presence.js?v=3"></script>
 <script src="./owner-gift.js?v=1"></script>
-<script src="./player-account.js?v=email-link3"></script>
+<script src="./player-account.js?v=email-code1"></script>
 <canvas id="game" aria-label="Your city. Drag to move around, pinch to zoom, tap buildings to manage them."></canvas>
 <canvas id="gameOverlay" aria-hidden="true"></canvas>
 
@@ -8995,9 +8995,13 @@ if(playerLink){
 }else if(namedPlay)await beginCity;
 else cityMenu.hidden=true;
 const localGuestFlag='bit-burbs:local-play';
-let emailAccountsAvailable=false;
+let emailAccountsAvailable=false,verificationCodesAvailable=false;
 const emailAvailability=namedPlay?window.BBPlayerAccount.request('capabilities')
- .then(result=>{emailAccountsAvailable=result.emailAccounts===true;return true;}).catch(()=>false):Promise.resolve(false);
+ .then(result=>{
+   emailAccountsAvailable=result.emailAccounts===true;
+   verificationCodesAvailable=result.verificationCodes===true;
+   return true;
+ }).catch(()=>false):Promise.resolve(false);
 
 function guestSignupIntent(){
  if(!localStorage.getItem(guestSlot)||localStorage.getItem(guestSlot+':migrated-to'))return;
@@ -9084,7 +9088,7 @@ async function requirePlayerCity(link,notice='',switchAccount=false){
  else if(legacy&&!emailAccountsAvailable&&!link)notice='Your city is saved. Retry when verification email is available to link it.';
  return window.BBPlayerAccount.dialog({
    mode:link?.action||(legacy&&emailAccountsAvailable?'link':'login'),token:link?.token,cityName:name,
-   cityKey:legacy?code:'',mailAvailable:emailAccountsAvailable,open:openPlayerCity,returnToMenu:true,
+   cityKey:legacy?code:'',mailAvailable:emailAccountsAvailable,codesAvailable:verificationCodesAvailable,open:openPlayerCity,returnToMenu:true,
    guestSignup:guestSignupIntent(),notice,retry:!reached||!emailAccountsAvailable||notice?()=>location.reload():null
  });
 }
