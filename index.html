@@ -14708,7 +14708,7 @@ const LOGIN_REWARDS=[
   [{k:'crateVoucher',n:20},{k:'voucher',n:2},{k:'stars',n:10},{k:'deed',n:2}]
 ];
 // A broken streak can be kept for Dosh if the player missed a few days.
-const LOGIN_SAVE_DOSH_PER_DAY=10,LOGIN_SAVE_MAX_DAYS=3;
+const LOGIN_SAVE_DOSH_PER_DAY=15,LOGIN_SAVE_MAX_DAYS=3;
 function loginRewardState(){
   const at=now(),day=Core.cycle(at);
   const saved=S.loginRewards;
