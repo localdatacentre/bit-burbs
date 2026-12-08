@@ -45,7 +45,13 @@ for (const [demand,supply, ,status] of cases.slice(0,-2)) {
     residents:12,employed:9,unemployed:3,availableJobs:0,freeHomeSpaces:2});
   browser.cityNeedsStats = () => snapshot;
   const markup = browser.cityNeedsHTML();
-  assert(markup.includes('Power demand') && markup.includes(status));
+  // The power bar names the load in plain words and colours it by state.
+  const power = markup.slice(markup.indexOf('<div class="need-meter"'), markup.indexOf('<dt>Water</dt>'));
+  const words = {'Spare capacity':'spare of','At capacity':'0 units spare','No supply':'Build power',
+    'No demand':'Nothing needs power','Shortage':'Short by'}[status];
+  assert(power.includes('<dt>Power</dt>') && power.includes(words), status+': '+power);
+  const state = {'No supply':'short','Shortage':'short','No demand':'idle'}[status];
+  if (state) assert(power.includes('data-state="'+state+'"'), status);
   assert.equal(markup.includes('data-act="buildUtilities"'), demand > supply);
 }
 assert.equal(browser.buildingDemandText(1,10), 'Power 0.1 units · Water 1 unit');
