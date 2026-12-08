@@ -8727,7 +8727,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=2"></script><script src="./small-task-core.js?v=5"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=parcel11"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
+<script src="./city-sprites.js?v=2"></script><script src="./small-task-core.js?v=6"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=parcel11"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
 <script>
 (async () => {
 'use strict';
@@ -13805,14 +13805,23 @@ function huntPosition(exclude=[],near=null,item=null){
  const nearby=candidates.filter(p=>p.d<=22),pool=nearby.length?nearby:candidates;
  const p=pool[Math.floor(Math.random()*pool.length)];return {i:p.i,j:p.j};
 }
+// Use the same staffed income after restocking as crates and the wheel.
+// A temporary income boost or an empty stock batch shouldn't reprice a search.
+function huntIncome(){return BBCityRewards.cityRate(S);}
+function huntTierLabel(tier){return tier===0?'5 coins/find':Math.round(tier*100)+'% pay';}
 function updateHunt(){
- if(SmallTasks.upgrade(S,D.cpm||0)){changed();save();}
+ if(SmallTasks.upgrade(S,huntIncome)){changed();save();}
  huntPanel.hidden=!huntAllowed();
  if(huntPanel.hidden)return;
  const task=S.smallTask?.active,item=task&&SmallTasks.items[task.item];
  const found=task?task.targets.filter(t=>t.found).length:0,total=task?task.targets.length:0;
  const title=task?(huntPaused?'Resume search':task.label):'Small tasks';
- const detail=task?`${found}/${total} · +${fmtExact(task.reward)}${task.xp?' · '+task.xp+' XP':''}`:'Tap for a new job';
+ let detail;
+ if(task)detail=`${found}/${total} · +${fmtExact(task.reward)}${task.xp?' · '+task.xp+' XP':''}`;
+ else{
+  const tier=SmallTasks.tierFor(SmallTasks.doneToday(S));
+  detail=tier===1?'Tap for a new job':'New job · '+huntTierLabel(tier);
+ }
  const artKey=[title,detail,huntCollapsed,!!window.CitySprites?.ready(item?.group||SmallTasks.items[SmallTasks.plan(S).item].group)].join('|');
  if(artKey!==huntLabel){huntLabel=artKey;
   huntMain.firstChild.textContent=title;huntMain.lastChild.textContent=detail;
@@ -13829,7 +13838,7 @@ huntMain.onclick=()=>{
  if(S.smallTask?.active){huntPaused=false;const task=S.smallTask.active;toast((task.story||task.label)+' Still looking for: '+task.targets.filter(t=>!t.found).map(t=>SmallTasks.items[t.item].name).join(', ')+'.');}
  else {const positions=[],job=SmallTasks.plan(S);
   for(let n=0;n<job.count;n++){const p=huntPosition(positions,null,SmallTasks.items[job.variants?.[n%job.variants.length]??job.item]);if(!p){toast('This job needs clear spaces beside roads or buildings. Add a street or free some space nearby.');return;}positions.push(p);}
-  SmallTasks.start(S,positions,D.cpm||0);huntPaused=false;changed();save();toast(job.story+' Find: '+positions.map((p,n)=>SmallTasks.items[job.variants?.[n%job.variants.length]??job.item].name).join(', ')+'.');}
+  SmallTasks.start(S,positions,huntIncome());huntPaused=false;changed();save();toast(job.story+' Find: '+positions.map((p,n)=>SmallTasks.items[job.variants?.[n%job.variants.length]??job.item].name).join(', ')+'.');}
  updateHunt();
 };
 huntIcon.onclick=()=>{
@@ -13896,15 +13905,16 @@ function tapHunt(x,y){
  const task=S.smallTask?.active;if(!hit||!task)return false;
  const target=task.targets[hit.index],result=SmallTasks.collect(S,hit.index);if(!result)return false;
  huntEffects.push({i:target.i,j:target.j,item:SmallTasks.items[target.item],start:performance.now()});
- huntHits=huntHits.filter(h=>h.index!==hit.index);changed();save();
+ huntHits=huntHits.filter(h=>h.index!==hit.index);
  if(result.reward){
   if(result.xp)addXP(result.xp);
-  dailyAction('smallTasks');save();popup(target.i,target.j,'+'+fmtExact(result.reward)+' coins','#ffda78');
-  const tapered=SmallTasks.doneToday(S)>=SmallTasks.FULL_JOBS;
-  toast('Job done! +'+fmtExact(result.reward)+' coins'+(result.xp?' · +'+result.xp+' XP':'')+(result.bonus?' · +'+result.bonus.label:'')+'.'+(tapered?' Today\'s full-reward jobs are done; more jobs pay less until 6 pm.':' Another task is ready.'));
+  dailyAction('smallTasks');popup(target.i,target.j,'+'+fmtExact(result.reward)+' coins','#ffda78');
+  const done=SmallTasks.doneToday(S),tier=SmallTasks.tierFor(done);
+  const notice=tier!==SmallTasks.tierFor(done-1)?' Full rewards return at 6 pm Brisbane time.':'';
+  toast('Job done! +'+fmtExact(result.reward)+' coins'+(result.xp?' · +'+result.xp+' XP':'')+(result.bonus?' · +'+result.bonus.label:'')+'.'+notice);
  }
  else {popup(target.i,target.j,result.found+'/'+result.total,'#ffda78');toast(task.label+' · '+result.found+'/'+result.total);}
- updateHunt();return true;
+ changed();save();updateHunt();return true;
 }
 
 /* ================= icons (shared) ================= */
