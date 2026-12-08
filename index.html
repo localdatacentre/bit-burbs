@@ -24,7 +24,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="preload" as="script" href="./economy-core.js?v=parcel11">
 <link rel="preload" as="script" href="./daily-task-core.js?v=no-small-tasks1">
 <link rel="preload" as="script" href="./daily-task-session.js">
-<link rel="preload" as="style" href="./page-shell.css?v=home-blue1">
+<link rel="preload" as="style" href="./page-shell.css?v=home-theme2">
 <style>
 /* Legacy renderer styles isolated; new design is in pocket-ui.css. */
 @layer legacy {
@@ -2850,7 +2850,7 @@ body,button,input,select,textarea{font-family:'VT323',monospace}
 #mgPanel .wheel-content > *{flex-shrink:0;max-width:100%}
 #mgPanel .mg-page-foot{flex:none;height:env(safe-area-inset-bottom,0px);background:var(--wheel-face)}
 </style>
-<link rel="stylesheet" href="./page-shell.css?v=home-blue1">
+<link rel="stylesheet" href="./page-shell.css?v=home-theme2">
 <style>
 .city-exchange-room { position:fixed; inset:0; box-sizing:border-box; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); overflow:hidden; background:#171b28; }
 .city-exchange-room[data-room=shop] { background:#102b20; }
@@ -3048,7 +3048,7 @@ setMenuMayor(hasMayor?rememberedMayor:'');
    li.append(head,ul);return li;
  }
  try{
-   const res=await fetch('./updates.json?v=1',{cache:'no-cache'});
+   const res=await fetch('./updates.json?v=2',{cache:'no-cache'});
    const updates=(await res.json()).updates||[];
    list.replaceChildren(...updates.map((u,i)=>entry(u,i>=shown)));
    if(updates.length>shown){
@@ -14225,7 +14225,7 @@ function sheetKey(owned) {
     const tasks=(S.dailyGenerated?.tasks || []).map(t=>[t.key,fmt(t.progress),Math.floor(t.progress / t.target * 100),t.claimed,t.progress>=t.target]);
     return JSON.stringify([tasks,loginRewardState()]);
   }
-  if (sheet === 'settings') return String(S.sound !== false) + '|' + rewardSoundEnabled() + '|' + showFPS + '|' + performanceMode + '|' + LOC.src + '|' + resetArm;
+  if (sheet === 'settings') return String(S.sound !== false) + '|' + rewardSoundEnabled() + '|' + showFPS + '|' + performanceMode + '|' + homeTheme + pinkArm + homePinkOwned() + '|' + LOC.src + '|' + resetArm;
   return '';
 }
 const sheetPages = {
@@ -14638,6 +14638,15 @@ let showFPS=true;
 let performanceMode='regular';
 try{showFPS=localStorage.getItem(FPS_DISPLAY_SETTING)!=="off";}catch{}
 try{const saved=localStorage.getItem(PERFORMANCE_SETTING);if(PERFORMANCE_FPS[saved])performanceMode=saved;}catch{}
+// Home colour: the top bar and dock colour on this device (Navy, Blue or Bright).
+const HOME_THEME_SETTING="bit-burbs:home-theme";
+const HOME_THEMES={navy:'Navy',blue:'Blue',bright:'Bright',pink:'Pink'};
+// Pink is a paid colour: unlocked once for Dosh, kept in the city save.
+const HOME_PINK_PRICE=150, HOME_PINK_UNLOCK="bit-burbs:home-pink";
+let homeTheme='blue', pinkArm=false;
+function homePinkOwned(){try{if(localStorage.getItem(HOME_PINK_UNLOCK)==='1')return true;}catch{}return !!(typeof S!=='undefined'&&S&&S.homePink);}
+try{const saved=localStorage.getItem(HOME_THEME_SETTING);if(HOME_THEMES[saved]&&(saved!=='pink'||homePinkOwned()))homeTheme=saved;}catch{}
+document.documentElement.dataset.homeTheme=homeTheme;
 function setFPSVisibility(visible){
   showFPS=!!visible;
   document.getElementById("fpsCounter").hidden=!showFPS;
@@ -14689,7 +14698,14 @@ function settingsHTML() {
     '</div><div class="sect performance-options"><h3>Performance options</h3><div class="performance-modes" role="group" aria-label="Performance options">'+
     Object.entries({low:'Low',regular:'Regular',ultra:'Ultra'}).map(([mode,label])=>
       `<button class="pixel-btn pb sm${performanceMode===mode?' active':''}" data-act="performanceMode" data-mode="${mode}" aria-pressed="${performanceMode===mode}">${label}<span>${PERFORMANCE_FPS[mode]} fps</span></button>`).join('')+
-    '</div><p class="note">The most frames the game draws each second. Lower settings save battery and run cooler.</p></div>';
+    '</div><p class="note">The most frames the game draws each second. Lower settings save battery and run cooler.</p></div>'+
+    '<div class="sect home-theme-options"><h3>Home colour</h3><div class="performance-modes" role="group" aria-label="Home colour">'+
+    Object.entries(HOME_THEMES).map(([mode,label])=>{
+      const locked=mode==='pink'&&!homePinkOwned();
+      const price=locked?`<span class="home-price">${pinkArm?'Tap to buy':''}<canvas data-icon="dosh" width="28" height="28" role="img" aria-label="Dosh"></canvas>${HOME_PINK_PRICE}</span>`:'';
+      return `<button class="pixel-btn pb sm${homeTheme===mode?' active':''}${locked?' locked':''}${locked&&pinkArm?' armed':''}" data-act="homeTheme" data-mode="${mode}" aria-pressed="${homeTheme===mode}"${locked?` aria-label="Unlock Pink for ${HOME_PINK_PRICE} Dosh"`:''}><i class="home-swatch home-swatch-${mode}" aria-hidden="true"></i>${label}${price}</button>`;
+    }).join('')+
+    '</div><p class="note">The colour of the top bar and dock on your home screen. Pink is a one-time unlock for '+HOME_PINK_PRICE+' Dosh.</p></div>';
   h+=`<div class="sect"><h3>Daylight schedule</h3>
     <p class="note">Daylight from 6 am to 6 pm · device local time</p>
     <p class="note">Local time <span data-profile-clock></span></p>
@@ -14753,6 +14769,25 @@ sheetEl.addEventListener('click', e => {
     snd('toggle');changed();save();renderSheet(true);return;
   }
   if (a === 'fps') { setFPSVisibility(!showFPS); snd('toggle'); sheetKeyVal = ''; renderSheet(true); return; }
+  if (a === 'homeTheme') {
+    const mode=b.dataset.mode;
+    if(mode==='pink'&&!homePinkOwned()){
+      // First tap shows the price, second tap buys.
+      if(!pinkArm){pinkArm=true;snd('tap');renderSheet(true);return;}
+      pinkArm=false;
+      if((S.stars||0)<HOME_PINK_PRICE){snd('error');toast('You need '+HOME_PINK_PRICE+' Dosh to unlock Pink.');renderSheet(true);return;}
+      S.stars-=HOME_PINK_PRICE;S.homePink=true;
+      try{localStorage.setItem(HOME_PINK_UNLOCK,'1');}catch{}
+      changed();save();snd('rare');toast('Pink unlocked!');
+    }
+    pinkArm=false;
+    if(HOME_THEMES[mode]&&mode!==homeTheme){
+      homeTheme=mode;document.documentElement.dataset.homeTheme=mode;
+      try{localStorage.setItem(HOME_THEME_SETTING,mode);}catch{}
+      try{updateBrowserTint();}catch{}
+    }
+    snd('toggle');renderSheet(true);return;
+  }
   if (a === 'performanceMode') {
     const mode=b.dataset.mode;
     if(PERFORMANCE_FPS[mode]&&mode!==performanceMode){

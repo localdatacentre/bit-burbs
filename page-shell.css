@@ -816,6 +816,11 @@ body #sheet #sheetBody button.pixel-btn.settings-toggle[aria-pressed="true"] {
 body #sheet #sheetBody button.pixel-btn[data-act="performanceMode"] {
   --bb-face:#3a434f !important; --bb-top:#4a5361 !important; --bb-bottom:#2b3139 !important; --bb-edge:#262c35 !important; color:#c3cad3 !important;
 }
+body #sheet #sheetBody button.pixel-btn[data-act="homeTheme"] {
+  --bb-face:#3a434f !important; --bb-top:#4a5361 !important; --bb-bottom:#2b3139 !important; --bb-edge:#262c35 !important; color:#c3cad3 !important;
+  flex-direction:row !important; justify-content:center; gap:6px !important;
+}
+body #sheet #sheetBody button.pixel-btn[data-act="homeTheme"].active,
 body #sheet #sheetBody button.pixel-btn[data-act="performanceMode"].active {
   --bb-face:#ffd83d !important; --bb-top:#fff08f !important; --bb-bottom:#d9a514 !important; --bb-edge:#7d5c00 !important; color:#3a2c00 !important;
 }
@@ -848,3 +853,34 @@ body :is(#sheet #sheetBody,#sheet,#mg #mgPanel,#mg,#card,#modal,.exchange)
 :is(button.pixel-close,button.mgx,a.city-close):is(.pixel-close,.mgx,.city-close)::before { clip-path:none !important; border-radius:3px !important; background:#6e1a2a !important; }
 body :is(#sheet #sheetBody,#sheet,#mg #mgPanel,#mg,#card,#modal,.exchange)
 :is(button.pixel-close,button.mgx,a.city-close):is(.pixel-close,.mgx,.city-close)::after { clip-path:none !important; border-radius:2px !important; inset:1px !important; box-shadow:inset 0 1px #ff8796,inset 0 -2px #b8304a !important; }
+
+/* Home colour (Settings): Navy, Blue (default) or Bright for the top bar and dock. */
+html[data-home-theme="navy"] { --home-band:#12243b; }
+html[data-home-theme="bright"] { --home-band:#3a7fd0; }
+html[data-home-theme="navy"] body #nav > button.pixel-btn[data-open], html[data-home-theme="navy"] body #nav > #zmkt.pixel-btn[data-open] {
+  --bb-face:#16272f !important; --bb-edge:#2c4552 !important; --bb-top:#233a46 !important; --button-fill:#16272f !important;
+}
+html[data-home-theme="bright"] body #nav > button.pixel-btn[data-open], html[data-home-theme="bright"] body #nav > #zmkt.pixel-btn[data-open] {
+  --bb-face:#2c62a3 !important; --bb-edge:#5b97dc !important; --bb-top:#4a86cc !important; --button-fill:#2c62a3 !important;
+}
+.home-swatch { display:inline-block; width:12px; height:12px; border-radius:2px; border:1px solid #ffffff99; }
+.home-swatch-navy { background:#12243b; }
+.home-swatch-blue { background:#1f4673; }
+.home-swatch-bright { background:#3a7fd0; }
+/* Pink (paid): cute pink top bar and dock. */
+html[data-home-theme="pink"] { --home-band:#e46aa6; }
+html[data-home-theme="pink"] body #nav > button.pixel-btn[data-open], html[data-home-theme="pink"] body #nav > #zmkt.pixel-btn[data-open] {
+  --bb-face:#c9528d !important; --bb-edge:#f7a6cd !important; --bb-top:#de6fa5 !important; --button-fill:#c9528d !important;
+}
+html[data-home-theme="pink"] body:is([data-menu-page="build"]) #nav > button.pixel-btn[data-open="build"],
+html[data-home-theme="pink"] body:is([data-menu-page="tasks"]) #nav > button.pixel-btn[data-open="tasks"],
+html[data-home-theme="pink"] body:is([data-menu-page="wheel"]) #nav > button.pixel-btn[data-open="wheel"],
+html[data-home-theme="pink"] body:is([data-menu-page="bag"]) #nav > button.pixel-btn[data-open="bag"],
+html[data-home-theme="pink"] body:is([data-menu-page="settings"]) #nav > button.pixel-btn[data-open="settings"] { --bb-face:#e98bbb !important; --button-fill:#e98bbb !important; }
+.home-swatch-pink { background:#e46aa6; }
+body #sheet #sheetBody .home-theme-options .performance-modes { flex-wrap:wrap; }
+body #sheet #sheetBody .home-theme-options button.pixel-btn[data-act="homeTheme"] { flex:1 1 calc(50% - 8px) !important; flex-wrap:wrap; }
+body #sheet #sheetBody button.pixel-btn[data-act="homeTheme"].locked { --bb-face:#7a3d5c !important; --bb-top:#9a5379 !important; --bb-bottom:#5c2b45 !important; --bb-edge:#3d1a2d !important; color:#ffd6ea !important; }
+body #sheet #sheetBody button.pixel-btn[data-act="homeTheme"].locked.armed { --bb-face:#ffd83d !important; --bb-top:#fff08f !important; --bb-bottom:#d9a514 !important; --bb-edge:#7d5c00 !important; color:#3a2c00 !important; }
+.home-price { flex-basis:100%; display:inline-flex; align-items:center; justify-content:center; gap:4px; font-size:.8em; }
+.home-price canvas { width:14px; height:14px; image-rendering:pixelated; }
