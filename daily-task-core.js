@@ -263,7 +263,7 @@ function sessionGoals(snapshot,at,events,player='',previous=[]) {
   return best;
 }
 // Daily tasks use local wall time. Economy and shop cycles keep their own clock.
-const LIVE_VERSION=8;
+const LIVE_VERSION=9;
 function localDay(at){
   const day=new Date(at);
   if(day.getHours()<18)day.setDate(day.getDate()-1);
@@ -286,7 +286,6 @@ const liveGroups=[
   ['sales','activeSales',[10,15,20],n=>'Earn '+n+' minutes of normal sales while playing'],
   ['restore','restoreAny',[1,2,3],n=>n===1?'Place something from My Items':'Place '+n+' items from My Items'],
   ['bonus','freeSpin',[1],()=>'Use a free Lucky Wheel spin'],
-  ['search','smallTasks',[1,2,3,4],n=>'Complete '+n+' small '+(n===1?'task':'tasks')],
   ['housing','buildHome',[1,2,3],n=>n===1?'Build a home':'Build '+n+' homes'],
   ['business','buildBusiness',[1,2,3],n=>n===1?'Build a business':'Build '+n+' businesses'],
   ['power','expandPower',[1,2],n=>n===1?'Build or upgrade a power source':'Build or upgrade 2 different power sources'],
@@ -331,20 +330,20 @@ function adaptiveTemplates(profile){
     if(metric==='freeSpin'&&profile.freeSpinAvailable===false)return [];
     const max={buildAny:2+stage,buildRoad:3+stage,buildDecor:1+Math.min(2,stage),
       buildHome:1+Math.min(2,stage),buildBusiness:1+Math.min(2,stage),
-      expandPower:1+Math.min(1,stage),expandWater:1+Math.min(1,stage),smallTasks:2+stage}[metric];
+      expandPower:1+Math.min(1,stage),expandWater:1+Math.min(1,stage)}[metric];
     if(max!==undefined&&t.target>max)return [];
     return [t];
   });
 }
 // Single-step fallbacks assume the player can build or edit after founding the city.
-const fallbackMetrics=['upgradeAny','cityOrder'];
+const fallbackMetrics=['upgradeAny','cityOrder','restoreAny'];
 function reviseLiveBoard(board,at,profile){
   const valid=new Set(LIVE_TEMPLATES.map(t=>t.metric));
   const keep=task=>task.archived||task.claimed||task.progress>=task.target||valid.has(task.metric);
   const used=new Set(board.tasks.filter(keep).map(t=>t.family));
   const firstSteps=adaptiveTemplates(profile).filter(t=>t.target===1);
   const fallbacks=LIVE_TEMPLATES.filter(t=>t.target===1&&fallbackMetrics.includes(t.metric));
-  const ordered=[...firstSteps.filter(t=>t.metric==='smallTasks'),...firstSteps,...fallbacks];
+  const ordered=[...firstSteps,...fallbacks];
   const tasks=board.tasks.map(task=>{
     if(keep(task))return task;
     const replacement=ordered.find(t=>!used.has(t.family))||ordered[0];

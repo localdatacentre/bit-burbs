@@ -37,24 +37,6 @@ assert.ok(html.includes('if(k>=0){const next=stack[k+1];if(next){snd(\'tap\');se
 assert.ok(html.includes('const alpha=fadedBuildings()?.22:xray?.3:1;'));
 assert.ok(html.includes('if(o.t===selTile&&sb)selBox=sb;'));
 
-// Small-task finds are depth sorted with buildings, not painted over them.
-assert.ok(html.includes("objs.push({hunt:target,d:vdepth(target.i+.5,target.j+.5)+.012});"));
-assert.ok(html.includes('if(o.hunt){drawHuntTarget(o.hunt);return;}'));
-const huntStart = html.indexOf('function huntOccluded(hit,x,y){');
-const huntEnd = html.indexOf('function tapHunt(', huntStart);
-{
-  const ctx = vm.createContext({
-    hulls: [{x0: 0, x1: 10, y0: 0, y1: 10}, {x0: 20, x1: 40, y0: 0, y1: 40, box: {}}],
-    fadedBuildings: () => false, spriteHit: () => true
-  });
-  vm.runInContext(html.slice(huntStart, huntEnd), ctx);
-  // Drawn after the first hull: the second hull is in front of it.
-  assert.equal(ctx.huntOccluded({behind: 1}, 30, 20), true, 'a find behind a tower can\'t be tapped through it');
-  assert.equal(ctx.huntOccluded({behind: 1}, 5, 5), false, 'buildings drawn earlier are behind the find');
-  assert.equal(ctx.huntOccluded({behind: 2}, 30, 20), false);
-  ctx.fadedBuildings = () => true;
-  assert.equal(ctx.huntOccluded({behind: 1}, 30, 20), false, 'the eye tool reveals hidden finds');
-}
 // The blue-tongue lizard's idle and blink frames show its tongue (atlas v2).
 const sprites = fs.readFileSync(path.join(__dirname, '../city-sprites.js'), 'utf8');
 assert.ok(sprites.includes("(group==='wildlife'?'-v2':'-v1')"));

@@ -661,97 +661,6 @@ def check_crate_start(browser, base):
     context.close()
 
 
-def check_small_tasks(browser, base):
-    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, service_workers="block")
-    page = context.new_page()
-    page.route("https://**/*", lambda route: route.abort())
-    page.goto(base + '/?demo=full-city', wait_until='domcontentloaded')
-    page.locator('body.city-ready').wait_for()
-    if page.evaluate("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1'))?.bagPopupPending"):
-        page.locator('#modal.show #bagLater').click()
-    panel=page.locator('#smallTask')
-    try:
-        panel.wait_for(state='visible')
-    except Exception:
-        print(page.locator('body').inner_text()[-12000:],flush=True)
-        raise
-    for _ in range(12):
-        page.locator('#zin').tap()
-    page.wait_for_timeout(250)
-    panel.locator('.hunt-main').tap()
-    page.wait_for_function("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask?.active?.targets.length===5")
-    page.wait_for_function("['cat','wildlife','item','kangaroo'].every(group=>CitySprites.ready(group))")
-    print('Small tasks: full built city starts 5-item job at maximum zoom',flush=True)
-    page.add_init_script("""(() => {
-      const key='bit-burbs-full-test-city-v1',city=JSON.parse(localStorage.getItem(key));
-      if(!city||city.huntFixture)return;
-      city.tiles=city.tiles.map(t=>t?.id==='road'?t:null);city.bagPopupPending=0;city.storedBuildings=[];city.xp=0;city.huntFixture=true;
-      // Complete the last full-price job on screen and check the transition after reload.
-      city.smallTask={completed:0,today:5,day:new Date(Date.now()-8*3600000).toISOString().slice(0,10)};
-      localStorage.setItem(key,JSON.stringify(city));
-    })()""")
-    page.reload(wait_until='domcontentloaded')
-    panel=page.locator('#smallTask')
-    panel.wait_for(state='visible')
-    panel.locator('.hunt-main').tap()
-    page.wait_for_function("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask?.active")
-    before=page.evaluate("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1'))")
-    task=before['smallTask']['active']
-    assert task['xp']==3 and f"+{task['reward']}" in panel.inner_text() and '3 XP' in panel.inner_text()
-    for n in range(5):
-        panel.locator('.hunt-hint').tap()
-        # Hint shows an 8-by-8 area; project the saved target for the test tap.
-        point=page.evaluate("""() => {
-          const cv=document.querySelector('#game').getBoundingClientRect();
-          const y=(document.querySelector('#hud').getBoundingClientRect().bottom+document.querySelector('#nav').getBoundingClientRect().top)/2;
-          const t=JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask.active.targets.find(t=>!t.found);
-          const dx=t.i+.5-(Math.floor(t.i/8)*8+4),dy=t.j+.5-(Math.floor(t.j/8)*8+4);
-          return {x:cv.x+cv.width/2+(dx-dy)*32*.65,y:y+(dx+dy)*16*.65-2};
-        }""")
-        page.wait_for_timeout(100)
-        page.touchscreen.tap(point['x'],point['y'])
-        if n<4:
-            page.wait_for_function("""n => JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask.active.targets.filter(t=>t.found).length===n""",arg=n+1)
-            assert page.evaluate("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).cash")==before['cash']
-            if n==1:
-                page.reload(wait_until='domcontentloaded')
-                panel.wait_for(state='visible')
-                assert '2/5' in panel.inner_text()
-        else:
-            page.wait_for_function("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask?.completed === 1")
-    after=page.evaluate("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1'))")
-    assert after['cash']==before['cash']+task['reward'],(before['cash'],after['cash'],task)
-    assert after['xp']==before['xp']+task['xp'] and after['smallTask']['today']==6
-    if task.get('bonus'):
-        bonus=task['bonus']
-        assert after[bonus['field']]==before.get(bonus['field'],0)+bonus['amount']
-    page.reload(wait_until='domcontentloaded')
-    panel.wait_for(state='visible')
-    assert '40% pay' in panel.inner_text(), panel.inner_text()
-    panel.locator('.hunt-main').tap()
-    assert panel.locator('.hunt-hint').is_visible()
-    next_job=page.evaluate("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask.active")
-    assert next_job['xp']==0 and next_job['bonus'] is None and 'XP' not in panel.inner_text()
-    expanded = panel.bounding_box()
-    # Collapse to a single icon tile; the hunt stays active and the choice persists.
-    panel.locator('.hunt-icon').tap()
-    assert 'collapsed' in panel.get_attribute('class')
-    assert not panel.locator('.hunt-main').is_visible() and not panel.locator('.hunt-hint').is_visible()
-    collapsed = panel.bounding_box()
-    assert collapsed['width'] <= 48 and collapsed['width'] < expanded['width'] / 3, (collapsed, expanded)
-    assert '0/' in panel.locator('.hunt-count').inner_text()
-    page.reload(wait_until='domcontentloaded')
-    panel.wait_for(state='visible')
-    assert 'collapsed' in panel.get_attribute('class')
-    panel.locator('.hunt-icon').tap()
-    assert panel.locator('.hunt-hint').is_visible()
-    assert expanded['height'] <= 48, expanded
-    page.locator('#nav [data-open="tasks"]').tap()
-    assert not panel.is_visible()
-    print('Small tasks: 5-piece collection, partial reload, hint, exact reward, compact collapsible panel and menu isolation passed',flush=True)
-    context.close()
-
-
 def check_email_link_entry(browser, base):
     # Use only local, mocked account responses. Opening mail must show the
     # password form; only submitting the form can verify or reset an account.
@@ -922,7 +831,6 @@ def main():
         browser = pw.chromium.launch(executable_path=which("google-chrome") or which("chromium"))
         check_email_link_entry(browser, f"http://127.0.0.1:{server.server_port}")
         check_beta_account_entry(browser, f"http://127.0.0.1:{server.server_port}")
-        check_small_tasks(browser, f"http://127.0.0.1:{server.server_port}")
         check_placement(browser, f"http://127.0.0.1:{server.server_port}")
         context = browser.new_context(is_mobile=True, has_touch=True, service_workers="block")
         page = context.new_page()

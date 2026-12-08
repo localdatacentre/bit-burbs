@@ -29,7 +29,7 @@ const save=()=>{saved=JSON.stringify(S)};
 `+html.slice(html.indexOf('const Daily = window.DailyTasks;'),html.indexOf('function economyMigrate')),context);
 const run = code => vm.runInContext(code,context);
 run('labSyncTasks()');
-assert.equal(run('S.dailyGenerated.version'),8);
+assert.equal(run('S.dailyGenerated.version'),9);
 assert.equal(run('S.dailyGenerated.tasks.length'),10);
 assert(run("S.dailyGenerated.tasks.every(t=>t.id.startsWith('city-')&&!t.ids.length)"));
 const keys = run('JSON.stringify(S.dailyGenerated.tasks.map(t=>t.key))');
@@ -62,7 +62,7 @@ assert.equal(run('S.dailyGenerated.day'),'2026-11-18');
 console.log('PASS: game assignment, settlement, claims, save/reload and reset');
 
 const Daily=require('../daily-task-core.js');
-assert(Daily.LIVE_TEMPLATES.length>=40);
+assert(Daily.LIVE_TEMPLATES.length>=36);
 assert.equal(new Set(Daily.LIVE_TEMPLATES.map(t=>t.id)).size,Daily.LIVE_TEMPLATES.length);
 const fresh=Daily.liveBoard(null,at,'fixture');
 assert.equal(fresh.tasks.reduce((sum,t)=>sum+(t.reward.wheelTickets||0),0),2);

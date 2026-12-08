@@ -21,7 +21,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas4">
 <link rel="preload" as="script" href="./economy-core.js?v=parcel11">
-<link rel="preload" as="script" href="./daily-task-core.js?v=utility-tasks">
+<link rel="preload" as="script" href="./daily-task-core.js?v=no-small-tasks1">
 <link rel="preload" as="script" href="./daily-task-session.js">
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
 <style>
@@ -2905,20 +2905,6 @@ body #advisor .dot{position:absolute!important;z-index:3!important;top:0!importa
 #advisor #giftNotice{right:18px!important}
 body #advisor .dot[hidden]{display:none!important}
 </style><style>
-#smallTask{position:fixed;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(70px + clamp(0px,env(safe-area-inset-bottom,0px),22px));z-index:17;max-width:calc(100vw - 90px);display:flex;align-items:center;gap:4px;padding:5px;background:#18263b;border:2px solid #536b87;color:#eef4ff;box-shadow:0 3px 0 #0b1626}
-body.sheet-open #smallTask,body:has(> #card.show, > #mg.show, > #modal.show, > dialog[open]) #smallTask,#smallTask[hidden],#smallTask button[hidden]{display:none!important}
-#smallTask{gap:2px;padding:2px}
-#smallTask canvas{width:22px;height:22px;image-rendering:pixelated;flex-shrink:0}
-#smallTask button{font:15px VT323,monospace;color:inherit;background:none;border:0;min-height:36px;padding:2px 4px;touch-action:manipulation;cursor:pointer}
-#smallTask .hunt-icon{position:relative;display:grid;place-items:center;min-width:36px;padding:0}
-#smallTask .hunt-count{position:absolute;right:-1px;bottom:-1px;padding:0 2px;background:#ffda78;color:#18263b;font:12px/1 VT323,monospace}
-#smallTask .hunt-main{display:grid;text-align:left;max-width:132px;line-height:1;gap:1px}
-#smallTask .hunt-main b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#smallTask .hunt-main small{font-size:13px;color:#ffda78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#smallTask .hunt-hint{color:#ffda78;min-width:36px;border-left:2px solid #2c3f5a}
-#smallTask.collapsed{padding:1px}
-@media(max-width:360px){#smallTask{max-width:calc(100vw - 70px)}#smallTask .hunt-main{max-width:104px}}
-@media(max-height:500px){#smallTask{bottom:calc(58px + clamp(0px,env(safe-area-inset-bottom,0px),22px))}}
 </style><style>
 .player-account-dialog{width:min(400px,calc(100vw - 24px));box-sizing:border-box;max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;color-scheme:dark;background:#142338;color:#eff4fb;border:2px solid #476079;border-radius:8px;padding:clamp(18px,5vw,30px);font:16px/1.4 system-ui,sans-serif;box-shadow:0 10px 35px #050c19aa}
 .player-account-dialog::backdrop{background:#081424d9}
@@ -8727,7 +8713,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=2"></script><script src="./small-task-core.js?v=6"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=parcel11"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
+<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=parcel11"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
 <script>
 (async () => {
 'use strict';
@@ -11054,7 +11040,6 @@ function drawSpan(o) {
   else if (o.lamp) { x = o.lamp.x; y = o.lamp.y; r = .5; }
   else if (o.animal) { x = o.animal.x; y = o.animal.y; r = .8; }
   else if (o.signal) { x = o.x; y = o.y; r = .6; }
-  else if (o.hunt) { x = o.hunt.i + .5; y = o.hunt.j + .5; r = .5; }
   else return null;
   const v = rotXY(x, y), s = v[0] - v[1];
   return [s - r, s + r];
@@ -13222,10 +13207,6 @@ function render() {
     const { i, j } = placing.ghost, [fx, fy] = fpOf(placing.id,placing.turned);
     objs.push({ d: vdepth(i + fx / 2, j + fy / 2) + (fx + fy - 2) * .5, i, j, ghost: placing.id, valid: ghostFits });
   }
-  // Small-task finds sort with buildings, so a ball behind a tower stays behind it.
-  huntHits=[];
-  if(huntVisible())for(const target of S.smallTask.active.targets)if(!target.found&&target.i>=left-1&&target.i<=right+1&&target.j>=top-1&&target.j<=bottom+1)
-    objs.push({hunt:target,d:vdepth(target.i+.5,target.j+.5)+.012});
   const scenery=staticScenery(network,left,right,top,bottom);
   for(const a of wildlife)if(a.x>=left&&a.x<=right+1&&a.y>=top&&a.y<=bottom+1&&nativeWalkable(Math.floor(a.x),Math.floor(a.y)))objs.push({animal:a,d:vdepth(a.x,a.y)+.01});
   objs.sort((a, b) => a.d - b.d);
@@ -13267,7 +13248,6 @@ function render() {
     if(o.vehicle){if(o.vehicle.parking?.p||o.vehicle.gateTail?.p)drawParkedApproach(o.vehicle);else drawVehicle(o.vehicle);
       const p=o.vehicle.parking?.p||o.vehicle.gateTail?.p;if(p)drawParkingGate(p.i,p.j,p.t,o.vehicle);return;}
     if(o.walker){drawWalker(o.walker);return;}
-    if(o.hunt){drawHuntTarget(o.hunt);return;}
     if(o.signal){drawJunctionSignal(o,signalSeconds);return;}
     if (o.ghost) { V.ctx.save(); V.ctx.globalAlpha = o.valid ? .72 : .36; drawBuilding(o.i, o.j, o.ghost,placing.turned,null); V.ctx.restore(); return; }
     if(placing?.object===o.t && ghostFits)return;
@@ -13328,7 +13308,6 @@ function render() {
     const t=tileAt(sel.i,sel.j);
     if(t&&DEFS[t.id]&&t.id!=='road'&&roadRequired(t.id))drawRoadAccessGuide(sel.i,sel.j,t.id,t.turned);
   }
-  drawHunt();
   drawTutArrow();
   badgeHits = []; const tnow = now(); const hideBadges = !!placing||pickingMove||fadedBuildings();
   // Skip buildings far off screen before any projection work: a massive city
@@ -13743,7 +13722,6 @@ function pickTile(sx, sy) {
   if (i < 0 || j < 0 || i >= N || j >= N) return null; return { i, j };
 }
 function onTap(x, y) {
-  if(tapHunt(x,y))return;
   if(pickingMove||placing?.action==='choose'){
     const hit=pickTile(x,y);
     if(!hit||!pickForMove(hit.i,hit.j))toast('Tap a building, road or decoration.');
@@ -13769,152 +13747,8 @@ function onTap(x, y) {
     if(k>=0){const next=stack[k+1];if(next){snd('tap');select(next.i,next.j);if(k===0)toast('Showing the building behind. Tap again for the next one.');}else select(null);return;}
   }
   const tl = pickTile(x, y);
-  if(S.smallTask?.active&&!huntPaused&&tl&&!tileAt(tl.i,tl.j)){select(null);return;}
   if (!tl || (sel && sel.i === tl.i && sel.j === tl.j)) { select(null); return; }
   select(tl.i, tl.j);
-}
-
-/* ================= small map tasks ================= */
-const huntPanel=document.createElement('div');
-huntPanel.id='smallTask';huntPanel.hidden=true;
-// Compact task tab: tap the icon to collapse it to one small tile.
-huntPanel.innerHTML='<button type="button" class="hunt-icon" aria-label="Hide small task" aria-expanded="true"><canvas width="32" height="32" aria-hidden="true"></canvas><span class="hunt-count" hidden></span></button><button type="button" class="hunt-main"><b>Small tasks</b><small></small></button><button type="button" class="hunt-hint" hidden>Hint</button>';
-document.body.append(huntPanel);
-const huntMain=huntPanel.querySelector('.hunt-main'),huntHint=huntPanel.querySelector('.hunt-hint'),huntIcon=huntPanel.querySelector('.hunt-icon');
-let huntCollapsed=false;try{huntCollapsed=localStorage.getItem('bit-burbs-task-collapsed')==='1';}catch{}
-const huntEffects=[];
-let huntPaused=false,huntLabel='',huntHits=[],huntHintUntil=0,huntRelocateAfter=0;
-function huntAllowed(){return !sheet&&!mg&&!cityRoom&&!placing&&!pickingMove&&!sel&&!starterLocked()&&!document.querySelector('dialog[open]')&&!$('#modal').classList.contains('show');}
-function huntFree(i,j){return Number.isInteger(i)&&Number.isInteger(j)&&inB(i,j)&&!tileAt(i,j)&&!nativeAt(i,j);}
-function huntSuitable(i,j,item){
- if(!huntFree(i,j))return false;
- if(!item||item.group==='wildlife'||item.group==='kangaroo')return true;
- // Lost belongings, litter and domestic cats belong beside developed lots.
- return [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{
-  const t=tileAt(i+dx,j+dy);return t&&t.id!=='native'&&t.id!=='tree';
- });
-}
-function huntPosition(exclude=[],near=null,item=null){
- const focus=near||screenToWorld(W/2,mapCenterY),ox=clamp(Math.round(focus.i??focus.x),0,N-1),oy=clamp(Math.round(focus.j??focus.y),0,N-1);
- const candidates=[];
- for(let j=0;j<N;j++)for(let i=0;i<N;i++){
-  if(!huntSuitable(i,j,item)||exclude.some(t=>Math.hypot(t.i-i,t.j-j)<2))continue;
-  candidates.push({i,j,d:Math.hypot(i-ox,j-oy)});
- }
- if(!candidates.length)return null;
- const nearby=candidates.filter(p=>p.d<=22),pool=nearby.length?nearby:candidates;
- const p=pool[Math.floor(Math.random()*pool.length)];return {i:p.i,j:p.j};
-}
-// Use the same staffed income after restocking as crates and the wheel.
-// A temporary income boost or an empty stock batch shouldn't reprice a search.
-function huntIncome(){return BBCityRewards.cityRate(S);}
-function huntTierLabel(tier){return tier===0?'5 coins/find':Math.round(tier*100)+'% pay';}
-function updateHunt(){
- if(SmallTasks.upgrade(S,huntIncome)){changed();save();}
- huntPanel.hidden=!huntAllowed();
- if(huntPanel.hidden)return;
- const task=S.smallTask?.active,item=task&&SmallTasks.items[task.item];
- const found=task?task.targets.filter(t=>t.found).length:0,total=task?task.targets.length:0;
- const title=task?(huntPaused?'Resume search':task.label):'Small tasks';
- let detail;
- if(task)detail=`${found}/${total} · +${fmtExact(task.reward)}${task.xp?' · '+task.xp+' XP':''}`;
- else{
-  const tier=SmallTasks.tierFor(SmallTasks.doneToday(S));
-  detail=tier===1?'Tap for a new job':'New job · '+huntTierLabel(tier);
- }
- const artKey=[title,detail,huntCollapsed,!!window.CitySprites?.ready(item?.group||SmallTasks.items[SmallTasks.plan(S).item].group)].join('|');
- if(artKey!==huntLabel){huntLabel=artKey;
-  huntMain.firstChild.textContent=title;huntMain.lastChild.textContent=detail;
-  huntPanel.classList.toggle('collapsed',huntCollapsed);
-  huntIcon.setAttribute('aria-expanded',String(!huntCollapsed));
-  huntIcon.setAttribute('aria-label',(huntCollapsed?'Show':'Hide')+' small task'+(task?': '+task.label+', '+found+' of '+total+' found':''));
-  const count=huntIcon.lastChild;count.hidden=!task||!huntCollapsed;count.textContent=found+'/'+total;
-  const c=huntIcon.firstChild.getContext('2d');c.clearRect(0,0,32,32);SmallTasks.draw(c,item||SmallTasks.items[SmallTasks.plan(S).item],0,0,32);
- }
- huntMain.hidden=huntCollapsed;huntHint.hidden=!task||huntPaused||huntCollapsed;
-}
-huntMain.onclick=()=>{
- if(!huntAllowed())return;
- if(S.smallTask?.active){huntPaused=false;const task=S.smallTask.active;toast((task.story||task.label)+' Still looking for: '+task.targets.filter(t=>!t.found).map(t=>SmallTasks.items[t.item].name).join(', ')+'.');}
- else {const positions=[],job=SmallTasks.plan(S);
-  for(let n=0;n<job.count;n++){const p=huntPosition(positions,null,SmallTasks.items[job.variants?.[n%job.variants.length]??job.item]);if(!p){toast('This job needs clear spaces beside roads or buildings. Add a street or free some space nearby.');return;}positions.push(p);}
-  SmallTasks.start(S,positions,huntIncome());huntPaused=false;changed();save();toast(job.story+' Find: '+positions.map((p,n)=>SmallTasks.items[job.variants?.[n%job.variants.length]??job.item].name).join(', ')+'.');}
- updateHunt();
-};
-huntIcon.onclick=()=>{
- huntCollapsed=!huntCollapsed;snd('tap');
- try{localStorage.setItem('bit-burbs-task-collapsed',huntCollapsed?'1':'0');}catch{}
- huntLabel='';updateHunt();
-};
-huntHint.onclick=()=>{
- const task=S.smallTask?.active,t=task?.targets.find(t=>!t.found);if(!t||!huntAllowed())return;
- if(!huntSuitable(t.i,t.j,SmallTasks.items[t.item])){
-  const p=huntPosition(task.targets.filter(other=>other!==t&&!other.found),t,SmallTasks.items[t.item]);
-  if(!p){toast('This item needs a clear space on the map.');return;}
-  t.i=p.i;t.j=p.j;changed();save();
- }
- zoomAnim=null;camAnim=null;
- V.z=.65;
- centerOn(Math.floor(t.i/8)*8+4,Math.floor(t.j/8)*8+4);clampCam();huntHintUntil=0;
- huntHits=[];render();toast('Search this neighbourhood. Zoom in and look around — it may be tucked behind a building, so turn the view or use the eye button.');
-};
-function drawHunt(){
- const fxTime=performance.now();
- for(let n=huntEffects.length-1;n>=0;n--){
-  const fx=huntEffects[n],elapsed=fxTime-fx.start;if(elapsed>850){huntEffects.splice(n,1);continue;}
-  const p=P(fx.i+.5,fx.j+.5),size=Math.max(2,fx.item.size*V.z),lift=Math.sin(elapsed/850*Math.PI)*8*V.z;
-  ctx.save();ctx.globalAlpha=1-elapsed/1000;
-  SmallTasks.draw(ctx,fx.item,p.x-size/2,p.y-size-lift,size,{found:true,time:elapsed,night:lightsOn});ctx.restore();
- }
- if(!huntVisible())return;
- // Targets are drawn in depth order by render(); here they only move off a
- // plot that has since been built on.
- const task=S.smallTask.active,targets=task.targets.filter(t=>!t.found);
- for(const target of targets){
-  if(huntSuitable(target.i,target.j,SmallTasks.items[target.item])||performance.now()<huntRelocateAfter)continue;
-  huntRelocateAfter=performance.now()+1000;
-  const p=huntPosition(targets.filter(t=>t!==target),target,SmallTasks.items[target.item]);if(!p)continue;
-  target.i=p.i;target.j=p.j;changed();save();
- }
-}
-function huntVisible(){
- return !!S.smallTask?.active&&!huntPaused&&!huntPanel.hidden&&!sheet&&!mg&&!cityRoom&&!placing&&!pickingMove&&!sel;
-}
-function drawHuntTarget(target){
- const task=S.smallTask?.active;if(!task||!huntSuitable(target.i,target.j,SmallTasks.items[target.item]))return;
- const c=V.ctx,p=P(target.i+.5,target.j+.5),size=Math.max(2,SmallTasks.items[target.item].size*V.z);
- if(p.x<-size||p.x>W+size||p.y<-size||p.y>H+size)return;
- c.save();
- SmallTasks.draw(c,SmallTasks.items[target.item],p.x-size/2,p.y-size,size,{night:lightsOn});c.restore();
- // Buildings drawn after this point are in front of it.
- huntHits.push({x:p.x,y:p.y-size/2,index:task.targets.indexOf(target),behind:hulls.length});
-}
-function huntOccluded(hit,x,y){
- if(fadedBuildings())return false;
- for(let n=hit.behind??hulls.length;n<hulls.length;n++){
-  const h=hulls[n];
-  if(x>=h.x0&&x<h.x1&&y>=h.y0&&y<=h.y1&&(!h.box||spriteHit(x,y,h.box)))return true;
- }
- return false;
-}
-function tapHunt(x,y){
- if(!huntAllowed())return false;
- // A find hidden behind a building can't be picked through its walls: tap
- // the building instead, or turn the view or use the eye tool to reach it.
- const hit=huntHits.filter(h=>Math.hypot(x-h.x,y-h.y)<=28&&!huntOccluded(h,x,y)).sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
- const task=S.smallTask?.active;if(!hit||!task)return false;
- const target=task.targets[hit.index],result=SmallTasks.collect(S,hit.index);if(!result)return false;
- huntEffects.push({i:target.i,j:target.j,item:SmallTasks.items[target.item],start:performance.now()});
- huntHits=huntHits.filter(h=>h.index!==hit.index);
- if(result.reward){
-  if(result.xp)addXP(result.xp);
-  dailyAction('smallTasks');popup(target.i,target.j,'+'+fmtExact(result.reward)+' coins','#ffda78');
-  const done=SmallTasks.doneToday(S),tier=SmallTasks.tierFor(done);
-  const notice=tier!==SmallTasks.tierFor(done-1)?' Full rewards return at 6 pm Brisbane time.':'';
-  toast('Job done! +'+fmtExact(result.reward)+' coins'+(result.xp?' · +'+result.xp+' XP':'')+(result.bonus?' · +'+result.bonus.label:'')+'.'+notice);
- }
- else {popup(target.i,target.j,result.found+'/'+result.total,'#ffda78');toast(task.label+' · '+result.found+'/'+result.total);}
- changed();save();updateHunt();return true;
 }
 
 /* ================= icons (shared) ================= */
@@ -17014,7 +16848,7 @@ function runFrame(t) {
   if (mg === 'dice') drawBoard(); else if (mg === 'wheel') drawWheel(); else if (mg === 'crates') drawChestScene();
   drawFx();
   uiAcc += dt;
-  if (uiAcc > .25 || hudDirty) { uiAcc = 0; hudDirty=false; updateHunt(); paintNewIcons(); updateHUD(); checkDaily(); showDaily(); renderCard(false); renderSheet(false); showBagNotice(); tutTick(); updateDiceUI(); updateWheelUI(); updateCrateUI(); updateMarketUI(); if (pendingLevel && !$('#modal').classList.contains('show')) showLevel(); }
+  if (uiAcc > .25 || hudDirty) { uiAcc = 0; hudDirty=false; paintNewIcons(); updateHUD(); checkDaily(); showDaily(); renderCard(false); renderSheet(false); showBagNotice(); tutTick(); updateDiceUI(); updateWheelUI(); updateCrateUI(); updateMarketUI(); if (pendingLevel && !$('#modal').classList.contains('show')) showLevel(); }
   // Routine autosaves space out as the save grows (a massive city's save is
   // a long frame); changes still save within a second, and backgrounding saves.
   saveAcc += dt; if (saveAcc > routineSaveInterval() || (dirty && saveAcc > 1)) { saveAcc = 0; dirty = false; save(); }
@@ -17261,6 +17095,9 @@ S.tutDone=true;
 S.firstRun=false;
 delete S.travelPending;
 delete S.tutorialTown;
+// Small map tasks were retired; drop their saved progress.
+delete S.smallTask;
+try{localStorage.removeItem('bit-burbs-task-collapsed');}catch{}
 // Reindex saved towns before footprint reconciliation reads their anchors.
 if (S.tiles.length !== N * N) {
   const oldSize = Math.sqrt(S.tiles.length);
