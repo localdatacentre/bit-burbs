@@ -752,9 +752,11 @@ def check_email_link_entry(browser, base):
     for action, fragment, heading, field in [
         ("verify", "verifyEmail", "Verify your email", "Password"),
         ("reset", "resetPassword", "Choose a new password", "New password"),
+        ("verifyCode", None, "Enter verification code", "Password"),
     ]:
-        with browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True,
-                                 has_touch=True, service_workers="block") as context:
+        mobile = fragment is not None
+        with browser.new_context(viewport={"width": 390 if mobile else 1366, "height": 844}, is_mobile=mobile,
+                                 has_touch=mobile, service_workers="block") as context:
             page = context.new_page()
             page.set_default_timeout(5000)
             token = "ab" * 32
@@ -776,9 +778,13 @@ def check_email_link_entry(browser, base):
                 if route.request.url.endswith("/player-account"):
                     calls.append(request)
                     if request == "capabilities":
-                        data = {"emailAccounts": True, "signIn": True}
+                        data = {"emailAccounts": True, "signIn": True, "verificationCodes": True}
                     else:
-                        assert request == action and body["token"] == token
+                        assert request == action
+                        if action == "verifyCode":
+                            assert body["name"] == "mailfixture" and body["code"] == "012345"
+                        else:
+                            assert body["token"] == token
                         if body["password"] == password:
                             data = {"name": "mailfixture", "code": code, "expires": int(time() * 1000) + 3600000}
                         else:
@@ -791,8 +797,13 @@ def check_email_link_entry(browser, base):
             page.route("https://**/*", lambda route: route.abort())
             page.route("**/api/player-account", respond)
             page.route("**/api/live-city", respond)
-            page.goto(base + "/#" + fragment + "=" + token, wait_until="domcontentloaded")
+            page.goto(base + ("/#" + fragment + "=" + token if fragment else "/"), wait_until="domcontentloaded")
             dialog = page.locator("dialog[open]")
+            if action == "verifyCode":
+                page.get_by_role("button", name="Load game", exact=True).click()
+                dialog.get_by_role("button", name="Enter verification code", exact=True).click()
+                dialog.get_by_label("Username", exact=True).fill("MailFixture")
+                dialog.get_by_label("Six-digit verification code").fill("012345")
             dialog.get_by_role("heading", name=heading, exact=True).wait_for()
             assert action not in calls and not city_opens
             assert not page.locator("body.city-ready").count()
@@ -802,11 +813,11 @@ def check_email_link_entry(browser, base):
                 page.wait_for_function("""document.querySelector('dialog[open] [role=status]').textContent.includes('Link or password is incorrect.')""")
                 assert not city_opens and not page.locator("body.city-ready").count()
             dialog.get_by_label(field).fill(password)
-            dialog.locator("button[type=submit]").tap()
+            dialog.locator("button[type=submit]").click()
             page.locator("body.city-ready").wait_for(state="attached")
             assert city_opens == [("mailfixture", code)]
             assert calls.count(action) == (2 if action == "verify" else 1)
-    print("Email verification and password reset links open directly on mobile and finish through the verified city gate", flush=True)
+    print("Email links on mobile and a code typed on a laptop open the verified city", flush=True)
 
 
 def check_beta_account_entry(browser, base):
