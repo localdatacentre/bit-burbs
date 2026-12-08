@@ -39,7 +39,7 @@ const game = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const slice = (start,end) => game.slice(game.indexOf(start),game.indexOf(end,game.indexOf(start)+1));
 vm.runInContext(slice('function utilityAmount(', 'function cityNeedsStats(') +
   slice('function cityNeedsHTML(', "$('#advisor').addEventListener("), browser);
-Object.assign(browser, {cityIssues:()=>[], head:()=>'', fmt:String, pendingOwnerGifts:[]});
+Object.assign(browser, {cityIssues:()=>[], head:(_,summary)=>'<p>'+summary+'</p>', fmt:String, fmtExact:n=>n.toLocaleString('en-AU'), pendingOwnerGifts:[]});
 for (const [demand,supply, ,status] of cases.slice(0,-2)) {
   const snapshot = Object.freeze({powerDemand:demand,powerSupply:supply,waterDemand:0,waterSupply:40,
     residents:12,employed:9,unemployed:3,availableJobs:0,freeHomeSpaces:2});
@@ -54,6 +54,31 @@ for (const [demand,supply, ,status] of cases.slice(0,-2)) {
   if (state) assert(power.includes('data-state="'+state+'"'), status);
   assert.equal(markup.includes('data-act="buildUtilities"'), demand > supply);
 }
+// Both sides of the labour market use the live counts, independently of building faults.
+const city={residents:2496,capacity:2496,employed:1845,unemployed:651,availableJobs:0,freeHomeSpaces:0,
+  powerDemand:2074,powerSupply:2261,waterDemand:1834,waterSupply:2066};
+browser.cityNeedsStats=()=>city;
+for(const [unemployed,vacancies,warning] of [
+  [651,0,'651 people need a job'],[0,651,'651 jobs need workers'],
+  [1,0,'1 person needs a job'],[0,1,'1 job needs a worker'],
+  [2,3,'2 people need a job · 3 jobs need workers'],[10001,0,'10,001 people need a job']
+]){
+  Object.assign(city,{unemployed,availableJobs:vacancies});
+  const markup=browser.cityNeedsHTML();
+  assert(markup.includes('<p>Jobs need attention</p>'));
+  assert(markup.includes('data-state="workforce-shortage"><div class="need-meter-head"><dt>Jobs</dt>'));
+  assert(markup.includes('<div class="micro need-note">'+warning+'</div>'));
+  assert(markup.includes('<div class="need-item workforce-warning">'+warning+'</div>'));
+  assert(!markup.includes('need-clear')&&!markup.includes('All clear'));
+}
+browser.cityIssues=()=>[{b:{d:{name:'Bakery'},i:5,j:8},reason:'workers',rank:1}];
+assert.match(browser.cityNeedsHTML(),/class="grow workforce-warning">Bakery needs workers/);
+assert(browser.cityNeedsHTML().includes('data-act="locateNeed"'));
+Object.assign(city,{unemployed:0,availableJobs:0,employed:2496});
+browser.cityIssues=()=>[];
+const healthy=browser.cityNeedsHTML();
+assert(healthy.includes('All clear')&&healthy.includes('Every building is running'));
+assert(!healthy.includes('workforce-warning')&&!healthy.includes('workforce-shortage'));
 assert.equal(browser.buildingDemandText(1,10), 'Power 0.1 units · Water 1 unit');
 assert.equal(browser.buildingSupplyText(0,60), 'Water supply 6 units');
 assert.equal(browser.buildingSupplyText(10,60), 'Power supply 1 unit · Water supply 6 units');

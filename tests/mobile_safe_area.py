@@ -220,6 +220,19 @@ def check_layout(page, base, viewport, insets):
     assert 0 <= notice["x"] - (advisor["x"] + advisor["width"]) <= 24, (advisor, notice)
     assert notice["y"] < advisor["y"] + advisor["height"] and notice["y"] + notice["height"] > advisor["y"], (advisor, notice)
     assert notice["x"] + notice["width"] <= map_tools["x"] + 1, (map_tools, notice)
+    if width == 320:
+        page.locator("#advisor").tap()
+        needs = page.locator("#card .need-list")
+        needs.scroll_into_view_if_needed()
+        # Keep the first line readable even when the panel and the list both scroll.
+        assert needs.evaluate("""el => {
+            const row = el.firstElementChild;
+            const list = el.getBoundingClientRect();
+            const card = el.closest('#card').getBoundingClientRect();
+            const visible = Math.min(list.bottom, card.bottom) - Math.max(list.top, card.top);
+            return row && visible >= parseFloat(getComputedStyle(row).fontSize);
+        }""")
+        page.locator('#card [data-act="closeCard"]').tap()
     wallets = {
         "Build": ["cash", "deed"],
         "Tasks": ["crateVoucher", "dosh"],

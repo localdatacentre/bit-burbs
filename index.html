@@ -2580,7 +2580,7 @@ body.sheet-open #coach,body:has(#mg.show) #coach,body:has(#modal.show) #coach{
 #card.balanced .section-label{color:var(--p-gold);font:10px/1.4 Silkscreen,monospace}
 #card.balanced .compact-link{min-width:58px}
 
-#card.balanced .need-list{overflow-y:auto;min-height:0}#advisor.pixel-btn{min-height:38px!important}
+#card.balanced .need-list{overflow-y:auto;min-height:2em}#advisor.pixel-btn{min-height:38px!important}
 </style>
 <style>
 #hud .chips{grid-template-columns:repeat(5,minmax(0,1fr))!important}
@@ -2634,6 +2634,10 @@ body.sheet-open #fpsCounter,body:has(#mg.show) #fpsCounter,body:has(#modal.show)
 #card .need-meter[data-state="short"] dd,#card .need-meter[data-state="short"] .need-note{color:#ffbb85}
 #card .need-meter[data-state="idle"] dd{color:#8a99b3}
 #card .need-note{color:#aab6cb}
+#card .need-meter[data-state="workforce-shortage"] .need-bar i{background-color:var(--red)}
+#card .need-meter[data-state="workforce-shortage"] dd,
+#card .need-meter[data-state="workforce-shortage"] .need-note,
+#card .workforce-warning{color:var(--red)}
 #card .need-clear{color:#8fd47c}
 #card .city-overview dd{margin:0}
 #card .city-overview .grid-status{display:block;margin-top:2px}
@@ -14070,6 +14074,10 @@ function cityNeedsHTML(){
   const needsUtility=city.powerDemand>city.powerSupply||city.waterDemand>city.waterSupply;
   const homes=city.capacity>0?city.residents/city.capacity:0;
   const jobs=city.employed+city.availableJobs;
+  const workforceWarnings=[];
+  if(city.unemployed>0)workforceWarnings.push(fmtExact(city.unemployed)+(city.unemployed===1?' person needs a job':' people need a job'));
+  if(city.availableJobs>0)workforceWarnings.push(fmtExact(city.availableJobs)+(city.availableJobs===1?' job needs a worker':' jobs need workers'));
+  const workforceNote=workforceWarnings.join(' · ');
   const meters=
     utilityMeter('Power','power',city.powerDemand,city.powerSupply)+
     utilityMeter('Water','water',city.waterDemand,city.waterSupply)+
@@ -14077,14 +14085,14 @@ function cityNeedsHTML(){
       city.capacity===0?'No homes built yet':city.freeHomeSpaces>0?fmt(city.freeHomeSpaces)+' empty homes':'Homes are full · build more to grow',
       city.capacity===0?'idle':homes>=.9?'tight':'ok')+
     needMeter('Jobs',jobs>0?city.employed/jobs:0,fmt(city.employed)+' / '+fmt(jobs)+' filled',
-      city.unemployed>0?fmt(city.unemployed)+' '+(city.unemployed===1?'person needs':'people need')+' a job':
-        city.availableJobs>0?'Everyone works · '+fmt(city.availableJobs)+' open '+(city.availableJobs===1?'job':'jobs'):'Everyone works',
-      city.unemployed>0?'tight':jobs===0?'idle':'ok');
-  const list=issues.map(({b,reason,rank})=>
-    '<div class="need-item preview-row"><b class="grow">'+b.d.name+' needs '+reason+'</b>'+
+      workforceNote||(jobs===0?'No jobs yet':'Everyone works'),
+      workforceNote?'workforce-shortage':jobs===0?'idle':'ok');
+  const workforceRow=workforceNote?'<div class="need-item workforce-warning">'+workforceNote+'</div>':'';
+  const list=workforceRow+issues.map(({b,reason,rank})=>
+    '<div class="need-item preview-row"><b class="grow'+(reason==='workers'?' workforce-warning':'')+'">'+b.d.name+' needs '+reason+'</b>'+
     '<button class="pixel-btn pb compact-link" data-act="'+(rank===2?'needsRestock':'locateNeed')+'" data-i="'+b.i+'" data-j="'+b.j+'">'+(rank===2?'Restock':'Locate')+'</button></div>').join('');
   const summary=issues.length?issues.length+(issues.length===1?' building needs':' buildings need')+' help':
-    needsUtility?'Running short':'All clear';
+    needsUtility?'Running short':workforceNote?'Jobs need attention':'All clear';
   return head('City needs',summary)+
     (pendingOwnerGifts.length?'<button class="pixel-btn pb" data-act="viewMayorGift">A gift for the mayor</button>':'')+
     '<div class="inset"><dl class="need-meters">'+meters+'</dl></div>'+
