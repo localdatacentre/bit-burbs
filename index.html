@@ -24,7 +24,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="preload" as="script" href="./economy-core.js?v=parcel11">
 <link rel="preload" as="script" href="./daily-task-core.js?v=no-small-tasks1">
 <link rel="preload" as="script" href="./daily-task-session.js">
-<link rel="preload" as="style" href="./page-shell.css?v=home-theme4">
+<link rel="preload" as="style" href="./page-shell.css?v=restock-mint1">
 <style>
 /* Legacy renderer styles isolated; new design is in pocket-ui.css. */
 @layer legacy {
@@ -2850,7 +2850,7 @@ body,button,input,select,textarea{font-family:'VT323',monospace}
 #mgPanel .wheel-content > *{flex-shrink:0;max-width:100%}
 #mgPanel .mg-page-foot{flex:none;height:env(safe-area-inset-bottom,0px);background:var(--wheel-face)}
 </style>
-<link rel="stylesheet" href="./page-shell.css?v=home-theme4">
+<link rel="stylesheet" href="./page-shell.css?v=restock-mint1">
 <style>
 .city-exchange-room { position:fixed; inset:0; box-sizing:border-box; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); overflow:hidden; background:#171b28; }
 .city-exchange-room[data-room=shop] { background:#102b20; }
@@ -3048,7 +3048,7 @@ setMenuMayor(hasMayor?rememberedMayor:'');
    li.append(head,ul);return li;
  }
  try{
-   const res=await fetch('./updates.json?v=4',{cache:'no-cache'});
+   const res=await fetch('./updates.json?v=stock1',{cache:'no-cache'});
    const updates=(await res.json()).updates||[];
    list.replaceChildren(...updates.map((u,i)=>entry(u,i>=shown)));
    if(updates.length>shown){
@@ -3136,7 +3136,7 @@ function cityFailed(message){
   <div class="cpmbar">
     <b id="cpmLbl"><span class="stat-value" id="cpmValue">0</span> <span class="stat-unit">coins/min</span></b>
     <div class="stock-actions">
-      <button class="pixel-btn rsall" id="rsAll" disabled>All stocked</button>
+      <button class="pixel-btn rsall" id="rsAll" aria-label="Restock businesses">Restock</button>
       <button class="pixel-btn rush" id="rushAll" disabled>No deliveries to rush</button>
     </div>
   </div>
@@ -3147,7 +3147,7 @@ function cityFailed(message){
 
     <div class="chip" aria-label="Wheel tickets"><canvas data-icon="ticket" width="56" height="56" style="width:18px;height:18px" aria-hidden="true"></canvas><span id="tix">0</span></div>
     <div class="chip" aria-label="Crate vouchers"><canvas data-icon="crateVoucher" width="56" height="56" aria-hidden="true"></canvas><span id="crateVoucherCount">0</span></div>
-    <button type="button" id="voucherChip" class="chip" aria-label="Restock vouchers"><canvas data-icon="voucher" width="56" height="56" aria-hidden="true"></canvas><span id="voucherCount">0</span></button>
+    <button type="button" id="voucherChip" class="chip" aria-label="Restock vouchers" title="Open restock menu"><canvas data-icon="voucher" width="56" height="56" aria-hidden="true"></canvas><span id="voucherCount">0</span></button>
   </div>
 </header>
 
@@ -8756,7 +8756,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=home-theme4"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
+<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=restock-mint1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
 <script>
 (async () => {
 'use strict';
@@ -13629,12 +13629,7 @@ const cityClockFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', mi
 function updateHUD() {
   if(sheet==='settings')updateSettingsProfile();
   if(sheet||mg||cityRoom)return;
-  const restockButton=$('#rsAll');
-  setText(restockButton,'restock');
   const stockTime=now();
-  const restockAvailable=D.list.some(b=>needsRestock(b,stockTime));
-  setHUDAttribute(restockButton,'aria-label',restockAvailable?'Restock businesses':'No businesses need restocking');
-  if(restockButton.disabled!==!restockAvailable)restockButton.disabled=!restockAvailable;
   const rushButton = $('#rushAll'), rushPrice = pendingRushCost(stockTime);
   if(rushButton.dataset.cost!==String(rushPrice)){
     rushButton.dataset.cost=rushPrice;
@@ -13896,10 +13891,10 @@ function refreshPanelMarkup(panel, html) {
     }
   }
   function samePanelControl(current, fresh) {
-    if (current.nodeName === 'CANVAS') return current.dataset.icon === fresh.dataset.icon;
+    if (current.nodeName === 'CANVAS') return current.dataset.icon === fresh.dataset.icon && current.dataset.prev === fresh.dataset.prev;
     if (current.nodeName !== 'BUTTON') return true;
     // A changed item, plot or quote is a different action, even in the same row.
-    const identity = ['act','depot','k','key','id','i','j','index','cost','fee','voucher'];
+    const identity = ['act','depot','k','key','id','i','j','index','cost','fee','voucher','quote','eta'];
     return identity.every(key => current.dataset[key] === fresh.dataset[key]);
   }
   syncChildren(panel, next.content);
@@ -14074,9 +14069,13 @@ function businessPanel(b){
   const order=ensureProds(t)[0], rush=order.o?rushCost(t,0,tn):0;
   const stockRatio=Math.max(0,Math.min(1,(order.s-tn)/stockDuration(t)));
   const state=order.o?'Arrives in '+mmss(Math.max(0,order.o-tn)):blocked||(filled?Math.ceil(stockRatio*100)+'% stock · '+mmss(Math.max(0,order.s-tn))+' left':'Out of stock');
-  const cost=S.restockVouchers>0?0:restockCost([b],tn);
+  const cost=restockCost([b],tn);
   const coin=n=>fmt(n)+' <canvas data-icon="cash" width="32" height="32" aria-label="coins"></canvas>';
-  const buyLabel=missing&&!blocked?(cost?'Restock '+coin(cost):'Use voucher'):(waiting?'In transit':blocked?'Restock':'Stocked');
+  const canRestock=missing&&!blocked;
+  const buyLabel=canRestock?'Restock '+coin(cost):waiting?'In transit':blocked?'Restock':'Stocked';
+  const voucherButton=canRestock&&S.restockVouchers>0
+    ? '<button class="pixel-btn pb" data-act="businessStock" data-voucher="true" data-fee="0"><canvas data-icon="voucher" width="32" height="32" aria-label="Restock voucher"></canvas> Use 1</button>'
+    : '';
   const gauge=Array.from({length:20},(_,i)=>'<i class="'+(stockRatio>i/20?'on':'')+'"></i>').join('');
   const upgrade=upCost(d,L),max=L>=UP_MAX;
   const price=max?'Max level':'Upgrade '+coin(upgrade.coins)+(upgrade.deeds?' + '+upgrade.deeds+' <canvas data-icon="deed" width="32" height="32" aria-label="deeds"></canvas>':'');
@@ -14085,7 +14084,7 @@ function businessPanel(b){
     '<div class="inset"><b>'+b.employees+' / '+b.jobCapacity+'</b><small>Workers</small></div></div>'+
     '<div class="preview-row"><div class="grow"><b class="strong">'+state+'</b><div class="strip stock-pixels" role="progressbar" aria-label="Remaining stock" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.ceil(stockRatio*100)+'">'+gauge+'</div></div>'+
     (order.o?'<button class="pixel-btn pb rush grow" data-act="rush" data-k="0" data-cost="'+rush+'" '+(!rush||S.stars<rush?'disabled':'')+'>'+stockPriceLabel('Rush',rush)+'</button>':
-      '<button class="pixel-btn pb grow" data-act="businessStock" data-voucher="'+(cost===0 && missing && S.restockVouchers>0)+'" data-fee="'+cost+'" '+(blocked||!missing||S.cash<cost?'disabled':'')+'>'+buyLabel+'</button>')+'</div>'+
+      '<button class="pixel-btn pb grow" data-act="businessStock" data-voucher="false" data-fee="'+cost+'" '+(blocked||!missing||S.cash<cost?'disabled':'')+'>'+buyLabel+'</button>')+voucherButton+'</div>'+
     '<div class="preview-row"><button class="pixel-btn pb gold buy grow" data-act="upgrade" '+(max||S.cash<upgrade.coins||S.deeds<upgrade.deeds?'disabled':'')+'>'+price+'</button>'+
     '<button class="pixel-btn pb secondary" data-act="manageProperty">Manage</button></div>'+
     (max?'':'<span class="micro">Level '+(L+1)+' · +'+pct+'% sales rate</span>');
@@ -14185,13 +14184,17 @@ function animateTo(wx, wy) { const r = rotXY(wx, wy); camAnim = { sx: V.cx, sy: 
 /* ================= sheets: build + tasks ================= */
 let sheet = null, sheetKeyVal = '', buildTab = 'homes', buildTarget = null, resetArm = false, taskTab = 'tasks';
 const sheetEl = $('#sheet'), sheetBody = $('#sheetBody'), scrim = $('#scrim');
+const DEPOT_PAGE_SIZE=30;
+let depotTab=null, depotRowLimit=DEPOT_PAGE_SIZE, depotUseVouchers=true, depotRenderSecond=-1;
 function syncPageChrome(view) {
   if (view) document.body.dataset.menuPage = view;
   else delete document.body.dataset.menuPage;
   if ($('#toast').classList.contains('show')) positionToast();
   updateBrowserTint();
 }
-function openSheet(name) { if(starterLocked()&&name!=='settings'){starterGate();return;} cityNeedsOpen=false;$('#advisor').setAttribute('aria-expanded','false');managingProperty=false;pickingMove=false; snd('open'); document.body.classList.add('sheet-open'); $('#coach').classList.remove('show'); document.body.classList.remove('tut-on'); setHL(null); closeMg(); sheet = name; resetArm = false; pinkArm = false; card.classList.remove('show'); renderSheet(true); sheetEl.classList.add('open'); scrim.classList.add('open'); syncPageChrome(name); }
+function openSheet(name) { if(starterLocked()&&name!=='settings'){starterGate();return;}
+  if(name==='depot'){depotTab=null;depotRowLimit=DEPOT_PAGE_SIZE;sheetBody.scrollTop=0;}
+  cityNeedsOpen=false;$('#advisor').setAttribute('aria-expanded','false');managingProperty=false;pickingMove=false; snd('open'); document.body.classList.add('sheet-open'); $('#coach').classList.remove('show'); document.body.classList.remove('tut-on'); setHL(null); closeMg(); sheet = name; resetArm = false; pinkArm = false; card.classList.remove('show'); renderSheet(true); sheetEl.classList.add('open'); scrim.classList.add('open'); syncPageChrome(name); }
 let menuSheetTrigger=null;
 function openMenuSettings(section,trigger){
   menuSheetTrigger=trigger;cityMenu.hidden=true;openSheet('settings');
@@ -14263,6 +14266,11 @@ function updateSheetHeader(){
 function renderSheet(force) {
   if (!sheet) return;
   updateSheetHeader();
+  if(sheet==='depot'){
+    const second=Math.floor(now()/1000);
+    if(!force && second===depotRenderSecond)return;
+    depotRenderSecond=second;
+  }
   const owned=sheet==='build'?ownedBuildingCounts():null;
   const k = sheetKey(owned); if (!force && k === sheetKeyVal) return; sheetKeyVal = k;
   document.getElementById('sheet').dataset.view = sheet;
@@ -14273,6 +14281,12 @@ function renderSheet(force) {
   const schedule=sheetBody.querySelector('[data-login-schedule]');
   if(showLoginSchedule&&schedule)schedule.open=true;
   if (sheet === 'build' || sheet === 'bag') drawPreviews();
+  if(sheet==='depot'){
+    for(const canvas of sheetBody.querySelectorAll('canvas[data-prev]:not([data-p])')){
+      previewInto(canvas,canvas.dataset.prev);
+      canvas.dataset.p='1';
+    }
+  }
   paintNewIcons();
   if(sheet==='settings')updateSettingsProfile();
   if(sheet==='build' && S.tut && !mg){
@@ -14285,7 +14299,8 @@ function renderSheet(force) {
     }
   }
 }
-$('#voucherChip').addEventListener('click',()=>{placing=null;openItemBag(true);});
+function openRestockMenu(){ placing=null; openSheet('depot'); }
+$('#voucherChip').addEventListener('click',openRestockMenu);
 function openItemBag(showVouchers=false) {
   choosingVoucher = showVouchers && S.restockVouchers>0;
   buildTarget = null;
@@ -14726,7 +14741,7 @@ function settingsHTML() {
 sheetEl.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act;
   if(a==='playerFeedback'){showFeedback();return;}
-  if(a==='starterQuickGuide'){starterDialog('a quick rundown','<p>Build homes for workers, connect roads, and supply power and water. Restock businesses using the blue button to earn coins; use dosh to rush deliveries with the gold button.</p><p>Daily tasks, crates and the Lucky Wheel offer extra rewards. Need help? Open Settings → Feedback.</p>','close',async d=>{d.close();d.remove();});return;}
+  if(a==='starterQuickGuide'){starterDialog('a quick rundown','<p>Build homes for workers, connect roads, and supply power and water. Use Restock to order stock with coins or vouchers. Use Rush to finish deliveries early with Dosh.</p><p>Daily tasks, crates and the Lucky Wheel offer extra rewards. Need help? Open Settings → Feedback.</p>','close',async d=>{d.close();d.remove();});return;}
   if(a==='mainMenu'){closeSheet();cityMenu.hidden=false;menuStatus.textContent='';launchCity.focus();return;}
   if(a==='saveCityNow'&&namedPlay){void manualCitySave(toast);return;}
   if(a==='emailReset'&&namedPlay&&emailAccountsAvailable){
@@ -15671,19 +15686,29 @@ function pendingRushCost(tn,orders) {
     if (!isBiz(b.d) || !b.t.pr) continue;
     b.t.pr.forEach((p,k) => {
       if (p.o > tn) {
-        if(orders)orders.push([b.t,p,k]);
+        if(orders)orders.push([b.t,p,k,b.j*N+b.i]);
         cost += rushCost(b.t,k,tn);
       }
     });
   }
   return cost ? Math.max(1,Math.round(cost*.75)) : 0;
 }
-function rushAll(quoted) {
+function rushOrderQuote(orders,tn) {
+  return orders.map(([tile,p,k,key])=>[key,k,p.o,rushCost(tile,k,tn)].join(':')).join(',');
+}
+function pendingRushQuote(tn) {
+  const orders=[];
+  const cost=pendingRushCost(tn,orders);
+  return {cost,quote:rushOrderQuote(orders,tn)};
+}
+function rushAll(quoted,expectedQuote=null) {
   const tn=now(),orders=[],cost=pendingRushCost(tn,orders);
-  if (!cost || quoted !== cost || S.stars < cost) { updateHUD(); return; }
+  if (!cost || quoted!==cost || S.stars<cost || (expectedQuote!==null && expectedQuote!==rushOrderQuote(orders,tn))) {
+    updateHUD();renderSheet(true);return false;
+  }
   S.stars -= cost;
   for (const [t,p,k] of orders) rushDelivery(t,p,k,tn);
-  snd('confirm'); changed(); save(); updateHUD(); renderCard(true);
+  snd('confirm'); changed(); save(); updateHUD(); renderCard(true);return true;
 }
 function rushProd(i,j,k,quoted){
   const t=tileAt(i,j), p=t?.pr?.[k], tn=now();
@@ -15705,71 +15730,136 @@ function deliverProduct(t,p,k,tn){
   track(DEFS[t.id].type==='ind'?'industry':'collect',1);
 }
 const bizAcc = new Map(); let bizPopT = 0;
-function depotPlan(tn, onlyKey=null, voucherOnly=false) {
+function depotPlan(tn, onlyKey=null, useVouchers=false) {
   const queue=[];
   let stocked=0,arriving=0;
   for(const b of D.list){
     if(!isBiz(b.d)||!b.workers||whyNot(b))continue;
-    const active=ensureProds(b.t).slice(0,b.workers);
-    const empty=active.map((p,k)=>({p,k})).filter(({p})=>!p.o&&p.s<=tn);
-    if(active.some(p=>p.o))arriving++;
-    if(active.every(p=>p.s>tn))stocked++;
-    if(empty.length && (onlyKey===null||onlyKey===b.j*N+b.i))queue.push({b,empty});
+    const product=ensureProds(b.t)[0];
+    if(product.o){arriving++;continue;}
+    if(product.s>tn){stocked++;continue;}
+    const key=b.j*N+b.i;
+    if(onlyKey===null||onlyKey===key)queue.push({b,key,price:productRestockCost(b.t,0),free:false});
   }
-  let fee=0;const selected=[];
-  for(const order of queue){
-    const free=voucherOnly && onlyKey!==null && S.restockVouchers>0;
-    if(voucherOnly && !free)continue;
-    const price=free?0:order.empty.reduce((sum,{k})=>sum+productRestockCost(order.b.t,k),0);
 
-    fee+=price;selected.push({...order,free});
-  }
-  return {queue,selected,fee,stocked,arriving};
+  const voucherLimit=useVouchers?Math.max(0,Math.floor(S.restockVouchers||0)):0;
+  const covered=voucherLimit?queue.filter(order=>order.price>0)
+    .sort((a,b)=>b.price-a.price||a.key-b.key).slice(0,voucherLimit):[];
+  for(const order of covered)order.free=true;
+  // An individual voucher button must never fall back to charging coins.
+  const selected=onlyKey!==null&&useVouchers?covered:queue;
+  const fullPrice=selected.reduce((sum,order)=>sum+order.price,0);
+  const savings=covered.reduce((sum,order)=>sum+order.price,0);
+  const quote=selected.map(order=>[order.key,order.price,Number(order.free)].join(':')).join(',');
+  return {queue,selected,stocked,arriving,fullPrice,savings,voucherCount:covered.length,fee:fullPrice-savings,quote};
 }
-function manualRestock(quoted,onlyKey=null,voucherOnly=false){
+function manualRestock(quoted,onlyKey=null,useVouchers=false,expectedQuote=null){
   derive();
-  const tn=now(),plan=depotPlan(tn,onlyKey,voucherOnly);
-  if(voucherOnly && (!plan.selected.length || !plan.selected[0].free)){
-    toast('No voucher used. Check which businesses need stock.');return false;
+  const tn=now(),plan=depotPlan(tn,onlyKey,useVouchers);
+  if(plan.fee!==quoted || (expectedQuote!==null && plan.quote!==expectedQuote)){
+    toast('Stock changed. Check the updated order and tap again.');renderSheet(true);return false;
   }
-  if(!plan.selected.length){toast('No affordable restocks ready. Check the business list.');return false;}
+  if(!plan.selected.length){
+    toast(onlyKey!==null&&useVouchers?'No voucher used. Check which businesses need stock.':'No businesses are ready to restock.');
+    return false;
+  }
   if(plan.fee>S.cash){toast(coinShortfall(plan.fee,'The full restock'));return false;}
-  if(plan.fee!==quoted){toast('Stock changed. Check the updated price and tap again.');return false;}
   S.cash-=plan.fee;
-  for(const {b,empty,free} of plan.selected){
-    if(free)S.restockVouchers--;labRestock(b.t);
+  if(plan.voucherCount)S.restockVouchers-=plan.voucherCount;
+  for(const {b} of plan.selected){
     ensureProds(b.t)[0].o=tn+orderTime(b.t);
+    labRestock(b.t);
   }
   track('restock',plan.selected.length);
   snd('restock');changed();save();updateHUD();renderCard(true);renderSheet(true);
   toast(plan.selected.length===1?'Order placed · '+mmss(orderTime(plan.selected[0].b.t))+(plan.selected[0].free?' · voucher used':''):'Orders placed for '+plan.selected.length+' businesses.');
   return true;
 }
-function depotHTML(){
-  const tn=now(),plan=depotPlan(tn);
-  const button=(key,fee,label,disabled=false)=>'<button class="pixel-btn pb" data-depot="restock" data-key="'+key+'" data-fee="'+fee+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
-  let html='<div class="sect"><h3>Restock businesses</h3><p>Order a full batch. Wait for delivery or rush with dosh.</p>'+
-    '<p>'+plan.stocked+' stocked · '+plan.queue.length+' need stock</p>'+
-    button('all',plan.fee,'Restock '+plan.selected.length+' businesses · '+fmtExact(plan.fee)+' coins',!plan.selected.length||plan.fee>S.cash)+
-    '<p>'+(S.restockVouchers||0)+' vouchers · each covers one business.</p></div>';
-  for(const b of D.list.filter(b=>isBiz(b.d))){
-    const blocked=whyNot(b)||(!b.workers?'Needs residents to staff it.':'');
-    const arrival=ensureProds(b.t)[0].o, pending=arrival>tn;
-    const key=b.j*N+b.i;
-    const empty=!blocked && b.workers>0 && missingStock(b,tn).length>0;
-    const price=empty?restockCost([b],tn):0;
-    const voucher=empty && S.restockVouchers>0?'<button class="pixel-btn pb" data-depot="voucher" data-key="'+key+'">Use 1 voucher</button>':'';
-    html+='<div class="sect"><h3>'+b.d.name+'</h3><p>'+ (blocked|| (empty?productName(b.t.id)+' · '+mmss(orderTime(b.t))+' to restock':pending?productName(b.t.id)+' arrives in '+mmss(arrival-tn):productName(b.t.id)+' · stocked and selling'))+'</p>'+
-      (empty?'<div class="row">'+button(key,price,'Restock · '+fmtExact(price)+' coins',S.cash<price)+voucher+'</div>':pending?'<button class="pixel-btn pb rush" data-depot="rush" data-key="'+key+'" data-cost="'+rushCost(b.t,0,tn)+'" '+(S.stars<rushCost(b.t,0,tn)?'disabled':'')+'>'+stockPriceLabel('Rush',rushCost(b.t,0,tn))+'</button>':'')+'</div>';
-  }
-  if(!D.list.some(b=>isBiz(b.d)))html+='<p>Build a business, connect utilities and move residents in to get started.</p>';
-  return html;
+function depotMoney(icon, amount) {
+  const labels={cash:'Coins',dosh:'Dosh',voucher:'Restock voucher'};
+  return `<span class="restock-money"><canvas data-icon="${icon}" width="48" height="48" class="restock-sprite" role="img" aria-label="${labels[icon]}"></canvas>${amount}</span>`;
 }
-document.addEventListener('click',e=>{
-  const btn=e.target.closest('[data-depot]');if(!btn)return;
-  if(btn.dataset.depot==='rush'){const key=+btn.dataset.key;rushProd(key%N,Math.floor(key/N),0,+btn.dataset.cost);renderSheet(true);return;}
-  if(btn.dataset.depot==='voucher')manualRestock(0,+btn.dataset.key,true);
-  if(btn.dataset.depot==='restock')manualRestock(+btn.dataset.fee,btn.dataset.key==='all'?null:+btn.dataset.key);
+function depotCard(row,tn) {
+  const {b,product,blocked,order,key}=row;
+  const title=b.d.name, duration=orderTime(b.t);
+  let detail, controls='', tag='';
+  if(product.o){
+    const remaining=Math.max(0,product.o-tn), progress=clamp(Math.round(100*(1-remaining/duration)),0,100);
+    const price=rushCost(b.t,0,tn);
+    detail=remaining?'Arrives in '+mmss(remaining):'Arriving now';
+    controls=`<div class="restock-progress-line"><div class="bar" role="progressbar" aria-label="Delivery" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><i style="width:${progress}%"></i></div><button class="pixel-btn pb rush" data-depot="rush" data-key="${key}" data-cost="${price}" data-eta="${product.o}" ${!price||S.stars<price?'disabled':''}>Rush ${depotMoney('dosh',fmtExact(price))}</button></div>`;
+  }else if(order){
+    detail=Math.round(duration/60000)+' min delivery';
+    if(order.free)tag=`<span class="restock-tag">${depotMoney('voucher','Allocated')}</span>`;
+    controls=`<div class="restock-actions"><button class="pixel-btn pb rsall" data-depot="restock" data-key="${key}" data-fee="${order.price}" aria-label="Restock ${title} for ${fmtExact(order.price)} coins" ${S.cash<order.price?'disabled':''}>${depotMoney('cash',fmtExact(order.price))}</button><button class="pixel-btn pb rsall" data-depot="voucher" data-key="${key}" aria-label="Restock ${title} with one voucher" ${S.restockVouchers>0?'':'disabled'}>${depotMoney('voucher','Use 1')}</button></div>`;
+  }else{
+    detail=blocked||'Stocked and selling';
+  }
+  return `<div class="sect restock-shop" data-lot="${key}"><div class="restock-shop-head"><canvas width="110" height="92" data-prev="${b.t.id}" class="restock-building" aria-hidden="true"></canvas><div><b>${title}</b><small>${detail} · ${b.i}, ${b.j}</small></div>${tag}</div>${controls}</div>`;
+}
+function depotHTML(){
+  const tn=now(), plan=depotPlan(tn,null,depotUseVouchers);
+  const orders=new Map(plan.selected.map(order=>[order.key,order]));
+  const groups={need:[],delivering:[],stocked:[]}, blockedRows=[];
+  for(const b of D.list){
+    if(!isBiz(b.d))continue;
+    const key=b.j*N+b.i, product=ensureProds(b.t)[0], order=orders.get(key);
+    const blocked=whyNot(b)||(!b.workers?'Needs workers':'');
+    const row={b,key,product,order,blocked};
+    if(product.o)groups.delivering.push(row);
+    else if(order)groups.need.push(row);
+    else if(product.s>tn)groups.stocked.push(row);
+    else blockedRows.push(row);
+  }
+  groups.need=groups.need.concat(blockedRows);
+  if(depotTab===null){
+    depotTab=orders.size?'need':groups.delivering.length?'delivering':groups.need.length?'need':groups.stocked.length?'stocked':'need';
+  }
+  const labels={need:'Need stock',delivering:'Delivering',stocked:'Stocked'};
+  const tabs=Object.keys(groups).map(key=>`<button class="pixel-btn pb sm" data-depot="tab" data-key="${key}" aria-pressed="${depotTab===key}">${labels[key]} ${groups[key].length}</button>`).join('');
+  let summary='';
+  if(depotTab==='need' && orders.size){
+    summary=`<div class="sect restock-summary"><div class="restock-switch"><b>Use vouchers first</b><button class="pixel-btn pb sm settings-toggle" aria-label="Use vouchers first" aria-pressed="${depotUseVouchers}" data-depot="toggle">${depotUseVouchers?'On':'Off'}</button></div><p class="note">Covers the most expensive orders first.</p><div class="restock-calculation"><div>Full price ${depotMoney('cash',fmtExact(plan.fullPrice))}</div><div>Voucher savings <span class="restock-saved">${depotMoney('cash',plan.savings?'−'+fmtExact(plan.savings):'0')}</span></div></div><button class="pixel-btn pb rsall restock-primary" data-depot="restock" data-key="all" data-fee="${plan.fee}" data-quote="${plan.quote}" ${S.cash<plan.fee?'disabled':''}>Restock all ${depotMoney('cash',fmtExact(plan.fee))}</button></div>`;
+  }else if(depotTab==='delivering' && groups.delivering.length){
+    const {cost,quote}=pendingRushQuote(tn);
+    summary=`<div class="sect restock-summary"><div class="restock-switch"><b>Pending deliveries</b><strong>${groups.delivering.length}</strong></div><p class="note">Rush orders to stock the shelves immediately.</p><button class="pixel-btn pb rush restock-primary" data-depot="rush" data-key="all" data-cost="${cost}" data-quote="${quote}" ${!cost||S.stars<cost?'disabled':''}>Rush all ${depotMoney('dosh',fmtExact(cost))}</button></div>`;
+  }
+  const rows=groups[depotTab];
+  const list=rows.slice(0,depotRowLimit).map(row=>depotCard(row,tn)).join('');
+  const empty=groups.need.length+groups.delivering.length+groups.stocked.length===0?'Build a business to get started.':{
+    need:'Every business has stock or a delivery on the way.',delivering:'No deliveries on the way.',stocked:'No stocked businesses yet.'
+  }[depotTab];
+  const more=rows.length>depotRowLimit?`<button class="pixel-btn pb secondary" data-depot="more">Show more (${rows.length-depotRowLimit})</button>`:'';
+  return `<div class="depot-orders"><div class="tabs restock-tabs" role="group" aria-label="Business stock">${tabs}</div>${summary}${list||'<div class="sect"><p class="note">'+empty+'</p></div>'}${more}</div>`;
+}
+sheetBody.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-depot]');
+  if(sheet!=='depot'||!button||button.disabled)return;
+  const {depot,key,fee,cost,quote}=button.dataset;
+  if(depot==='tab'){
+    depotTab=key;depotRowLimit=DEPOT_PAGE_SIZE;sheetBody.scrollTop=0;
+    snd('tab');
+  }else if(depot==='toggle'){
+    depotUseVouchers=!depotUseVouchers;snd('toggle');
+  }else if(depot==='more'){
+    depotRowLimit+=DEPOT_PAGE_SIZE;
+  }else if(depot==='restock' && key==='all'){
+    if(manualRestock(Number(fee),null,depotUseVouchers,quote)){
+      depotTab='delivering';depotRowLimit=DEPOT_PAGE_SIZE;sheetBody.scrollTop=0;
+    }
+  }else if(depot==='restock'){
+    manualRestock(Number(fee),Number(key));
+  }else if(depot==='voucher'){
+    manualRestock(0,Number(key),true);
+  }else if(depot==='rush' && key==='all'){
+    if(rushAll(Number(cost),quote)){
+      depotTab='stocked';depotRowLimit=DEPOT_PAGE_SIZE;sheetBody.scrollTop=0;
+    }
+  }else if(depot==='rush'){
+    const i=key%N,j=Math.floor(key/N);
+    if(tileAt(i,j)?.pr?.[0]?.o===Number(button.dataset.eta))rushProd(i,j,0,Number(cost));
+  }
+  renderSheet(true);
 });
 
 function businessEarnings(b,from,to,live=false){
@@ -15981,7 +16071,7 @@ $('#clock').style.cursor = 'pointer';
 $('#clock').addEventListener('click', () => { const tm = SK.times || {}; const f = x => x ? new Date(x).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—'; toast('Daylight ' + f(tm.rise) + '–' + f(tm.set) + ' · your local time'); });
 
 $('#rushAll').addEventListener('click', e => rushAll(+e.currentTarget.dataset.cost));
-$('#rsAll').addEventListener('click', ()=>{placing=null;closeMg();openSheet('depot');});
+$('#rsAll').addEventListener('click',openRestockMenu);
 $('#moveTool').addEventListener('click',()=>{
   cityNeedsOpen=false;managingProperty=false;
   const active=pickingMove||!!placing?.source;
@@ -17054,7 +17144,7 @@ function showStarterStep(){
  }else if(step===1){
   starterDialog('help shape bit-burbs','<p>Bit-Burbs is still a concept, so there isn’t a complete tutorial yet. Things may change as we build the game.</p><p>Having dramas, unsure what to do, or got an idea? Open <strong>Settings → Feedback</strong> and let us know.</p><p>All beta progress resets when the full game launches.</p>','got it',dialog=>advanceStarter(dialog,2));
  }else if(step===2){
-  starterDialog('a quick rundown','<ol><li><strong>Build homes</strong> so residents can move in and work at your businesses.</li><li><strong>Add roads, power and water</strong> to keep your city running.</li><li><strong>Build and restock businesses</strong> to earn coins. Use the blue restock button; gold rush finishes deliveries using dosh.</li><li><strong>Try daily tasks, crates and the Lucky Wheel</strong> for extra rewards. Coins per minute shows your current income.</li></ol><p>You can read this again in Settings → Quick guide.</p>',findHall()?'back to my city':'choose my town hall spot',dialog=>advanceStarter(dialog,3));
+  starterDialog('a quick rundown','<ol><li><strong>Build homes</strong> so residents can move in and work at your businesses.</li><li><strong>Add roads, power and water</strong> to keep your city running.</li><li><strong>Build and restock businesses</strong> to earn coins. Use Restock to pay with coins or vouchers. Rush finishes deliveries early with Dosh.</li><li><strong>Try daily tasks, crates and the Lucky Wheel</strong> for extra rewards. Coins per minute shows your current income.</li></ol><p>You can read this again in Settings → Quick guide.</p>',findHall()?'back to my city':'choose my town hall spot',dialog=>advanceStarter(dialog,3));
  }else if(findHall()){finishStarterHall(true);}else showStarterGuide();
 }
 function showStarterGuide(){

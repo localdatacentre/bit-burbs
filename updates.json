@@ -3,6 +3,14 @@
   "updates": [
     {
       "date": "2026-12-09",
+      "title": "Restock and deliveries",
+      "items": [
+        {"tag": "new", "text": "The mint Restock button shows businesses needing stock, deliveries on the way and stocked businesses. Use the blue Rush button to finish a delivery early."},
+        {"tag": "new", "text": "Use vouchers first on the most expensive orders, or pay for each business with coins or a voucher."}
+      ]
+    },
+    {
+      "date": "2026-12-09",
       "title": "A fresh new look",
       "items": [
         {

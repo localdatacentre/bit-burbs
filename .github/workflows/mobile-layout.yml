@@ -4,6 +4,7 @@ on:
     paths:
       - '*.html'
       - '**/*.css'
+      - 'tests/restock-orders.cjs'
       - 'tests/home_theme_purchase.py'
       - 'tests/mobile_safe_area.py'
       - 'tests/mobile_placement.py'
@@ -20,6 +21,7 @@ on:
     paths:
       - '*.html'
       - '**/*.css'
+      - 'tests/restock-orders.cjs'
       - 'tests/home_theme_purchase.py'
       - 'tests/mobile_safe_area.py'
       - 'tests/mobile_placement.py'
@@ -48,6 +50,7 @@ jobs:
         run: |
           node tests/city-sprites.cjs
           node tests/live-pages.cjs
+          node tests/restock-orders.cjs
           node tests/player-account-ui.cjs
           node tests/player-session.cjs
           node tests/studio-presence.cjs

@@ -682,14 +682,6 @@ body #hud .stock-actions button.pixel-btn {
   height:44px!important;min-height:44px!important;min-width:64px!important;
   padding:5px 9px!important;font:18px/1 'VT323',monospace!important;
 }
-body #hud .stock-actions #rsAll {
-  --button-fill:#329bd6!important;--bb-face:#329bd6!important;--bb-edge:#195881!important;
-  color:#fff!important;
-}
-body #hud .stock-actions #rushAll {
-  --button-fill:#f2b629!important;--bb-face:#f2b629!important;--bb-edge:#9c6310!important;
-  color:#332400!important;
-}
 body #hud .stock-actions button.pixel-btn:disabled {
   filter:saturate(.3)!important;opacity:.6!important;
 }
@@ -761,14 +753,22 @@ body :is(#sheet #sheetBody, #mg #mgPanel, #modal, #card, #hud) button.pixel-btn:
 }
 
 /* Colour roles */
-body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:is(.collect-btn, #rushAll, .rush, .gold, .buy, [data-act="upgrade"], [data-act="loginSave"], [data-act="rush"], [data-act="collect"], [data-act="rent"]) {
+body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:is(.collect-btn, .gold, .buy, [data-act="upgrade"], [data-act="loginSave"], [data-act="collect"], [data-act="rent"]) {
   --bb-face:#ffd83d !important; --bb-top:#fff08f !important; --bb-bottom:#d9a514 !important; --bb-edge:#7d5c00 !important; color:#3a2c00 !important; text-shadow:none !important;
 }
 body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:is([data-act="confirmPlace"], [data-act="donePlace"], [data-act="confirmRoad"], [data-act="buildHere"], [data-act="buildRoundaboutHere"], [data-act="buyDaily"], [data-act="accountSave"], [data-act="saveCityNow"], [data-act="buildUtilities"], [data-act="expand"], .wl-r) {
   --bb-face:#5cb84a !important; --bb-top:#93dc7f !important; --bb-bottom:#43923a !important; --bb-edge:#2a5f24 !important; color:#ffffff !important; text-shadow:0 1px #2a5f24 !important;
 }
-body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:is(#rsAll, .rsall, [data-act="businessStock"], [data-act="order"], [data-act="restock"], [data-act="starterQuickGuide"], [data-act="useCoinBoost"], [data-act="redeemVoucher"]) {
+body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:is([data-act="starterQuickGuide"], [data-act="useCoinBoost"]) {
   --bb-face:#329bd6 !important; --bb-top:#73cefa !important; --bb-bottom:#207bad !important; --bb-edge:#195881 !important; color:#ffffff !important;
+}
+body :is(#hud, #sheet #sheetBody, #card) button.pixel-btn:is(#rsAll, .rsall, [data-act="businessStock"], [data-act="needsRestock"], [data-act="order"], [data-act="restock"], [data-act="redeemVoucher"], [data-depot="restock"], [data-depot="voucher"]):enabled {
+  --bb-face:#65d8b9 !important; --bb-top:#abf3dd !important; --bb-bottom:#379e88 !important; --bb-edge:#23695e !important;
+  --button-fill:var(--bb-face) !important; color:#103a34 !important; text-shadow:none !important;
+}
+body :is(#hud, #sheet #sheetBody, #card) button.pixel-btn:is(#rushAll, .rush, [data-act="rush"], [data-depot="rush"]):enabled {
+  --bb-face:#92b9f7 !important; --bb-top:#c7ddff !important; --bb-bottom:#6088cc !important; --bb-edge:#3c5792 !important;
+  --button-fill:var(--bb-face) !important; color:#182e52 !important; text-shadow:none !important;
 }
 body #mg #mgPanel button.pixel-btn:is(#spinBtn, [data-act="spin"]) {
   --bb-face:#ef6f9a !important; --bb-top:#ff9fbf !important; --bb-bottom:#c44a75 !important; --bb-edge:#7a2446 !important; color:#ffffff !important;
@@ -794,16 +794,16 @@ body #mg #mgPanel button.pixel-btn:is(#spinBtn, #openBtn) { min-height: 38px !im
 body #hud button.pixel-btn:is(#rsAll, #rushAll) { min-height: 32px !important; height: 32px !important; }
 
 /* Tabs: the open one fills in with the page colour. */
-body #sheet #sheetBody button.pixel-btn[data-act="tab"] {
+body #sheet #sheetBody button.pixel-btn:is([data-act="tab"],[data-depot="tab"]) {
   min-height: 28px !important; height: 28px !important;
   --bb-face: transparent !important; --bb-top: transparent !important; --bb-bottom: transparent !important; --bb-edge: var(--navy-edge) !important;
   color: var(--navy-muted, #a9c9c2) !important;
 }
-body #sheet #sheetBody button.pixel-btn[data-act="tab"]::after { background: var(--navy-panel) !important; }
-body #sheet #sheetBody button.pixel-btn[data-act="tab"][aria-pressed="true"] {
+body #sheet #sheetBody button.pixel-btn:is([data-act="tab"],[data-depot="tab"])::after { background: var(--navy-panel) !important; }
+body #sheet #sheetBody button.pixel-btn:is([data-act="tab"],[data-depot="tab"])[aria-pressed="true"] {
   --bb-top: #ffffff59 !important; --bb-bottom: #00000026 !important; color: #0b1b24 !important;
 }
-body #sheet #sheetBody button.pixel-btn[data-act="tab"][aria-pressed="true"]::after { background: var(--navy-accent) !important; }
+body #sheet #sheetBody button.pixel-btn:is([data-act="tab"],[data-depot="tab"])[aria-pressed="true"]::after { background: var(--navy-accent) !important; }
 
 /* On / off toggles: green when on. */
 body #sheet #sheetBody button.pixel-btn.settings-toggle {
@@ -890,3 +890,29 @@ body #sheet #sheetBody button.pixel-btn[data-act="homeTheme"].locked { --bb-face
 body #sheet #sheetBody button.pixel-btn[data-act="homeTheme"].locked.armed { --bb-face:#ffd83d !important; --bb-top:#fff08f !important; --bb-bottom:#d9a514 !important; --bb-edge:#7d5c00 !important; color:#3a2c00 !important; }
 .home-price { flex-basis:100%; display:inline-flex; align-items:center; justify-content:center; gap:4px; font-size:.8em; }
 .home-price canvas { width:14px; height:14px; image-rendering:pixelated; }
+
+/* City restock sheet */
+#sheetBody .depot-orders{display:grid;gap:8px;align-content:start}
+body #sheet #sheetBody .restock-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0;padding:0;overflow:visible}
+body #sheet #sheetBody .restock-tabs button[data-depot="tab"]{padding-inline:2px!important;min-width:0!important;font:18px/1 VT323,monospace!important;letter-spacing:0!important;white-space:nowrap}
+body #sheet #sheetBody .depot-orders .sect{display:grid;gap:7px;margin:0;padding:9px 11px;border-radius:4px}
+#sheetBody .restock-switch,#sheetBody .restock-calculation>div,#sheetBody .restock-shop-head{display:flex;align-items:center;justify-content:space-between;gap:7px}
+#sheetBody .restock-switch b,#sheetBody .restock-shop-head b{font:normal 24px/1 VT323,monospace}
+#sheetBody .restock-switch button{min-width:52px}
+body #sheet #sheetBody .restock-summary .note{margin:0;font:18px/1 VT323,monospace}
+#sheetBody .restock-calculation{display:grid;gap:3px;border-top:1px solid var(--navy-edge);padding-top:7px;font:19px/1 VT323,monospace}
+#sheetBody .restock-saved,#sheetBody .restock-money,#sheetBody .restock-tag{display:inline-flex;align-items:center;gap:5px;line-height:1;white-space:nowrap}
+#sheetBody .restock-saved{color:#abe4aa}
+body #sheet #sheetBody .depot-orders .restock-sprite{display:inline-block;position:static;flex:none;width:19px!important;height:19px!important;vertical-align:middle;image-rendering:pixelated}
+#sheetBody .restock-shop-head{justify-content:flex-start}
+#sheetBody .restock-shop-head>div{display:grid;gap:3px;flex:1;min-width:0}
+#sheetBody .restock-shop-head small{font:17px/1 VT323,monospace}
+body #sheet #sheetBody .restock-shop-head .restock-building{width:44px!important;height:38px!important;object-fit:contain;image-rendering:pixelated}
+#sheetBody .restock-tag{font:16px/1 VT323,monospace;color:var(--navy-muted)}
+body #sheet #sheetBody .restock-tag .restock-sprite{width:15px!important;height:15px!important}
+#sheetBody .restock-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+body #sheet #sheetBody .depot-orders button.pixel-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;line-height:1}
+body #sheet #sheetBody .depot-orders .restock-primary.pixel-btn{min-height:38px!important;font-size:21px!important}
+#sheetBody .restock-progress-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+#sheetBody .restock-progress-line .bar{height:8px}
+#sheetBody .restock-progress-line button{min-width:98px}
