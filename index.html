@@ -8727,7 +8727,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=2"></script><script src="./small-task-core.js?v=6"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=parcel11"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
+<script src="./city-sprites.js?v=3"></script><script src="./small-task-core.js?v=7"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=parcel11"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
 <script>
 (async () => {
 'use strict';
@@ -13813,7 +13813,7 @@ function updateHunt(){
  if(SmallTasks.upgrade(S,huntIncome)){changed();save();}
  huntPanel.hidden=!huntAllowed();
  if(huntPanel.hidden)return;
- const task=S.smallTask?.active,item=task&&SmallTasks.items[task.item];
+ const task=S.smallTask?.active,item=SmallTasks.items[task?.item??SmallTasks.plan(S).item];
  const found=task?task.targets.filter(t=>t.found).length:0,total=task?task.targets.length:0;
  const title=task?(huntPaused?'Resume search':task.label):'Small tasks';
  let detail;
@@ -13822,14 +13822,14 @@ function updateHunt(){
   const tier=SmallTasks.tierFor(SmallTasks.doneToday(S));
   detail=tier===1?'Tap for a new job':'New job · '+huntTierLabel(tier);
  }
- const artKey=[title,detail,huntCollapsed,!!window.CitySprites?.ready(item?.group||SmallTasks.items[SmallTasks.plan(S).item].group)].join('|');
+ const artKey=[title,detail,huntCollapsed,item.id,!!window.CitySprites?.ready(item.atlas||item.group)].join('|');
  if(artKey!==huntLabel){huntLabel=artKey;
   huntMain.firstChild.textContent=title;huntMain.lastChild.textContent=detail;
   huntPanel.classList.toggle('collapsed',huntCollapsed);
   huntIcon.setAttribute('aria-expanded',String(!huntCollapsed));
   huntIcon.setAttribute('aria-label',(huntCollapsed?'Show':'Hide')+' small task'+(task?': '+task.label+', '+found+' of '+total+' found':''));
   const count=huntIcon.lastChild;count.hidden=!task||!huntCollapsed;count.textContent=found+'/'+total;
-  const c=huntIcon.firstChild.getContext('2d');c.clearRect(0,0,32,32);SmallTasks.draw(c,item||SmallTasks.items[SmallTasks.plan(S).item],0,0,32);
+  const c=huntIcon.firstChild.getContext('2d');c.clearRect(0,0,32,32);SmallTasks.draw(c,item,0,0,32);
  }
  huntMain.hidden=huntCollapsed;huntHint.hidden=!task||huntPaused||huntCollapsed;
 }

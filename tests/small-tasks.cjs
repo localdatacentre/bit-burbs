@@ -54,8 +54,22 @@ assert.equal(vm.runInContext('huntPosition()',context),null);
 assert.ok(html.includes('active&&!huntPaused&&tl&&!tileAt(tl.i,tl.j)'), 'Missed taps on empty land keep the hunt open');
 console.log('PASS: optional hunts, repeat claims, persistence, single and collection jobs, reward cap, safe spawn and blocked map');
 
-assert.equal(tasks.items.length,37);
-assert.equal(tasks.jobs.length,37);
+const oldStreetIds='parcel ball keys hat teddy bag plane paper can peel boot cup packet carton backpack umbrella bottle flowers'.split(' ');
+const oldAnimals=[...Array.from({length:6},(_,i)=>'cat-'+i),...Array.from({length:12},(_,i)=>'wildlife-'+i),'kangaroo'];
+const originalIds=[...oldStreetIds,...oldAnimals];
+assert.deepEqual(tasks.items.slice(0,37).map(item=>item.id),originalIds,'Persisted target numbers keep their old identities');
+const originalTargets=[
+ [7,8,9,12,13],[0],[0,0,0],[1],[8,11,12,16],[2,14],[3,15],[4,6],[5,16,1],[6,1,4],[10,10],
+ ...originalIds.slice(11).map((_,i)=>[11+i])
+];
+for(const [nextJob,expected] of originalTargets.entries()){
+ const city={cash:0,smallTask:{nextJob}};
+ const task=tasks.start(city,positions.slice(0,expected.length),0,()=>.99);
+ assert.deepEqual(task.targets.map(target=>target.item),expected,'Saved job '+nextJob+' retains its original target order');
+}
+assert.equal(tasks.items.length,61);
+assert.equal(new Set(tasks.items.map(item=>item.id)).size,tasks.items.length);
+assert.equal(tasks.jobs.length,67);
 for(const [roll,field,amount] of [[0,'tickets',1],[.015,'crateVouchers',1],[.025,'restockVouchers',1],[.05,'stars',1]]){
  const saved={cash:0,level:1,smallTask:{completed:1,nextJob:1}};
  const task=tasks.start(saved,[positions[0]],0,()=>roll);
@@ -72,12 +86,60 @@ assert.equal(tasks.upgrade(old,999999,()=>0),false);
 assert.equal(tasks.collect(old,1).bonus.field,'crateVouchers');
 assert.equal(old.crateVouchers,1);
 assert.equal(tasks.rewards({level:1},1,0,()=>.99).bonus,null);
-console.log('PASS: all 37 targets, saved random bonuses, single payment and existing-player reward upgrade');
+console.log('PASS: original target and job indices, saved random bonuses and single payment');
 
 for(let i=0;i<tasks.jobs.length;i++){const c={cash:0,smallTask:{nextJob:i}},j=tasks.plan(c);const t=tasks.start(c,positions.slice(0,j.count),1000,()=>.99);assert.ok(t.story);for(let n=0;n<j.count;n++)tasks.collect(c,n);assert.notEqual(c.smallTask.nextJob,i);assert.equal(tasks.plan(c),tasks.plan(JSON.parse(JSON.stringify(c))));}
 assert.ok(tasks.rewards({level:5},5,0,()=>.99).reward>tasks.rewards({level:5},1,0,()=>.99).reward);
 
-for(const job of tasks.jobs.filter(j=>j.item>=24)){assert.equal(job.count,1);assert.equal(job.variants,undefined);}
+// Every new find can be issued, saved, hinted and collected under the original reward rules.
+const selectable=new Set(),originalRandom=Math.random;
+try{
+ const previous=tasks.jobs.findIndex(job=>job.count===1);
+ for(let bucket=0;bucket<tasks.jobs.length-1;bucket++){
+  const state={cash:0,smallTask:{nextJob:previous}};
+  tasks.start(state,positions.slice(0,1),0,()=>.99);
+  Math.random=()=>(bucket+.5)/(tasks.jobs.length-1);
+  tasks.collect(state,0);
+  selectable.add(state.smallTask.nextJob);
+ }
+ assert.ok(!selectable.has(previous));
+ assert.equal(selectable.size,tasks.jobs.length-1,'Every other catalogue job is eligible after a normal claim');
+}finally{Math.random=originalRandom;}
+const issued=new Set(),mixes=[];
+for(let i=37;i<tasks.jobs.length;i++){
+ const state={cash:0,level:28,smallTask:{nextJob:i}};
+ const job=tasks.plan(state);
+ const task=tasks.start(state,positions.slice(0,job.count),11968,()=>.99);
+ const expected=task.targets.map(target=>target.item);
+ expected.forEach(item=>issued.add(item));
+ if(expected.length>1)mixes.push(expected);
+ assert.equal(task.reward,tasks.rewards(state,job.count,11968,()=>.99).reward);
+ if(job.count>1)assert.equal(tasks.collect(state,0).reward,0);
+ const loaded=JSON.parse(JSON.stringify(state));
+ assert.equal(tasks.upgrade(loaded,0,()=>0),false,'Reload leaves the issued targets and quoted price alone');
+ assert.deepEqual(loaded.smallTask.active.targets.map(target=>target.item),expected);
+ for(let k=job.count>1?1:0;k<job.count;k++)tasks.collect(loaded,k);
+ assert.equal(loaded.cash,task.reward);
+ assert.equal(tasks.collect(loaded,0),null);
+}
+assert.ok(mixes.length>0);
+for(const [art,item] of tasks.items.slice(37).entries()){
+ const wildlife=art>=16;
+ assert.ok(issued.has(art+37)&&selectable.has(art+37),'Missing job for '+item.name);
+ assert.equal(item.group,wildlife?'wildlife':'item',item.name);
+ assert.equal(item.atlas,wildlife?'bushFind':'streetFind',item.name);
+ assert.equal(item.art,wildlife?art-16:art,item.name);
+ context.item=item;context.inB=()=>true;context.nativeAt=()=>false;context.tileAt=()=>null;
+ assert.equal(context.huntSuitable(5,5,item),wildlife,'Open ground placement for '+item.name);
+ context.tileAt=(i,j)=>i===4&&j===5?{id:'road'}:null;
+ assert.ok(context.huntSuitable(5,5,item),'Beside the path: '+item.name);
+ assert.equal(context.huntSuitable(4,5,item),false,'No find spawns on the road');
+}
+for(const job of tasks.jobs.filter(j=>['wildlife','kangaroo'].includes(tasks.items[j.item].group))){
+ assert.equal(job.count,1);
+ assert.equal(job.variants,undefined,'Species searches identify exactly one animal');
+}
+console.log('PASS: all new finds and mixed errands persist, follow their habitat and keep the approved payouts');
 const mixed={cash:0,smallTask:{active:{item:36,reward:400,rewardVersion:4,targets:[{item:36,found:true},{item:27,found:false},{item:31,found:false}]}}};
 assert.equal(tasks.upgrade(mixed),true);
 assert.ok(mixed.smallTask.active.targets.every(t=>t.item===36));

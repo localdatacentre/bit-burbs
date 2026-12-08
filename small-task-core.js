@@ -23,7 +23,7 @@ catNames.forEach((name,art)=>items.push({id:'cat-'+art,name,group:'cat',art,size
 const animalNames=['wombat','echidna','koala','platypus','possum','duck','kookaburra','cockatoo','lorikeet','tree frog','blue-tongue lizard','rabbit'];
 animalNames.forEach((name,art)=>items.push({id:'wildlife-'+art,name,group:'wildlife',art,size:[17,12,16,16,13,10,10,13,10,6,13,10][art],color:'#b58c6b',pixels:items[4].pixels}));
 items.push({id:'kangaroo',name:'kangaroo',group:'kangaroo',art:0,size:24,color:'#be8852',pixels:items[4].pixels});
-items.forEach(item=>item.size*=.7);
+const isWildlife=item=>item?.group==='wildlife'||item?.group==='kangaroo';
 const jobs=[
  {item:7,count:5,label:'Bin day disaster',variants:[7,8,9,12,13],story:'The bins tipped over. Pick up five pieces of litter along the streets.'},
  {item:0,count:1,label:'Wrong doorstep',story:'A neighbour is waiting for a parcel. Check beside the buildings.'},
@@ -40,8 +40,90 @@ const jobs=[
 const errands=[['Coffee run interrupted','Someone left their coffee behind.'],['Snack trail','Pick up the chip packet left along the street.'],['Lunch break cleanup','Help tidy up an abandoned takeaway carton.'],['Forgotten school bag','A resident needs their backpack back.'],['Rain on the way','Find the umbrella before the weather turns.'],['Thirsty walker','Recover a walker’s water bottle.'],['Flowers for a neighbour','Find the misplaced bunch of flowers.']];
 for(let item=11;item<18;item++)jobs.push({item,count:1,label:errands[item-11][0],story:errands[item-11][1]});
 for(let item=18;item<24;item++)jobs.push({item,count:1,label:'The cat escaped again',story:'Look near the houses for the '+items[item].name+'.'});
-for(let item=24;item<items.length;item++){
- jobs.push({item,count:1,label:'Find the '+items[item].name,story:'Look around the island for the '+items[item].name+'. Only this animal counts.'});
+items.forEach((target,item)=>{
+ if(isWildlife(target))jobs.push({item,count:1,label:'Find the '+target.name,story:'Look around the island for the '+target.name+'. Only this animal counts.'});
+});
+
+// Both arrays are saved by index. Append new targets and jobs after the original 37.
+// Each find also has a small silhouette for the frame before its atlas loads.
+const streetFinds=[
+ ['cricket-bat','cricket bat',15,'#dfb574','00000011/00000121/00001210/00012210/00123210/01232100/12321000/01110000',
+  'Last batter in','The next batter has pads and gloves but no bat. Find the cricket bat.'],
+ ['footy','red footy',11,'#ca5341','00001110/00112221/01223221/12233221/12232210/12222100/01110000',
+  'After the siren','A torpedo punt cleared the fence. Find the red footy before the players head home.'],
+ ['netball-bib','netball bib',12,'#56afbd','01100110/01211210/12222221/01233210/01232210/01222210/01111110',
+  'Bench rotation','The next netball player is ready to go on. Find the missing bib.'],
+ ['whistle','referee whistle',8,'#aabac6','00000000/00011110/01122321/12232110/12322100/01221000/00110000',
+  'Quiet on the oval','The referee blew full-time and dropped the whistle on the walk home.'],
+ ['esky','esky',15,'#4e9dc1','00111100/01233210/11111111/12222221/12322221/12222221/01111110',
+  'Ice for the innings','The ice is ready but the esky is missing. Bring it back for drinks break.'],
+ ['thong','blue thong',9,'#508dbd','00011100/00123210/00132310/01223210/01222100/01221000/00110000',
+  'One bare foot','A beachgoer made it home with one blue thong. Find the other one.'],
+ ['sunscreen','sunscreen',9,'#f3cc68','00011000/00122100/01233210/01222210/01233210/01222210/00111100',
+  'Slip, slop, where?','Someone put the sunscreen down to pull on their hat. Track down the bottle.'],
+ ['beach-towel','beach towel',14,'#e38475','00011100/00133210/01222221/12333210/12222100/01321000/00110000',
+  'Towel in the breeze','A gust pulled a beach towel from a washing line. Look along the nearby streets.'],
+ ['sausage-in-bread','sausage in bread',10,'#cd8150','00000110/00001231/00112231/01242310/12342100/13321000/01110000',
+  'Snag on the run','A sausage in bread slipped off its paper napkin. Help clean up after the sizzle.'],
+ ['lamington','lamington',8,'#875c43','00011100/01123210/12232321/13223221/12232221/01222110/00111000',
+  'Coconut trail','A lamington tumbled out of a cake box. Follow the trail and find the missing square.'],
+ ['meat-pie','meat pie',9,'#d89b58','00011100/01123210/12232221/12222221/01424210/01222210/00111100',
+  'Pie overboard','The bakery cart hit a bump and lost a meat pie. Find it before the gulls do.'],
+ ['milk-crate','milk crate',13,'#629b79','00111110/01233221/11211221/12212221/12121221/12212110/01111100',
+  'Crate count','The milk run is one crate short. Find the empty milk crate left beside the street.'],
+ ['bike-helmet','bike helmet',10,'#cf684a','00011100/00123210/01232221/12223221/01111110/00100100/00011000',
+  'Ride home','A rider has their bike but left their helmet behind. Find it so they can ride home.'],
+ ['kick-scooter','kick scooter',16,'#72b7ba','00111100/00021000/00021000/00002100/00002100/01222210/01100110',
+  'School bell scramble','The school bell rang and a kick scooter was left on the footpath. Track it down.'],
+ ['gardening-glove','gardening glove',9,'#d89251','00101000/01212110/01222210/01222221/00122210/00122100/00011000',
+  'Green thumb','A gardener has one glove on and one bare hand. Find the missing gardening glove.'],
+ ['watering-can','watering can',13,'#72ac85','00011110/00122221/10122101/12122111/01222210/01222210/00111100',
+  'Before the heat','The seedlings need a drink. Find the watering can left on the way to the garden.']
+];
+const bushFinds=[
+ ['magpie','Australian magpie',13,'#414858','00001100/00012311/00013210/00133210/01222210/12222100/11011000',
+  'Morning warble','A birdwatcher heard a warbling call. Spot the Australian magpie that made it.'],
+ ['ibis','white ibis',16,'#e5ded1','00001100/00012211/00012001/00133100/01333310/13332100/00101000',
+  'Bin chicken census','The local bird count is missing its white ibis. Look for the long curved bill.'],
+ ['brush-turkey','brush turkey',15,'#87584c','00000110/00100121/01211210/12222210/01222210/00122100/00100100',
+  'Mound inspector','A brush turkey has been kicking leaves about. See if you can spot it.'],
+ ['pelican','pelican',19,'#e9dbcd','00011110/00013221/00013000/00132100/01333210/13333221/00111110',
+  'Pelican patrol','The birdwatching group is counting pelicans today. Find one out on the island.'],
+ ['frill-necked-lizard','frill-necked lizard',14,'#c28a57','00111000/01232100/12322210/01222210/00012221/01122101/11010100',
+  'Frill seeker','Look for the broad frill around the neck of a frill-necked lizard.'],
+ ['quokka','quokka',14,'#ba9673','00010100/00121210/00132210/01222210/12222221/01222110/00110100',
+  'Quokka count','The island wildlife count needs a quokka sighting. Look for its round ears.'],
+ ['sugar-glider','sugar glider',12,'#af9e91','01000110/00101221/01223210/12232221/01222110/00121000/00100000',
+  'Glider watch','There is a sugar glider about. Look for its dark stripe and long fluffy tail.'],
+ ['emu','emu',22,'#967e63','00000110/00001221/00001210/00112210/01222210/12222100/00101000/00101000',
+  'Big footprints','A pair of long legs can cover a lot of ground. Spot the emu before it wanders off.']
+];
+for(const [group,atlas,finds] of [['item','streetFind',streetFinds],['wildlife','bushFind',bushFinds]]){
+ finds.forEach(([id,name,size,color,pixels,label,story],art)=>{
+  const item=items.length;
+  items.push({id,name,group,atlas,art,size,color,pixels});
+  jobs.push({item,count:1,label,story});
+ });
+}
+items.forEach(item=>item.size*=.7);
+const itemIndices=new Map(items.map((item,index)=>[item.id,index]));
+const collections=[
+ ['School sports day','Three clubs shared the oval. Round up the cricket bat, red footy, netball bib and referee whistle.',
+  ['cricket-bat','footy','netball-bib','whistle']],
+ ['Last bus from the beach','The last bus is leaving. Gather an esky, blue thong, sunscreen, beach towel and water bottle.',
+  ['esky','thong','sunscreen','beach-towel','bottle']],
+ ['The canteen cart','The canteen cart hit a pothole. Help clean up a sausage in bread, a lamington and a meat pie.',
+  ['sausage-in-bread','lamington','meat-pie']],
+ ['Scoot to school','A schoolkid left a bike helmet and a kick scooter on the way home. Find both before tomorrow’s ride.',
+  ['bike-helmet','kick-scooter']],
+ ['Community working bee','The volunteers are ready to plant. Gather a gardening glove, a watering can and native flowers.',
+  ['gardening-glove','watering-can','flowers']],
+ ['Early milk run','The driver is checking the last stop. Find the empty milk crate and the parcel left behind.',
+  ['milk-crate','parcel']]
+];
+for(const [label,story,ids] of collections){
+ const variants=ids.map(id=>itemIndices.get(id));
+ jobs.push({item:variants[0],count:variants.length,label,story,variants});
 }
 function plan(city){return jobs[city.smallTask?.nextJob??0]||jobs[0];}
 // Quotes use normal operating income. A job keeps its quote until it is finished,
@@ -74,7 +156,7 @@ function rewards(city,count,income=0,random=Math.random,ms=Date.now()){
 function upgrade(city,income=0,random=Math.random,ms=Date.now()){
  const task=city.smallTask?.active;if(!task)return false;
  let repaired=false;
- if(task.item>=24&&task.item<items.length&&task.targets.some(t=>t.item!==task.item)){
+ if(isWildlife(items[task.item])&&task.targets.some(t=>t.item!==task.item)){
   task.targets.forEach(t=>t.item=task.item);
   task.label='Find: '+items[task.item].name;
   task.story='Look for the '+items[task.item].name+'. Only this animal counts. Your collected progress is kept.';
@@ -119,8 +201,9 @@ function collect(city,index,ms=Date.now()){
 const sprites=new WeakMap();
 function draw(ctx,item,x,y,size,options={}){
  if(root.CitySprites){
-  const pose=root.CitySprites.pose(item.group,options.time??Date.now(),false,!!options.found);
-  if(root.CitySprites.draw(ctx,item.group,item.art,pose,x,y,size,size,false,!!options.night))return;
+  const atlas=item.atlas||item.group;
+  const pose=root.CitySprites.pose(atlas,options.time??Date.now(),false,!!options.found);
+  if(root.CitySprites.draw(ctx,atlas,item.art,pose,x,y,size,size,false,!!options.night))return;
  }
  if(root.document){
   let sprite=sprites.get(item);

@@ -680,7 +680,29 @@ def check_small_tasks(browser, base):
     page.wait_for_timeout(250)
     panel.locator('.hunt-main').tap()
     page.wait_for_function("JSON.parse(localStorage.getItem('bit-burbs-full-test-city-v1')).smallTask?.active?.targets.length===5")
-    page.wait_for_function("['cat','wildlife','item','kangaroo'].every(group=>CitySprites.ready(group))")
+    page.wait_for_function("['cat','wildlife','item','kangaroo','streetFind','bushFind'].every(group=>CitySprites.ready(group))")
+    # Read the same canvas artwork the panel and map draw. Catch duplicate or empty
+    # targets even when an atlas exists and every crop falls inside the image.
+    rendered = page.evaluate('''() => {
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=32;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true}), distinct=new Set();
+      for(const item of SmallTasks.items.filter(item=>item.atlas)){
+        const poses=item.group==='wildlife'?[{time:0},{time:3700},{time:500,found:true}]:[{time:0}];
+        for(const [frame,pose] of poses.entries()){
+          ctx.clearRect(0,0,32,32);
+          SmallTasks.draw(ctx,item,0,0,32,pose);
+          const pixels=ctx.getImageData(0,0,32,32).data;
+          if(!pixels.some((v,i)=>i%4===3&&v>0))throw Error('Empty task sprite: '+item.name);
+          const rendered=canvas.toDataURL();
+          ctx.clearRect(0,0,32,32);
+          CitySprites.draw(ctx,item.atlas,item.art,frame,0,0,32,32);
+          if(rendered!==canvas.toDataURL())throw Error('Incorrect map pose: '+item.name);
+          if(frame===0)distinct.add(rendered);
+        }
+      }
+      return distinct.size;
+    }''')
+    assert rendered == 24, f'Expected 24 distinct new target sprites, saw {rendered}'
     print('Small tasks: full built city starts 5-item job at maximum zoom',flush=True)
     page.add_init_script("""(() => {
       const key='bit-burbs-full-test-city-v1',city=JSON.parse(localStorage.getItem(key));
