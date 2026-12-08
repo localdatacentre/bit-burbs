@@ -8711,7 +8711,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=depot-retired1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
+<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=quiet-sync1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
 <script>
 (async () => {
 'use strict';
@@ -9894,7 +9894,7 @@ async function pushCity(force=false,roomSave=false,signal){
  if(starterClaiming)return false;
  if(signal?.aborted||giftAcknowledging)return false;
  if(!namedPlay||!username||(cityHandedToExchange&&!roomSave)||(!force&&(document.hidden||cityRenaming)))return false;
- if(cityConflict){if(force)toast('Another browser saved. Reopen to load its city.');return false}
+ if(cityConflict){if(force&&!roomSave)toast('Another browser saved. Reopen to load its city.');return false}
  if(cityRequest){
   if(!force)return cityRequest;
   const sameSnapshot=cityRequestSnapshot===localStorage.getItem(SAVE_KEY);
@@ -9943,7 +9943,8 @@ async function pushCity(force=false,roomSave=false,signal){
    if(force&&!roomSave)toast('City synced across browsers.');return true;
   }catch(err){
    cityConflict=err.status===409;
-   if(force||cityConflict)toast(cityConflict?err.message:'Saved on this device. Cloud sync will retry.');
+   // Crate and shop rooms recover from failed saves themselves, without a popup.
+   if((force||cityConflict)&&!roomSave)toast(cityConflict?err.message:'Saved on this device. Cloud sync will retry.');
    return false;
   }
  })();
@@ -14923,8 +14924,16 @@ async function requestRoom(session,action,command){
   try{
     if(writing){
       if(session.needsRecovery){await reconcileRoomCity(signal);session.needsRecovery=false;}
+      // A save from another tab, device or settled purchase is reconciled here, not shown to the player.
+      if(cityConflict)await reconcileRoomCity(signal);
       localStorage.setItem(SAVE_KEY,saveJSON());
-      if(!await pushCity(true,true,signal))throw Error('Could not sync the city. Try again.');
+      let synced=await pushCity(true,true,signal);
+      if(!synced&&cityConflict&&!signal.aborted){
+        await reconcileRoomCity(signal);
+        localStorage.setItem(SAVE_KEY,saveJSON());
+        synced=await pushCity(true,true,signal);
+      }
+      if(!synced)throw Error('Could not sync the city. Try again.');
     }
     const baseRevision=cityRevision;
     submitted=writing;

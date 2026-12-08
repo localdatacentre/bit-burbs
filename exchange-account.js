@@ -33,6 +33,24 @@ function addRefreshButton(){
  button.onclick=loadExchange;
  accountBar.append(button);
 }
+// The live city never shows sync errors. It keeps the crates on screen and retries
+// quietly; a held purchase keeps its original retry ID, so it settles at most once.
+let quietRetryTimer=null,quietRetryCount=0;
+const quietRecovery=()=>Boolean(embeddedCrates);
+function recoverQuietly(){
+ showExchangeControls(true);
+ accountBar.textContent=data.crateInventoryError||'';
+ clearTimeout(quietRetryTimer);
+ const startedIn=visit;
+ const wait=[1500,4000,8000,15000,30000][Math.min(quietRetryCount++,4)];
+ quietRetryTimer=setTimeout(()=>{
+  quietRetryTimer=null;
+  if(startedIn!==visit||!roomActive())return;
+  if(marketBusy||animation||waitingForView){quietRetryCount--;recoverQuietly();return;}
+  void loadExchange();
+ },wait);
+}
+function recovered(){clearTimeout(quietRetryTimer);quietRetryTimer=null;quietRetryCount=0;}
 function pendingKey(accountRef){return 'banksia-exchange:pending-city-command:'+accountRef;}
 async function sendSavedCommand(command){
  const key=pendingKey(command.accountRef);
@@ -108,22 +126,23 @@ async function loadExchange(background=false){
    try{useShared(await sendSavedCommand(command));}
    catch(error){
     if(error.status!==409)throw error;
-    useShared(await exchangeFetch());closeModal();render();
-    if(!data.opening)toast(error.message);
+    useShared(await exchangeFetch());closeModal();render();recovered();
+    if(!data.opening&&!quietRecovery())toast(error.message);
     return;
    }
   }
   // Keep locally opened drop odds visible while the first account read finishes.
   if(saved||previousOpening||data.opening)closeModal();
-  render();
+  render();recovered();
   return !saved;
  }catch(err){
   if(generation!==viewGeneration)return;
   if(passive&&!accountAccessDenied(err.status))return;
   if(err.status===409)sessionStorage.removeItem('exchange-invite');
-  if(shared||requestedCity||globalThis.BBStage)showExchangeControls(false);
-  if(accountAccessDenied(err.status))requireCitySignIn(err.message);
+  if(accountAccessDenied(err.status)){showExchangeControls(false);requireCitySignIn(err.message);}
+  else if(quietRecovery()){render();recoverQuietly();}
   else{
+   if(shared||requestedCity||globalThis.BBStage)showExchangeControls(false);
    accountBar.textContent='Could not load your crates. '+err.message+' ';
    addRefreshButton();
   }
@@ -151,14 +170,16 @@ async function settle(command,button,pendingOpening){
   if(request.action!=='crate'&&!elapsed?.dialog)closeModal();
   if(request.action==='open'&&!saved){render(false);showOpening(false,elapsed);}
   else render();
+  recovered();
   return !saved;
  }catch(err){
   pendingOpening?.finish();pendingOpening=null;
   if(startedIn!==visit||!roomActive())return;
   if(accountAccessDenied(err.status)){requireCitySignIn(err.message);return;}
   if(err.status===409){
-   try{useShared(await exchangeFetch());closeModal();render();if(!data.opening)toast(err.message);return;}catch{}
+   try{useShared(await exchangeFetch());closeModal();render();recovered();if(!data.opening&&!quietRecovery())toast(err.message);return;}catch{}
   }
+  if(quietRecovery()){render();recoverQuietly();return;}
   showExchangeControls(false);
   accountBar.textContent=(err.message||'Could not confirm your last action.')+' ';
   addRefreshButton();
@@ -304,6 +325,7 @@ function sleepCrates(){
  firstViewRead=null;waitingForView=false;marketBusy=false;refreshing=false;
  purchaseQueue.length=0;purchaseRun=null;waitingPurchaseAction=false;purchaseSucceeded=false;
  clearTimeout(animation?.timer);animation?.runs?.forEach(run=>run.cancel());animation=null;
+ recovered();
  closeModal();
 }
 if(!embeddedCrates)loadExchange();
