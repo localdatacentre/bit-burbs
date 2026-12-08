@@ -82,15 +82,17 @@ async function checkAccount() {
 async function checkCache() {
   const events = {};
   const worker = {location:new URL('service-worker.js',base), addEventListener:(name,fn)=>events[name]=fn, skipWaiting(){}};
-  let precached, finishWrite, writeStarted;
+  let precached, finishWrite, writeStarted, pageKey;
+  let offline = false;
   const writing = new Promise(resolve=>{writeStarted=resolve;});
   const cache = {
     addAll:files=>{precached=files;},
-    put:()=>new Promise(resolve=>{finishWrite=resolve;writeStarted();})
+    put:key=>new Promise(resolve=>{pageKey=key;finishWrite=resolve;writeStarted();})
   };
   const fresh = {ok:true,clone(){return {...this};}};
-  vm.runInNewContext(read('service-worker.js'), {self:worker, URL, fetch:async()=>fresh,
-    Request:class {constructor(url){this.url=url;}}, caches:{open:async()=>cache}});
+  vm.runInNewContext(read('service-worker.js'), {self:worker, URL, fetch:async()=>{if(offline)throw Error('offline');return fresh;},
+    Request:class {constructor(url){this.url=url;}}, caches:{open:async()=>cache,
+      match:async key=>key===pageKey?fresh:undefined}});
   let install;
   events.install({waitUntil:promise=>install=promise});
   await install;
@@ -102,6 +104,16 @@ async function checkCache() {
   assert.equal(await Promise.race([navigation, new Promise(resolve=>setImmediate(()=>resolve('blocked')))]),fresh);
   assert.ok(backgroundWrite);
   finishWrite();await backgroundWrite;
+  const gamePage=precached.find(file=>file.url.startsWith('./index.html?v='));
+  assert.equal(pageKey,gamePage.url,'online navigations update the versioned, precached page');
+  offline=true;
+  events.fetch({request:{method:'GET',url:new URL('index.html',base).href,mode:'navigate'},
+    respondWith:promise=>{navigation=promise;}});
+  assert.equal(await navigation,fresh,'offline navigations return the same versioned page');
+  for(const name of ['economy-core.js','city-reward-core.js','exchange-room.js']){
+    const cached=precached.find(file=>file.url.startsWith('./'+name+'?v='));
+    assert(cached&&read('index.html').includes('src="'+cached.url+'"'),name+' HTML/service worker asset versions match');
+  }
   for(const file of ['banksia-exchange.html?page=shop','missing-page.html']){
     events.fetch({request:{method:'GET',url:new URL(file,base).href,mode:'navigate'},
       respondWith:()=>assert.fail('City cache intercepted '+file)});

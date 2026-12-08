@@ -58,7 +58,7 @@ assert.equal(config.space.jobs,227);assert.equal(config.warehouse.jobs,277);
 for(const id of Object.keys(config))for(let level=1;level<=5;level++){
  const p=config[id],d=defs[id],at=1000000000,rate=Core.gross(d,{lvl:level},p.jobs,p,rates);
  if(!p.baseGross)continue;
- const city={economyLab:{balanceVersion:2,sizeCatalogueVersion:7,settled:at,lastAction:at}};
+ const city={economyLab:{balanceVersion:2,sizeCatalogueVersion:Core.PARCEL_CATALOGUE_VERSION,settled:at,lastAction:at}};
  const b={d,t:{id,lvl:level,pr:[{s:at+p.stock*60000,o:0}]},employees:p.jobs,ok:true,pow:true,wat:true};
  assert(Math.abs(Core.settle(city,[b],at+p.stock*60000,config,rates).coins-rate*p.stock)<1e-6);
  assert.equal(Core.settle(city,[b],at+p.stock*60000,config,rates).coins,0);
@@ -102,8 +102,9 @@ for(const id of businesses){
  const p=config[id],old=Core.configFor({economyLab:{balanceVersion:2,sizeCatalogueVersion:5}},config)[id];
  for(let lvl=1;lvl<=5;lvl++){
   const full=Core.gross(defs[id],{lvl},old.jobs,old,rates);
-  assert(Math.abs(Core.gross(defs[id],{lvl},p.jobs,p,rates)-full)<1e-8);
-  assert(Math.abs(rewards.cityRate({tiles:[{id,lvl,hired:old.jobs}]})-.88*full*old.jobs/p.jobs)<1e-8);
+  const expected=full*(id==='warehouse'?13/12:1);
+  assert(Math.abs(Core.gross(defs[id],{lvl},p.jobs,p,rates)-expected)<1e-8);
+  assert(Math.abs(rewards.cityRate({tiles:[{id,lvl,hired:old.jobs}]})-.88*Core.gross(defs[id],{lvl},old.jobs,p,rates))<1e-8);
  }
 }
 console.log('Migration employed',run('D.employed')-employedBefore,'additional existing residents');
@@ -159,7 +160,7 @@ for(const [[name,buildings,pop],oldWater,newWater,waterSupply] of waterScenarios
  assert.equal(run('D.supW'),waterSupply);
  assert.equal(run('D.utilities.water'),false);
  assert.equal(run('migrateSizeCatalogue()'),true);
- assert.equal(run('S.economyLab.sizeCatalogueVersion'),Core.WATER_CATALOGUE_VERSION);
+ assert.equal(run('S.economyLab.sizeCatalogueVersion'),Core.PARCEL_CATALOGUE_VERSION);
  assert.deepEqual(demand(),[oldPower,newWater]);
  assert.equal(run('D.supP'),powerSupply);
  assert.equal(run('D.supW'),waterSupply);

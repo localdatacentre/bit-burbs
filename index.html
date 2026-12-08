@@ -20,7 +20,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="preload" as="font" type="font/woff2" href="./fonts/vt323-400.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas4">
-<link rel="preload" as="script" href="./economy-core.js?v=water-demand10">
+<link rel="preload" as="script" href="./economy-core.js?v=parcel11">
 <link rel="preload" as="script" href="./daily-task-core.js?v=utility-tasks">
 <link rel="preload" as="script" href="./daily-task-session.js">
 <link rel="preload" as="style" href="./page-shell.css?v=home-buttons15">
@@ -8723,7 +8723,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=2"></script><script src="./small-task-core.js?v=5"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=exact-coins1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
+<script src="./city-sprites.js?v=2"></script><script src="./small-task-core.js?v=5"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=parcel11"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
 <script>
 (async () => {
 'use strict';
@@ -8822,9 +8822,10 @@ function labDailyClaim(key){
  changed();save();renderSheet(true);
 }
 function migrateSizeCatalogue(){
- if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=Core.WATER_CATALOGUE_VERSION)return false;
+ if(!S?.economyLab||S.economyLab.sizeCatalogueVersion>=Core.PARCEL_CATALOGUE_VERSION)return false;
  // Catch-up has settled the previous staffing, housing and utility rules.
- const repair=LegacyWaterRepair.forCity(S,cityBuildings(),N,DEFS,resourceDemand,resourceSupply);
+ const repair=(S.economyLab.sizeCatalogueVersion||0)<Core.WATER_CATALOGUE_VERSION &&
+  LegacyWaterRepair.forCity(S,cityBuildings(),N,DEFS,resourceDemand,resourceSupply);
  if(repair){
   for(const {index,to} of repair.upgrades)S.tiles[index].lvl=to;
   for(let n=0;n<repair.stockPumps;n++){
@@ -8833,7 +8834,7 @@ function migrateSizeCatalogue(){
   if(repair.stockPumps)S.bagUnread=true;
   S.economyLab.legacyWaterRepair={...repair,noticePending:true};
  }
- S.economyLab.sizeCatalogueVersion=Core.WATER_CATALOGUE_VERSION;
+ S.economyLab.sizeCatalogueVersion=Core.PARCEL_CATALOGUE_VERSION;
  derive(); // Excess population is retained by derive() as returningResidents.
  return true;
 }
@@ -9310,6 +9311,10 @@ function arrangeSizeCatalogue(definitions,values,businesses){
   d.beforeWorkforceDemand={pw:d.pw||0,wa:d.wa||0};d.beforeStaffReductionDemand={pw:Math.max(d.pw||0,Math.ceil(staffing[index]/8)),wa:Math.max(d.wa||0,Math.ceil(staffing[index]/12))};d.pw=Math.max(d.pw||0,Math.ceil(previousJobs/8));d.wa=Math.max(d.wa||0,Math.ceil(previousJobs/12));
   priorGross=gross;priorPrice=values[id].coins;
  });
+ // Adjust income after the price and upgrade schedules have been calculated.
+ const parcel=businesses.warehouse;
+ parcel.beforeParcelEarnings={baseGross:parcel.baseGross};
+ parcel.baseGross*=13/12;
  const housing={house:[900,[2,3,4,5,6]],house2:[2120,[3,4,5,6,7]],m3:[3670,[3,4,5,6,7]],q1:[4880,[4,5,6,7,8]],'dune-keeper-cottage':[6970,[5,6,7,8,9]],banksiaDuplex:[10000,[10,12,14,16,18]],town:[25000,[30,33,36,38,40]],aptS:[40000,[45,52,60,68,75]],aptP:[60000,[70,82,95,108,120]],quay:[100000,[120,145,170,195,220]],tower:[180000,[200,240,280,320,360]],'southerly-tower':[300000,[300,360,420,480,540]]};
  const housingOrder=Object.keys(housing);
  for(const [id,[coins,residents]]of Object.entries(housing)){
@@ -9416,13 +9421,16 @@ const WHEEL_RARITIES = {
   Uncommon: '#72BFF4',
   Rare: '#BA91EA'
 };
-// Each row lists common, uncommon and rare payouts, with their per-spin weights.
+// Keep the existing payout mix on every spin that resolves to an ordinary prize.
+const WHEEL_BONUS_CHANCE = 6.25;
+const WHEEL_BONUS_LIMIT = 3;
 const WHEEL_SECTIONS = [
   { kind: 'cash', name: 'Coins', c: '#F2B21A', payouts: [[3000, 9.5], [8000, 4], [18000, 1.5]] },
   { kind: 'voucher', name: 'Restock', c: '#67C7F2', payouts: [[1, 13], [2, 5], [3, 2]] },
   { kind: 'stars', name: 'Dosh', c: '#59C68A', payouts: [[10, 9.5], [20, 4], [45, 1.5]] },
   { kind: 'crateVoucher', name: 'Crate vouchers', c: '#BA91EA', payouts: [[1, 20], [2, 15], [5, 8]] },
-  { kind: 'deed', name: 'Deeds', c: '#F18BA5', payouts: [[1, 5.5], [2, 1], [3, 0.5]] }
+  { kind: 'deed', name: 'Deeds', c: '#F18BA5', payouts: [[1, 5.5], [2, 1], [3, 0.5]] },
+  { kind: 'bonusSpin', name: 'Free spin', c: '#FAAA70', payouts: [[1, WHEEL_BONUS_CHANCE]] }
 ];
 const WHEEL_SPAN = 2 * Math.PI / WHEEL_SECTIONS.length;
 const WHEEL_PIN_COUNT = WHEEL_SECTIONS.length * 3;
@@ -9430,21 +9438,31 @@ const WHEEL_PIN_SPAN = 2 * Math.PI / WHEEL_PIN_COUNT;
 const wheelTiers = Object.keys(WHEEL_RARITIES);
 const WHEEL = WHEEL_SECTIONS.flatMap((section, index) =>
   section.payouts.map(([amount, weight], tier) => ({
-    section: index, rarity: wheelTiers[tier], w: weight, r: { k: section.kind, n: amount }
+    section: index, rarity: wheelTiers[tier], r: { k: section.kind, n: amount },
+    w: section.kind === 'bonusSpin' ? weight : weight * (100 - WHEEL_BONUS_CHANCE) / 100
   }))
 );
 const WTOT = WHEEL.reduce((sum, prize) => sum + prize.w, 0);
+const wheelWithBonus = { prizes: WHEEL, total: WTOT };
+const wheelWithoutBonus = {
+  prizes: WHEEL.filter(prize => prize.r.k !== 'bonusSpin'), total: WTOT - WHEEL_BONUS_CHANCE
+};
+function wheelPrizePool(at) {
+  const bonus = S.wheelBonus;
+  if (bonus?.pending || (bonus?.day === Core.cycle(at) && bonus.won >= WHEEL_BONUS_LIMIT)) return wheelWithoutBonus;
+  return wheelWithBonus;
+}
 function scaledWheelPrize(prize) {
   if(prize.r.k!=='cash')return prize;
   return {...prize,r:{...prize.r,n:BBCityRewards.wheelAmount(wheelTiers.indexOf(prize.rarity),prize.r.n,BBCityRewards.cityRate(S))}};
 }
-function drawWheelPrize(roll) {
-  let threshold = roll * WTOT;
-  for (const prize of WHEEL) {
+function drawWheelPrize(roll, pool = wheelWithBonus) {
+  let threshold = roll * pool.total;
+  for (const prize of pool.prizes) {
     if (threshold < prize.w) return scaledWheelPrize(prize);
     threshold -= prize.w;
   }
-  return scaledWheelPrize(WHEEL[WHEEL.length - 1]);
+  return scaledWheelPrize(pool.prizes[pool.prizes.length - 1]);
 }
 const WHEEL_CD = 12 * 3600 * 1000;
 const GRIND_D = 14, GRIND_T = 40;
@@ -10629,6 +10647,7 @@ function rewLabel(r) {
     case 'dice': return r.n + ' Wheel ticket' + (r.n > 1 ? 's' : '');
     case 'crate': return (n > 1 ? n + ' ' : '') + TIER[r.tier === 'wood' ? 'steel' : r.tier] + (n > 1 ? ' crates' : ' crate');
     case 'ticket': return n + ' Wheel ticket' + (n > 1 ? 's' : '');
+    case 'bonusSpin': return '+1 free spin';
     case 'boost': return '2× for ' + r.min + ' min';
     case 'item': return DEFS[r.id].name;
   }
@@ -13889,7 +13908,7 @@ function drawIcon(c, kind, x, y, s, tier) {
   const k = map[kind] || kind;
   pixDraw(c, pixImg(k), x - s / 2, y - s / 2, s, s);
 }
-function rewIconKind(r) { r = resolveR(r); return { cash: 'cash', stars: 'stars', deed: 'deed', dice: 'dice', crate: 'crate', ticket: 'ticket', boost: 'boost', voucher: 'voucher', crateVoucher: 'crateVoucher', item: 'item' }[r.k] || 'item'; }
+function rewIconKind(r) { r = resolveR(r); return { cash: 'cash', stars: 'stars', deed: 'deed', dice: 'dice', crate: 'crate', ticket: 'ticket', bonusSpin: 'ticket', boost: 'boost', voucher: 'voucher', crateVoucher: 'crateVoucher', item: 'item' }[r.k] || 'item'; }
 function iconCanvas(kind, tier, px) { const cvs = document.createElement('canvas'); cvs.width = px * 2; cvs.height = px * 2; cvs.style.width = px + 'px'; cvs.style.height = px + 'px'; const c = cvs.getContext('2d'); c.scale(2, 2); drawIcon(c, kind, px / 2, px / 2, px, tier); cvs.setAttribute('aria-hidden', 'true'); return cvs; }
 function paintStaticIcons() {
   document.querySelectorAll('canvas[data-icon]').forEach(cvs => { const c = cvs.getContext('2d'); const s = cvs.width; c.clearRect(0, 0, s, cvs.height); drawIcon(c, cvs.dataset.icon, s / 2, cvs.height / 2, s * (cvs.dataset.icon === 'crate' ? .9 : 1), cvs.dataset.tier || 'steel'); });
@@ -15513,30 +15532,44 @@ function finishDice(msg) {
 let wheelAnim = null;
 const WS = 300;
 function buildWheel() {
-  const ready = now() - S.wheelT >= WHEEL_CD;
   mgPanel.innerHTML = `<header class="mg-screen-head">
     <h2 class="mgtitle">Lucky Wheel</h2><small>BANKSIA BAY</small>
     <span class="mg-wallet"><canvas data-icon="ticket" width="48" height="48" role="img" aria-label="Wheel tickets"></canvas><span id="tixN"></span></span>
     <button class="pixel-btn pb red sq mgx pixel-close" data-act="mgclose" aria-label="Close Lucky Wheel">✕</button>
   </header>
-  <div class="wheel-content">${hiCanvas('wheel', WS, WS)}<button class="pixel-btn pb" data-act="spin" id="spinBtn" style="min-width:190px;font-size:20px">${ready ? 'Free spin' : 'Spin · 1 ticket'}</button><button class="pixel-btn pb" data-act="skipWheel" id="skipWheelBtn" hidden>Skip animation</button><p class="mgmsg" id="wheelCd"></p><p class="mgmsg" id="wheelMsg" role="status"></p><div class="wheel-rewards">
+  <div class="wheel-content">${hiCanvas('wheel', WS, WS)}<button class="pixel-btn pb" data-act="spin" id="spinBtn" style="min-width:190px;font-size:20px"></button><button class="pixel-btn pb" data-act="skipWheel" id="skipWheelBtn" hidden>Skip animation</button><p class="mgmsg" id="wheelCd"></p><p class="mgmsg" id="wheelMsg" role="status"></p><div class="wheel-rewards">
     <div class="wheel-goal"><span id="ticketArt"></span><strong>Wheel ticket</strong><small>Login rewards · Days 3 and 6</small></div>
     <div class="wheel-goal"><span id="goldArt"></span><strong>2 crate vouchers</strong><small>Every tenth spin</small><b id="spinCount"></b><progress id="spinMeter" aria-label="Spins towards two crate vouchers" max="${SPINS_PER_VOUCHER_BONUS}"></progress></div>
   </div></div>
   <footer class="mg-page-foot" aria-hidden="true"></footer>`;
-  const odds = Object.entries(WHEEL_RARITIES).map(([rarity, color]) => {
-    const prizes = WHEEL.filter(prize => prize.rarity === rarity);
-    const rows = prizes.map(prize => `<div class="orow"><span>${rewLabel(scaledWheelPrize(prize).r)}</span><b>${Number((prize.w * 100 / WTOT).toFixed(1))}%</b></div>`).join('');
-    return `<section><h3 style="border-left-color:${color}">${rarity}</h3>${rows}</section>`;
-  }).join('');
-  mgPanel.querySelector('.wheel-content').insertAdjacentHTML('beforeend', `<details class="odds wodds"><summary>See the odds</summary><p>Coin prizes grow with your city’s normal income after restocking. Boosts do not change prizes. Each spin awards one prize. Chances below are per spin.</p>${odds}</details>`);
+  mgPanel.querySelector('.wheel-content').insertAdjacentHTML('beforeend', `<details id="wheelOdds" class="odds wodds"><summary>See the odds</summary><p>Coin prizes grow with your city’s normal income after restocking. Bonus spins are used first and always award an ordinary prize. You can win up to three bonus spins per day, resetting at 6 pm Brisbane time. Odds below are rounded for your next spin.</p><div id="wheelPrizeOdds"></div></details>`);
+  $('#wheelOdds').ontoggle = () => {
+    delete $('#wheelPrizeOdds').dataset.table;
+    updateWheelUI();
+  };
   $('#ticketArt').appendChild(iconCanvas('ticket', null, 26));
   $('#goldArt').appendChild(iconCanvas('crateVoucher', null, 26));
   updateWheelUI();
 }
+function updateWheelOdds(at) {
+  const details = $('#wheelOdds');
+  if (!details.open || wheelAnim) return;
+  const pool = wheelPrizePool(at);
+  const output = $('#wheelPrizeOdds');
+  const table = pool === wheelWithBonus ? 'standard' : 'ordinary';
+  if (output.dataset.table === table) return;
+  output.innerHTML = Object.entries(WHEEL_RARITIES).map(([rarity, color]) => {
+    const prizes = pool.prizes.filter(prize => prize.rarity === rarity);
+    const rows = prizes.map(prize => `<div class="orow"><span>${rewLabel(scaledWheelPrize(prize).r)}</span><b>${Number((prize.w * 100 / pool.total).toFixed(2))}%</b></div>`).join('');
+    return `<section><h3 style="border-left-color:${color}">${rarity}</h3>${rows}</section>`;
+  }).join('');
+  output.dataset.table = table;
+}
 function updateWheelUI() {
   if (mg !== 'wheel') return;
-  const ready = now() - S.wheelT >= WHEEL_CD;
+  const at = now();
+  const ready = at - S.wheelT >= WHEEL_CD;
+  const bonus = S.wheelBonus?.pending;
   setText($('#wheelMsg'), wheelAnim || typeof S.lastWheelMessage !== 'string' ? '' : S.lastWheelMessage);
   const tickets = Math.floor(S.tickets || 0);
   const ticketCount = $('#tixN');
@@ -15546,8 +15579,12 @@ function updateWheelUI() {
     setText(ticketCount, fmt(tickets));
   }
   $('#skipWheelBtn').hidden = !wheelAnim;
-  const b = $('#spinBtn'); if (b) { b.hidden = !!wheelAnim; setText(b, ready ? 'Free spin' : 'Spin · 1 ticket'); b.disabled = !!wheelAnim || (!ready && S.tickets < 1); }
-  setText($('#wheelCd'), ready ? 'Your free spin is ready!' : 'Next free spin in ' + mmss(WHEEL_CD - (now() - S.wheelT)));
+  const b = $('#spinBtn');
+  b.hidden = !!wheelAnim;
+  setText(b, bonus ? 'Use bonus spin' : ready ? 'Free spin' : 'Spin · 1 ticket');
+  b.disabled = !!wheelAnim || (!bonus && !ready && S.tickets < 1);
+  updateWheelOdds(at);
+  setText($('#wheelCd'), ready ? 'Your free spin is ready!' : 'Next free spin in ' + mmss(WHEEL_CD - (at - S.wheelT)));
   if ($('#spinMeter').value !== S.wheelPips) $('#spinMeter').value = S.wheelPips;
   setText($('#spinCount'), S.wheelPips + '/' + SPINS_PER_VOUCHER_BONUS);
 }
@@ -15659,9 +15696,15 @@ function finishWheelSpin() {
 }
 function spin() {
   if (wheelAnim) return;
-  const ready = now() - S.wheelT >= WHEEL_CD;
-  if (ready) { S.wheelT = now(); dailyAction('freeSpin'); } else if (S.tickets > 0) S.tickets--; else { snd('error'); toast('Your next free spin is available after the cooldown.'); return; }
-  const prize = drawWheelPrize(Math.random());
+  const at = now();
+  // Select the table before spending the entitlement. Even a bonus carried over
+  // the daily reset must use the ordinary-prize table.
+  const pool = wheelPrizePool(at);
+  if (S.wheelBonus?.pending) S.wheelBonus.pending = false;
+  else if (at - S.wheelT >= WHEEL_CD) { S.wheelT = at; dailyAction('freeSpin'); }
+  else if (S.tickets > 0) S.tickets--;
+  else { snd('error'); toast('Your next free spin is available after the cooldown.'); return; }
+  const prize = drawWheelPrize(Math.random(), pool);
   const from = ((S.wheelAng || 0) % TAU + TAU) % TAU;
   // Leave enough room on either side for the pointer's settling motion.
   const landingFraction = 0.06 + Math.random() * 0.88;
@@ -15669,7 +15712,14 @@ function spin() {
   const to = from + TAU * 9 + ((want - from) % TAU + TAU) % TAU;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   snd('wheelStart'); buzz(10);
-  const wonLabel = grant(prize.r); let msg = prize.rarity + ' · You won ' + wonLabel + '!';
+  let wonLabel;
+  if (prize.r.k === 'bonusSpin') {
+    const day = Core.cycle(at);
+    const previousWins = S.wheelBonus?.day === day ? S.wheelBonus.won : 0;
+    S.wheelBonus = { day, won: previousWins + 1, pending: true };
+    wonLabel = rewLabel(prize.r);
+  } else wonLabel = grant(prize.r);
+  let msg = prize.rarity + ' · You won ' + wonLabel + '!';
   S.wheelPips++; track('spin'); track('roll'); addXP(5);
   let bonus = '';
   if (S.wheelPips >= SPINS_PER_VOUCHER_BONUS) { S.wheelPips = 0; grant({ k: 'crateVoucher', n: 2 }); msg += ' +2 bonus crate vouchers!'; bonus = '10-spin bonus: +2 crate vouchers'; }
@@ -16334,7 +16384,7 @@ function drawTutArrow() {}
 const INFO = {
   bag: ['My items', ['Buildings moved during a remodel keep their level and can be placed again for free.', 'Your purchased collectables are also available in Build › Collectables.']],
   dice: ['City Dice', ['Tap ROLL to move around the board.', 'You win whatever tile you land on.', 'Green arrows jump you forward, red arrows push you back.', 'The ??? tile gives a mystery prize.', 'You get a free roll every 30 minutes, and you earn more by collecting from shops, homes and industry.']],
-  wheel: ['Lucky Wheel', ['You get one free spin every 12 hours.', 'Wheel tickets give you extra spins.', 'You can also win wheel tickets from crates.', 'Every 10 spins pays two extra crate vouchers.']],
+  wheel: ['Lucky Wheel', ['You get one free spin every 12 hours.', 'The wheel can award one extra spin. You can win three per Brisbane game day. A bonus spin always pays an ordinary prize.', 'Wheel tickets give you extra spins.', 'You can also win wheel tickets from crates.', 'Every 10 spins pays two extra crate vouchers.']],
   crates: ['Banksia Exchange', ['Spend crate vouchers on Silver, Gold, Emerald, Ruby or Diamond crates.', 'Purchased crates go into storage. Open one or three of the same tier for one reward per crate.', 'Diamond crates have a 2% chance of a 1,000 Dosh jackpot.', 'The Exchange saves each reward before the reel starts. You can skip the reel or return after a reload.']],
   get market() { return ['Dosh Shop', [`Four offers refresh daily at ${localDailyResetTime()}.`, 'Each offer can be claimed once per day.', 'Rewards go straight to your city.']]; },
   build: ['Building', ['Everything needs a road next to it.', 'Most buildings need power and water too: build a Wind Turbine and a Water Tower.', 'Shops need workers, so build homes to bring people in.', 'Tap any building to upgrade it. Levels 4 and 5 need Deeds.']],
@@ -17129,7 +17179,7 @@ S = remodelDemo || micksDriveDemo ? newGame() : load() || newGame();
 retireDeliveryDepots(S);
 // Keep the last durable save and timestamp intact while earlier map migrations
 // are in memory. Offline earnings must settle against the actual saved grid.
-deferLegacySave=(S.economyLab?.sizeCatalogueVersion||0)<Core.WATER_CATALOGUE_VERSION;
+deferLegacySave=(S.economyLab?.sizeCatalogueVersion||0)<Core.PARCEL_CATALOGUE_VERSION;
 function lockPlayerSession(signOut=false){
  if(!playerSessionExpires)return;
  stopCityPresence();
@@ -17246,7 +17296,7 @@ for (const index of placedSchools.slice(1)) {
 // model review hides their catalogue cards. This also covers restoring pumps
 // awarded by another device. Purchase/Build catalogue visibility is unchanged.
 retainLegacyWater=!!S.economyLab?.legacyWaterRepair;
-if(!retainLegacyWater&&deferLegacySave&&(!modelReady('wtower')||!modelReady('pump'))){
+if(!retainLegacyWater&&(S.economyLab?.sizeCatalogueVersion||0)<Core.WATER_CATALOGUE_VERSION&&(!modelReady('wtower')||!modelReady('pump'))){
  retainLegacyWater=!!LegacyWaterRepair.forCity(S,cityBuildings(),N,DEFS,resourceDemand,resourceSupply);
 }
 // Keep each suspended lot with its upgrades and original coordinates.
