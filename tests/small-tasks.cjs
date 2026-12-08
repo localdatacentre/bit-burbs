@@ -134,6 +134,16 @@ assert.deepEqual(payouts,[...Array(6).fill(16000),...Array(6).fill(6400),...Arra
 assert.equal(repeatCity.cash,163230);assert.equal(repeatCity.tickets,6);
 assert.equal(tasks.doneToday(repeatCity,at),30);
 assert.deepEqual([1,2,3,4,5].map(n=>quote(n,1e9,24).reward),[5,10,15,20,25]);
+// Even with no businesses, finishing more jobs never increases the pay per target.
+for(let targets=1;targets<=5;targets++){
+ const starterTiers=[0,6,12,24].map(done=>{
+  const starter={level:1,smallTask:{day:tasks.day(at),today:done}};
+  return tasks.rewards(starter,targets,0,quiet,at).reward;
+ });
+ assert.equal(starterTiers.at(-1),5*targets);
+ for(let tier=1;tier<starterTiers.length;tier++)assert.ok(starterTiers[tier]<=starterTiers[tier-1]);
+ if(targets===5)assert.deepEqual(starterTiers,[60,25,25,25]);
+}
 const rollover=Date.parse('2026-12-08T08:00:00Z'); // 6 pm Brisbane.
 repeatCity.smallTask.nextJob=oneFind;
 const spanning=tasks.start(repeatCity,positions.slice(0,1),regularIncome,quiet,rollover-1);
