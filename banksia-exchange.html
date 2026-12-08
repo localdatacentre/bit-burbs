@@ -801,6 +801,12 @@ function startDoshShop(){
   tickets:['ticket','wheel spin','wheel spins']
  };
  let shop,pendingOffer=null,reading=false,timer,needsCity=false,sequence=0,offerLayout=null;
+ // The live city never shows shop errors: a failed claim or read is checked again quietly.
+ let quietTimer=null,quietTries=0;
+ function retryQuietly(){
+  clearTimeout(quietTimer);
+  quietTimer=setTimeout(()=>{quietTimer=null;if(active())void update();},[1500,4000,8000,15000,30000][Math.min(quietTries++,4)]);
+ }
  screen.innerHTML='<p class="sub shop-reset"></p><p id="dosh-shop-status" class="small" role="status"></p><button hidden data-shop-retry>Try again</button><div class="shop-menu" aria-label="Daily offers"></div>';
  const menu=screen.querySelector('.shop-menu'),retry=screen.querySelector('[data-shop-retry]');
  const cityRoom=window.BBCityRoom;
@@ -863,7 +869,7 @@ function startDoshShop(){
   if(offer)pendingOffer=offer;else reading=true;
   const request=++sequence;
   draw();
-  let message='';
+  let message='',failed=false;
   try{
    const response=globalThis.BBStage.liveRelease
     ? await (offer?window.liveCityRelease('releaseShop',{offer,day:shop.day}):readRoom('releaseShop'))
@@ -879,19 +885,25 @@ function startDoshShop(){
     shop=result;
     markVisited(cityRoom?cityRoom.snapshot().cityName:cityView.get('city'));
    }
-   if(!response.ok)message=result.error||'Could not load the shop.';
+   if(!response.ok){message=result.error||'Could not load the shop.';failed=true;}
    else if(offer)message='Rewards added to your city.';
   }catch(error){
    if(request!==sequence)return;
    needsCity=[401,403,426,428].includes(error.status);
    if(needsCity){shop=null;$('#wallet').replaceChildren();}
    message=needsCity?error.message:'Connection interrupted. Try again.';
+   failed=!needsCity;
   }
   finally{
    if(offer)pendingOffer=null;else reading=false;
    if(request===sequence){
-    draw(message);
-    refreshAtReset(message?10000:1000);
+    // A reread shows whether a claim landed, so nothing is ever claimed twice.
+    if(failed&&cityRoom){draw();retryQuietly();}
+    else{
+     if(!failed){quietTries=0;clearTimeout(quietTimer);quietTimer=null;}
+     draw(message);
+     refreshAtReset(message?10000:1000);
+    }
    }
   }
  }
@@ -904,7 +916,7 @@ function startDoshShop(){
  });
  if(cityRoom){
   addEventListener('bb-room-open',refresh);
-  addEventListener('bb-room-close',()=>clearTimeout(timer));
+  addEventListener('bb-room-close',()=>{clearTimeout(timer);clearTimeout(quietTimer);quietTimer=null;quietTries=0;});
  }
  addEventListener('pageshow',event=>{if(event.persisted&&active())refresh();});
  document.addEventListener('visibilitychange',()=>{

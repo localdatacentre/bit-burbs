@@ -16,12 +16,13 @@ const tierCosts=[2,6,14,30,80];
 const displayHelpers=roomHtml.slice(roomHtml.indexOf('function pendingCrates()'),roomHtml.indexOf('function crateDisplay('));
 const button = () => ({disabled:false, setAttribute() {}});
 
-function openRoom({knownAccount=false,pending=null,stock=fixture.stock,active=true,holdCommand=false,rejectCommand=false}={}) {
+function openRoom({knownAccount=false,pending=null,stock=fixture.stock,active=true,holdCommand=false,rejectCommand=false,failCommands=0}={}) {
   const calls = [], actions = [];
   const server=structuredClone(fixture);
   const events = {};
   const pendingRecords = new Map(pending ? [[pendingKey,JSON.stringify(pending)]] : []);
-  const accountBar = {style:{},append() {}};
+  const accountBar = {style:{},textContent:'',append() {}};
+  const timers=[],controls={};
   const snapshot = {cityName:fixture.name, stock, wallet:fixture.wallet};
   if(knownAccount)Object.assign(snapshot,{accountRef:fixture.accountRef,crateRevision:2});
   let respond,finishCommand,requestNumber=0;
@@ -33,19 +34,20 @@ function openRoom({knownAccount=false,pending=null,stock=fixture.stock,active=tr
     data:{...fixture}, animation:null,page:'vault',tierIndex:0,
     BBCityRoom:{isActive:()=>active,snapshot:()=>snapshot},
     location:{search:'',hash:''},URLSearchParams,
-    clearTimeout, setInterval() {}, addEventListener:(event,listener)=>{events[event]=listener;},
+    clearTimeout() {}, setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;}, setInterval() {}, addEventListener:(event,listener)=>{events[event]=listener;},
     crypto:{randomUUID:()=> 'request-'+(++requestNumber)},
     sessionStorage:{
       ...(pending ? {[pendingKey]:JSON.stringify(pending)} : {}),
       getItem:key=>pendingRecords.get(key), setItem:(key,v)=>pendingRecords.set(key,v),
       removeItem:key=>pendingRecords.delete(key)
     },
-    document:{getElementById:()=>accountBar,addEventListener() {},createElement:()=>button()},
+    document:{getElementById:id=>id==='exchangeAccount'?accountBar:(controls[id] ||= {style:{}}),addEventListener() {},createElement:()=>button()},
     readRoom:()=>{calls.push('read');return firstRead;},
     liveCityRelease:async(action,command)=>{
       calls.push(action);actions.push(command);
       if(holdCommand)await commandWait;
       if(rejectCommand)throw Error('Connection lost');
+      if(failCommands>0){failCommands--;return {ok:false,status:503,json:async()=>({error:'Could not sync the city. Try again.'})};}
       server.crateRevision++;
       if(command.action==='crate'){server.wallet.crateVouchers-=tierCosts[command.tier];server.stock[command.tier]++;}
       server.opening=command.action==='open'?{tier:0,winners:[{kind:'dosh',amount:10}]}:null;
@@ -58,7 +60,7 @@ function openRoom({knownAccount=false,pending=null,stock=fixture.stock,active=tr
   context.window=context;
   vm.createContext(context);
   vm.runInContext(hydrate+'\n'+displayHelpers+'\n'+source,context);
-  return {calls,actions,pendingRecords,context,snapshot,visuals,finishCommand,settle:b=>context.settleEmbedded({action:'crate',tier:1},b),
+  return {calls,actions,pendingRecords,context,snapshot,visuals,finishCommand,timers,accountBar,controls,settle:b=>context.settleEmbedded({action:'crate',tier:1},b),
     open:()=>{active=true;events['bb-room-open']();},close:()=>{active=false;events['bb-room-close']();},
     respond:(view=fixture)=>respond({ok:true,json:async()=>view})};
 }
@@ -188,5 +190,30 @@ async function run(){
   assert.equal(cancelled.context.page,'vault');
   assert.equal(cancelled.context.data.wallet.crateVouchers,75);
   assert.equal(cancelled.context.data.stock[0],4);
+
+  // A held purchase whose city save fails stays quiet and settles on a background retry.
+  const stuck=openRoom({stock:null,pending:interrupted,failCommands:2});
+  stuck.respond();
+  await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(stuck.accountBar.textContent,'','no error text in the live game');
+  assert.equal(stuck.controls.screen.style.display,'','crates stay on screen');
+  assert.equal(stuck.pendingRecords.size,1,'the held purchase keeps its retry ID');
+  assert.equal(stuck.timers.length,1,'a quiet retry is scheduled');
+  stuck.timers.shift().fn();
+  await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(stuck.accountBar.textContent,'');
+  assert.equal(stuck.timers.length,1,'retries back off and continue');
+  assert(stuck.timers[0].ms>1500);
+  stuck.timers.shift().fn();
+  await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(stuck.pendingRecords.size,0,'the retry settles the original purchase');
+  assert.deepEqual(new Set(stuck.actions.map(action=>action.requestId)),new Set([interrupted.requestId]));
+  assert.equal(stuck.timers.length,0,'retries stop once settled');
+
+  const failedTap=openRoom({knownAccount:true,failCommands:1});
+  await failedTap.context.settleEmbedded({action:'open',tier:0,count:1},button());
+  assert.equal(failedTap.accountBar.textContent,'','a failed tap shows no error');
+  assert.equal(failedTap.controls.screen.style.display,'');
+  assert.equal(failedTap.timers.length,1);
 }
 run().then(()=>console.log('PASS: embedded Crates browsing, first tap, and recovery'));
