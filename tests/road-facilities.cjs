@@ -14,7 +14,7 @@ const ctx = vm.createContext({
   isDriveShop:id=>id==='coffee', isRoad:(x,y)=>cells.get(x+','+y)?.id==='road',
   tileAt:(x,y)=>cells.get(x+','+y), junctionAvailable:()=>true
 });
-for(const name of ['driveWorld','placementConnections','connectDriveThrough','startDriveVisit','stopKerb','cityFrontages','drawCityFrontages']){
+for(const name of ['driveWorld','placementConnections','connectDriveThrough','openDrive','startDriveVisit','stopKerb','cityFrontages','drawCityFrontages']){
   const start=html.indexOf('function '+name+'(');
   const end=html.indexOf('\n}',start)+2;
   assert(start>=0 && end>start);

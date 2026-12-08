@@ -2903,12 +2903,17 @@ body #advisor .dot[hidden]{display:none!important}
 </style><style>
 #smallTask{position:fixed;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(70px + clamp(0px,env(safe-area-inset-bottom,0px),22px));z-index:17;max-width:calc(100vw - 90px);display:flex;align-items:center;gap:4px;padding:5px;background:#18263b;border:2px solid #536b87;color:#eef4ff;box-shadow:0 3px 0 #0b1626}
 body.sheet-open #smallTask,body:has(> #card.show, > #mg.show, > #modal.show, > dialog[open]) #smallTask,#smallTask[hidden],#smallTask button[hidden]{display:none!important}
-#smallTask canvas{width:26px;height:26px;image-rendering:pixelated;flex-shrink:0}
-#smallTask button{font:18px VT323,monospace;color:inherit;background:none;border:0;min-height:44px;padding:4px;touch-action:manipulation;cursor:pointer}
-#smallTask .hunt-main{text-align:left;max-width:170px;line-height:1.05}
-#smallTask .hunt-hint{color:#ffda78;min-width:44px}
-#smallTask .hunt-hide{min-width:30px}
-@media(max-width:360px){#smallTask{max-width:calc(100vw - 70px)}#smallTask .hunt-main{max-width:115px}}
+#smallTask{gap:2px;padding:2px}
+#smallTask canvas{width:22px;height:22px;image-rendering:pixelated;flex-shrink:0}
+#smallTask button{font:15px VT323,monospace;color:inherit;background:none;border:0;min-height:36px;padding:2px 4px;touch-action:manipulation;cursor:pointer}
+#smallTask .hunt-icon{position:relative;display:grid;place-items:center;min-width:36px;padding:0}
+#smallTask .hunt-count{position:absolute;right:-1px;bottom:-1px;padding:0 2px;background:#ffda78;color:#18263b;font:12px/1 VT323,monospace}
+#smallTask .hunt-main{display:grid;text-align:left;max-width:132px;line-height:1;gap:1px}
+#smallTask .hunt-main b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#smallTask .hunt-main small{font-size:13px;color:#ffda78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#smallTask .hunt-hint{color:#ffda78;min-width:36px;border-left:2px solid #2c3f5a}
+#smallTask.collapsed{padding:1px}
+@media(max-width:360px){#smallTask{max-width:calc(100vw - 70px)}#smallTask .hunt-main{max-width:104px}}
 @media(max-height:500px){#smallTask{bottom:calc(58px + clamp(0px,env(safe-area-inset-bottom,0px),22px))}}
 </style><style>
 .player-account-dialog{width:min(400px,calc(100vw - 24px));box-sizing:border-box;max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;color-scheme:dark;background:#142338;color:#eff4fb;border:2px solid #476079;border-radius:8px;padding:clamp(18px,5vw,30px);font:16px/1.4 system-ui,sans-serif;box-shadow:0 10px 35px #050c19aa}
@@ -2943,6 +2948,13 @@ body.sheet-open #smallTask,body:has(> #card.show, > #mg.show, > #modal.show, > d
 .mayor-gift footer p{margin:0 0 .4rem;color:#c3d9e3}
 .mayor-gift footer p:empty{display:none}
 .mayor-gift button{display:block;width:100%;min-height:44px}
+
+/* Exact coin balance bubble under the HUD coin chip. */
+#cashExact{position:fixed;z-index:40;display:grid;gap:2px;padding:6px 10px;background:#1B2D62;border:2px solid #54708d;box-shadow:0 3px 0 rgba(8,14,30,.55);color:#fff;font:18px/1 'VT323',monospace;white-space:nowrap;pointer-events:none;text-align:center}
+#cashExact[hidden]{display:none}
+#cashExact small{font:13px/1 'VT323',monospace;color:#9fb6d4;text-transform:uppercase;letter-spacing:.06em}
+#cashExact b{font-weight:400;color:#ffe08a}
+#cashChip{cursor:pointer}
 </style>
 </head>
 <body>
@@ -3096,7 +3108,7 @@ function cityFailed(message){
     </div>
   </div>
   <div class="chips">
-    <div class="chip" aria-label="Coins"><canvas data-icon="cash" width="56" height="56" style="width:18px;height:18px" aria-hidden="true"></canvas><span id="cash">0</span></div>
+    <button class="chip" type="button" id="cashChip" aria-label="Coins" aria-describedby="cash" aria-expanded="false" title="Show exact coins"><canvas data-icon="cash" width="56" height="56" style="width:18px;height:18px" aria-hidden="true"></canvas><span id="cash">0</span></button>
     <button class="chip" type="button" aria-label="Dosh" aria-describedby="stars" title="Open Dosh Shop"><canvas data-icon="dosh" width="56" height="56" style="width:18px;height:18px" aria-hidden="true"></canvas><span id="stars">0</span></button>
     <div class="chip" aria-label="Deeds"><canvas data-icon="deed" width="56" height="56" style="width:18px;height:18px" aria-hidden="true"></canvas><span id="deeds">0</span></div>
 
@@ -8711,7 +8723,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=1"></script><script src="./small-task-core.js?v=4"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=quiet-sync2"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
+<script src="./city-sprites.js?v=2"></script><script src="./small-task-core.js?v=5"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=exact-coins1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=business-balance7"></script><script src="./economy-core.js?v=water-demand10"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=utility-tasks"></script>
 <script>
 (async () => {
 'use strict';
@@ -9746,11 +9758,24 @@ const now = () => Date.now();
 const ri = n => Math.floor(Math.random() * n);
 const pick = a => a[ri(a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// Compact amounts truncate, never round up: 2,159,999 shows as 2.1M, so a
+// balance never looks larger than it is. Prices and shortfalls use fmtExact.
+function fmtExact(n) {
+  n = Math.floor(Number(n) || 0);
+  return (n < 0 ? '-' : '') + String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
 function fmt(n) {
-  n = Math.floor(n);
-  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M';
-  if (n >= 1e4) return (n / 1e3).toFixed(n >= 1e5 ? 0 : 1) + 'k';
-  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  n = Math.floor(Number(n) || 0);
+  const cut = (unit, digits) => { const f = 10 ** digits; return (Math.floor(n / unit * f) / f).toFixed(digits); };
+  if (n >= 1e9) return cut(1e9, n >= 1e10 ? 0 : 1) + 'B';
+  if (n >= 1e6) return cut(1e6, n >= 1e7 ? 0 : 1) + 'M';
+  if (n >= 1e4) return cut(1e3, n >= 1e5 ? 0 : 1) + 'k';
+  return fmtExact(n);
+}
+// A purchase message gives the exact price and the exact coins still needed.
+function coinShortfall(cost, what) {
+  const missing = Math.max(1, Math.ceil(cost - (S.cash || 0)));
+  return (what ? what + ' costs ' : 'This costs ') + fmtExact(cost) + ' coins. You need ' + fmtExact(missing) + ' more.';
 }
 function mmss(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); const m = Math.floor(s / 60); const h = Math.floor(m / 60); if (h) return h + 'h ' + (m % 60) + 'm'; return m + ':' + String(s % 60).padStart(2, '0'); }
 const need = L => Core.need(L);
@@ -10232,7 +10257,7 @@ function upgrade(i, j) {
   const t = tileAt(i, j); if (!t) return; const d = DEFS[t.id]; if (!canUp(d)) return;
   const L = lvlOf(t); if (L >= UP_MAX) { snd('error'); toast('Already at max level.'); return; }
   const c = upCost(d, L);
-  if (S.cash < c.coins) { snd('error'); toast('Upgrading costs ' + fmt(c.coins) + ' Coins.'); return; }
+  if (S.cash < c.coins) { snd('error'); toast(coinShortfall(c.coins, 'This upgrade')); return; }
   if ((S.deeds || 0) < c.deeds) { snd('error'); toast('You need ' + c.deeds + ' Deed' + (c.deeds > 1 ? 's' : '') + ' for this upgrade.'); return; }
   S.cash -= c.coins; S.deeds = (S.deeds || 0) - c.deeds; t.lvl = L + 1;
   track('upgrade');if(!t.labId)t.labId='new-'+(++labState().nextId);dailyAction('upgradeAny',1,t.labId);dailyUtilityExpansion(t,d);labDevelopment('upgrade:'+t.labId+':'+t.lvl,30*L); popup(i, j, 'LEVEL ' + t.lvl + '!', '#FFE066');
@@ -10619,7 +10644,7 @@ function whyNot(b) { if (!b.ok) return 'Connect it to a road first.'; if (!b.pow
 function restock(i, j) {
   const b = info(i, j); const d = b.d; const w = whyNot(b);
   if (w) { snd('error'); toast(w); return; }
-  if (S.cash < d.rc) { snd('error'); toast('Restocking costs ' + fmt(d.rc) + ' Coins.'); return; }
+  if (S.cash < d.rc) { snd('error'); toast(coinShortfall(d.rc, 'Restocking')); return; }
   S.cash -= d.rc; b.t.st = 'sell'; b.t.t = now(); snd('restock');
   track('restock'); addXP(5); popup(i, j, '-' + fmt(d.rc), '#9DBEF5'); changed();
 }
@@ -10722,7 +10747,7 @@ function placeAt(i, j, id, fromItem, turned=false, roadStyle='street') {
   
   if (!fpFree(i, j, id, turned)) { snd('error'); const [fx, fy] = fpOf(id,turned); toast(fx * fy > 1 ? 'This needs a clear ' + fx + '×' + fy + ' space here.' : 'Something is already built there.'); return false; }
   const cost = fromItem ? 0 : costOf(id);
-  if (S.cash < cost) { snd('error'); toast('You need ' + fmt(cost) + ' Coins.'); return false; }
+  if (S.cash < cost) { snd('error'); toast(coinShortfall(cost, DEFS[id]?.name)); return false; }
   if (fromItem && !(S.shopItems && S.shopItems[id] > 0)) { snd('error'); toast('You have none of this Dosh Shop item left.'); return false; }
   S.cash-=cost;const tile=newTile(id);tile.purchaseCoins=cost;tile.labId='new-'+(++labState().nextId);
   if(turned)tile.turned=Number(turned);occupy(i,j,tile);
@@ -10772,13 +10797,13 @@ function demolish(i, j) {
     (S.storedBuildings ||= []).push({building:t,from:[i,j]});
     toast(d.name + ' stored in My items.');
   } else if (isStop(t.id)) toast(d.name + ' removed.');
-  else if (t.id !== 'road') { const back = demolitionRefund(t); S.cash += back; toast('Demolished. Refunded ' + fmt(back) + ' Coins.'); }
+  else if (t.id !== 'road') { const back = demolitionRefund(t); S.cash += back; toast('Demolished. Refunded ' + fmtExact(back) + ' Coins.'); }
   sel = null; changed();
 }
 function expand() {
   const e = EXPAND[expIdx()]; if (!e) return;
   if (S.level < e.lvl) { snd('error'); toast('Reach Lv ' + e.lvl + ' to expand.'); return; }
-  if (S.cash < e.cost) { snd('error'); toast('Expanding costs ' + fmt(e.cost) + ' Coins.'); return; }
+  if (S.cash < e.cost) { snd('error'); toast(coinShortfall(e.cost, 'Expanding')); return; }
   if ((S.deeds || 0) < (e.deeds || 0)) { snd('error'); toast('Expanding needs ' + e.deeds + ' Deed' + (e.deeds > 1 ? 's' : '') + '.'); return; }
   S.cash -= e.cost; S.deeds = (S.deeds || 0) - (e.deeds || 0); S.lo--; snd('expand'); addXP(50); toast('New land unlocked!'); changed();
 }
@@ -10997,6 +11022,7 @@ function drawSpan(o) {
   else if (o.lamp) { x = o.lamp.x; y = o.lamp.y; r = .5; }
   else if (o.animal) { x = o.animal.x; y = o.animal.y; r = .8; }
   else if (o.signal) { x = o.x; y = o.y; r = .6; }
+  else if (o.hunt) { x = o.hunt.i + .5; y = o.hunt.j + .5; r = .5; }
   else return null;
   const v = rotXY(x, y), s = v[0] - v[1];
   return [s - r, s + r];
@@ -11934,13 +11960,20 @@ function drawParkingGate(i,j,t,foregroundCar=null){
  for(let n=0;n<2;n++){c.fillStyle=(open>=.99)===(n===1)?signalOn[n?2:0]:signalOff[n?2:0];c.fillRect(q.x-V.z,q.y+(-4+3*n)*V.z,2*V.z,2*V.z);}
  c.restore();
 }
+// A free drive-through lane the car could turn into from this road.
+function openDrive(car,road,map){
+ return map.drives?.get(road)?.find(d=>car.skipDrive!==d.t&&!traffic.some(other=>other.visit?.drive.t===d.t))||null;
+}
 function startDriveVisit(car,road,inDir,map){
  const choices=map.drives?.get(road);
  if(!choices||!road.arms.includes((inDir+2)%4))return false;
- const drive=choices.find(d=>car.skipDrive!==d.t&&!traffic.some(other=>other.visit?.drive.t===d.t));
+ const drive=openDrive(car,road,map);
  if(!drive)return false;
  if(buses.some(bus=>Math.hypot(bus.x-road.i-.5,bus.y-road.j-.5)<bus.half+.6))return false;
- if(!car.previewVisit&&Math.random()>=.28)return false;
+ // A drive-through on a dead-end road is the only way on: always go through
+ // rather than fading out at the end of the street.
+ const deadEnd=road.arms.length===1&&road.roadStyle!=='roundabout';
+ if(!car.previewVisit&&!deadEnd&&Math.random()>=.28)return false;
  car.previewVisit=false;
  car.visit={drive,stage:0,wait:0,d:0};
  car.seg=carSegment(road,inDir,drive.into);car.travel=0;car.plan=null;car.committed=null;
@@ -11954,6 +11987,8 @@ function updateDriveVisit(car,map,dt,seconds){
   const centre={x:seg.road.i+.5,y:seg.road.j+.5};
   return !traffic.concat(buses).some(other=>other!==car&&Math.hypot(other.x-centre.x,other.y-centre.y)<1.28);
  };
+ // A car that turned in while fading at a kerb is fully visible in the lane.
+ car.alpha=Math.min(1,(car.alpha??1)+dt*1.8);
  if(v.wait>0){v.wait=Math.max(0,v.wait-dt);return true;}
  if(v.stage===0||v.stage===4){
   car.travel=Math.min(car.seg.length,car.travel+dt*.45);
@@ -12559,7 +12594,7 @@ function updateCars(dt,seconds){
     if(car.stalled>30){car.alpha=Math.max(0,car.alpha-dt*2);if(!car.alpha)traffic.splice(n,1);continue;}
     car.travel+=advance;
     car.alpha=Math.min(1,car.alpha+dt*1.8);
-    if(next.arms.length===1&&next.roadStyle!=='roundabout'&&!map.parking?.has(next))car.alpha=Math.min(car.alpha,Math.max(0,left/.45));
+    if(next.arms.length===1&&next.roadStyle!=='roundabout'&&!map.parking?.has(next)&&!openDrive(car,next,map))car.alpha=Math.min(car.alpha,Math.max(0,left/.45));
     if(car.travel>=s.length){
       if((car.entryWait?.turn&&startParking(car,next,s.outDir,map))||startDriveVisit(car,next,s.outDir,map)){
         car.crossing=null;continue;
@@ -13155,6 +13190,10 @@ function render() {
     const { i, j } = placing.ghost, [fx, fy] = fpOf(placing.id,placing.turned);
     objs.push({ d: vdepth(i + fx / 2, j + fy / 2) + (fx + fy - 2) * .5, i, j, ghost: placing.id, valid: ghostFits });
   }
+  // Small-task finds sort with buildings, so a ball behind a tower stays behind it.
+  huntHits=[];
+  if(huntVisible())for(const target of S.smallTask.active.targets)if(!target.found&&target.i>=left-1&&target.i<=right+1&&target.j>=top-1&&target.j<=bottom+1)
+    objs.push({hunt:target,d:vdepth(target.i+.5,target.j+.5)+.012});
   const scenery=staticScenery(network,left,right,top,bottom);
   for(const a of wildlife)if(a.x>=left&&a.x<=right+1&&a.y>=top&&a.y<=bottom+1&&nativeWalkable(Math.floor(a.x),Math.floor(a.y)))objs.push({animal:a,d:vdepth(a.x,a.y)+.01});
   objs.sort((a, b) => a.d - b.d);
@@ -13182,6 +13221,10 @@ function render() {
     }else{ordered.push(moving);dynamicIndex++;}
   }
   hulls = [];
+  // X-ray: buildings drawn in front of the selected one turn see-through
+  // where they overlap it, so a water tower behind a power plant shows.
+  const selTile=sel&&!placing&&!pickingMove?tileAt(sel.i,sel.j):null;
+  let selBox=null;
   const drawnBuildings=new Set();
   const visibleCats=[];
   const signalSeconds=performance.now()/1000;
@@ -13192,6 +13235,7 @@ function render() {
     if(o.vehicle){if(o.vehicle.parking?.p||o.vehicle.gateTail?.p)drawParkedApproach(o.vehicle);else drawVehicle(o.vehicle);
       const p=o.vehicle.parking?.p||o.vehicle.gateTail?.p;if(p)drawParkingGate(p.i,p.j,p.t,o.vehicle);return;}
     if(o.walker){drawWalker(o.walker);return;}
+    if(o.hunt){drawHuntTarget(o.hunt);return;}
     if(o.signal){drawJunctionSignal(o,signalSeconds);return;}
     if (o.ghost) { V.ctx.save(); V.ctx.globalAlpha = o.valid ? .72 : .36; drawBuilding(o.i, o.j, o.ghost,placing.turned,null); V.ctx.restore(); return; }
     if(placing?.object===o.t && ghostFits)return;
@@ -13208,15 +13252,18 @@ function render() {
       if(x+r < -4||x-r>W+4||y+r < -4||y-r>H+4)return;
     }
     const clipped=o.slices&&o.slices.length<o.slices[0].n;
-    if(clipped&&!fadedBuildings()&&blitBuildingColumns(o,sb)){}
+    const xray=!!(selBox&&sb&&o.t!==selTile&&sb.x<selBox.x+selBox.w&&sb.x+sb.w>selBox.x&&sb.y<selBox.y+selBox.h&&sb.y+sb.h>selBox.y);
+    const alpha=fadedBuildings()?.22:xray?.3:1;
+    if(clipped&&alpha===1&&blitBuildingColumns(o,sb)){}
     else{
     if(clipped)clipBuildingSlices(V.ctx,o.slices);
     try{
-      if(isDriveShop(o.t.id)){V.ctx.save();if(fadedBuildings())V.ctx.globalAlpha*=.22;drawShopLayer(o.i,o.j,o.t.id,o.t.turned,'shell');V.ctx.restore();}
-      else if (fadedBuildings()) { V.ctx.save(); V.ctx.globalAlpha = .22; drawBuilding(o.i,o.j,o.t.id,o.t.turned,o.t,sb); V.ctx.restore(); }
+      if(isDriveShop(o.t.id)){V.ctx.save();V.ctx.globalAlpha*=alpha;drawShopLayer(o.i,o.j,o.t.id,o.t.turned,'shell');V.ctx.restore();}
+      else if (alpha<1) { V.ctx.save(); V.ctx.globalAlpha = alpha; drawBuilding(o.i,o.j,o.t.id,o.t.turned,o.t,sb); V.ctx.restore(); }
       else drawBuilding(o.i,o.j,o.t.id,o.t.turned,o.t,sb);
     }finally{if(clipped)V.ctx.restore();}
     }
+    if(o.t===selTile&&sb)selBox=sb;
     // A building split by props in front of it is drawn in parts; it gets one hull and one cat.
     if(drawnBuildings.has(o.t))return;
     drawnBuildings.add(o.t);
@@ -13646,13 +13693,20 @@ function clampCam() {
   const centreY = my - N * TH / 2 * V.z;
   V.cy = clamp(V.cy, centreY - halfY, centreY + halfY);
 }
-function pickTile(sx, sy) {
-  if(!fadedBuildings())for(let n=hulls.length-1;n>=0;n--){
+// Every building under a screen point, front to back.
+function buildingsAt(sx, sy) {
+  const found=[];if(fadedBuildings())return found;
+  for(let n=hulls.length-1;n>=0;n--){
     const h=hulls[n];
     if(sx<h.x0||sx>=h.x1||sy<h.y0||sy>h.y1)continue;
     if(h.box&&!spriteHit(sx,sy,h.box))continue;
-    return {i:h.i,j:h.j};
+    if(!found.some(f=>f.i===h.i&&f.j===h.j))found.push({i:h.i,j:h.j});
   }
+  return found;
+}
+function pickTile(sx, sy) {
+  const front=buildingsAt(sx,sy)[0];
+  if(front)return front;
   const w = screenToWorld(sx, sy); const i = Math.floor(w.x), j = Math.floor(w.y);
   if (i < 0 || j < 0 || i >= N || j >= N) return null; return { i, j };
 }
@@ -13675,6 +13729,13 @@ function onTap(x, y) {
       return;
     }
   }
+  // Tapping the selected building again picks the next one hidden behind it
+  // at that spot, then clears the selection after the last one.
+  const stack=buildingsAt(x,y);
+  if(sel&&stack.length>1){
+    const k=stack.findIndex(b=>{const a=anchorOf(b.i,b.j);return a.i===sel.i&&a.j===sel.j;});
+    if(k>=0){const next=stack[k+1];if(next){snd('tap');select(next.i,next.j);if(k===0)toast('Showing the building behind. Tap again for the next one.');}else select(null);return;}
+  }
   const tl = pickTile(x, y);
   if(S.smallTask?.active&&!huntPaused&&tl&&!tileAt(tl.i,tl.j)){select(null);return;}
   if (!tl || (sel && sel.i === tl.i && sel.j === tl.j)) { select(null); return; }
@@ -13684,9 +13745,11 @@ function onTap(x, y) {
 /* ================= small map tasks ================= */
 const huntPanel=document.createElement('div');
 huntPanel.id='smallTask';huntPanel.hidden=true;
-huntPanel.innerHTML='<canvas width="32" height="32" aria-hidden="true"></canvas><button type="button" class="hunt-main">Small tasks</button><button type="button" class="hunt-hint" hidden>Hint</button><button type="button" class="hunt-hide" aria-label="Pause small task" hidden>×</button>';
+// Compact task tab: tap the icon to collapse it to one small tile.
+huntPanel.innerHTML='<button type="button" class="hunt-icon" aria-label="Hide small task" aria-expanded="true"><canvas width="32" height="32" aria-hidden="true"></canvas><span class="hunt-count" hidden></span></button><button type="button" class="hunt-main"><b>Small tasks</b><small></small></button><button type="button" class="hunt-hint" hidden>Hint</button>';
 document.body.append(huntPanel);
-const huntMain=huntPanel.querySelector('.hunt-main'),huntHint=huntPanel.querySelector('.hunt-hint'),huntHide=huntPanel.querySelector('.hunt-hide');
+const huntMain=huntPanel.querySelector('.hunt-main'),huntHint=huntPanel.querySelector('.hunt-hint'),huntIcon=huntPanel.querySelector('.hunt-icon');
+let huntCollapsed=false;try{huntCollapsed=localStorage.getItem('bit-burbs-task-collapsed')==='1';}catch{}
 const huntEffects=[];
 let huntPaused=false,huntLabel='',huntHits=[],huntHintUntil=0,huntRelocateAfter=0;
 function huntAllowed(){return !sheet&&!mg&&!cityRoom&&!placing&&!pickingMove&&!sel&&!starterLocked()&&!document.querySelector('dialog[open]')&&!$('#modal').classList.contains('show');}
@@ -13715,12 +13778,19 @@ function updateHunt(){
  huntPanel.hidden=!huntAllowed();
  if(huntPanel.hidden)return;
  const task=S.smallTask?.active,item=task&&SmallTasks.items[task.item];
- const label=task?(huntPaused?'Resume search':`${task.label} · ${task.targets.filter(t=>t.found).length}/${task.targets.length} · ${task.reward} coins`):'Small tasks · next job';
- const artKey=label+':'+!!window.CitySprites?.ready(item?.group||SmallTasks.items[SmallTasks.plan(S).item].group);
- if(artKey!==huntLabel){huntLabel=artKey;huntMain.textContent=label;
-  const c=huntPanel.querySelector('canvas').getContext('2d');c.clearRect(0,0,32,32);SmallTasks.draw(c,item||SmallTasks.items[SmallTasks.plan(S).item],0,0,32);
+ const found=task?task.targets.filter(t=>t.found).length:0,total=task?task.targets.length:0;
+ const title=task?(huntPaused?'Resume search':task.label):'Small tasks';
+ const detail=task?`${found}/${total} · +${fmtExact(task.reward)}${task.xp?' · '+task.xp+' XP':''}`:'Tap for a new job';
+ const artKey=[title,detail,huntCollapsed,!!window.CitySprites?.ready(item?.group||SmallTasks.items[SmallTasks.plan(S).item].group)].join('|');
+ if(artKey!==huntLabel){huntLabel=artKey;
+  huntMain.firstChild.textContent=title;huntMain.lastChild.textContent=detail;
+  huntPanel.classList.toggle('collapsed',huntCollapsed);
+  huntIcon.setAttribute('aria-expanded',String(!huntCollapsed));
+  huntIcon.setAttribute('aria-label',(huntCollapsed?'Show':'Hide')+' small task'+(task?': '+task.label+', '+found+' of '+total+' found':''));
+  const count=huntIcon.lastChild;count.hidden=!task||!huntCollapsed;count.textContent=found+'/'+total;
+  const c=huntIcon.firstChild.getContext('2d');c.clearRect(0,0,32,32);SmallTasks.draw(c,item||SmallTasks.items[SmallTasks.plan(S).item],0,0,32);
  }
- huntHint.hidden=!task||huntPaused;huntHide.hidden=!task||huntPaused;
+ huntMain.hidden=huntCollapsed;huntHint.hidden=!task||huntPaused||huntCollapsed;
 }
 huntMain.onclick=()=>{
  if(!huntAllowed())return;
@@ -13729,6 +13799,11 @@ huntMain.onclick=()=>{
   for(let n=0;n<job.count;n++){const p=huntPosition(positions,null,SmallTasks.items[job.variants?.[n%job.variants.length]??job.item]);if(!p){toast('This job needs clear spaces beside roads or buildings. Add a street or free some space nearby.');return;}positions.push(p);}
   SmallTasks.start(S,positions,D.cpm||0);huntPaused=false;changed();save();toast(job.story+' Find: '+positions.map((p,n)=>SmallTasks.items[job.variants?.[n%job.variants.length]??job.item].name).join(', ')+'.');}
  updateHunt();
+};
+huntIcon.onclick=()=>{
+ huntCollapsed=!huntCollapsed;snd('tap');
+ try{localStorage.setItem('bit-burbs-task-collapsed',huntCollapsed?'1':'0');}catch{}
+ huntLabel='';updateHunt();
 };
 huntHint.onclick=()=>{
  const task=S.smallTask?.active,t=task?.targets.find(t=>!t.found);if(!t||!huntAllowed())return;
@@ -13740,9 +13815,8 @@ huntHint.onclick=()=>{
  zoomAnim=null;camAnim=null;
  V.z=.65;
  centerOn(Math.floor(t.i/8)*8+4,Math.floor(t.j/8)*8+4);clampCam();huntHintUntil=0;
- huntHits=[];render();toast('Search this neighbourhood. Zoom in and look around — the item is somewhere nearby.');
+ huntHits=[];render();toast('Search this neighbourhood. Zoom in and look around — it may be tucked behind a building, so turn the view or use the eye button.');
 };
-huntHide.onclick=()=>{huntPaused=true;updateHunt();};
 function drawHunt(){
  const fxTime=performance.now();
  for(let n=huntEffects.length-1;n>=0;n--){
@@ -13751,32 +13825,52 @@ function drawHunt(){
   ctx.save();ctx.globalAlpha=1-elapsed/1000;
   SmallTasks.draw(ctx,fx.item,p.x-size/2,p.y-size-lift,size,{found:true,time:elapsed,night:lightsOn});ctx.restore();
  }
- huntHits=[];const task=S.smallTask?.active;
- if(!task||huntPaused||huntPanel.hidden||sheet||mg||cityRoom||placing||pickingMove||sel)return;
- const targets=task.targets.filter(t=>!t.found);
+ if(!huntVisible())return;
+ // Targets are drawn in depth order by render(); here they only move off a
+ // plot that has since been built on.
+ const task=S.smallTask.active,targets=task.targets.filter(t=>!t.found);
  for(const target of targets){
-  if(!huntSuitable(target.i,target.j,SmallTasks.items[target.item])){
-   if(performance.now()<huntRelocateAfter)continue;
-   huntRelocateAfter=performance.now()+1000;
-   const p=huntPosition(targets.filter(t=>t!==target),target,SmallTasks.items[target.item]);if(!p)continue;
-   target.i=p.i;target.j=p.j;changed();save();
-  }
-  const p=P(target.i+.5,target.j+.5),size=Math.max(2,SmallTasks.items[target.item].size*V.z);
-  if(p.x<0||p.x>W||p.y<0||p.y>H)continue;
-  ctx.save();
-  if(performance.now()<huntHintUntil&&target===targets[0]){ctx.strokeStyle='#ffda78';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(p.x,p.y,27,15,0,0,Math.PI*2);ctx.stroke();}
-  SmallTasks.draw(ctx,SmallTasks.items[target.item],p.x-size/2,p.y-size,size,{night:lightsOn});ctx.restore();
-  huntHits.push({x:p.x,y:p.y-size/2,index:task.targets.indexOf(target)});
+  if(huntSuitable(target.i,target.j,SmallTasks.items[target.item])||performance.now()<huntRelocateAfter)continue;
+  huntRelocateAfter=performance.now()+1000;
+  const p=huntPosition(targets.filter(t=>t!==target),target,SmallTasks.items[target.item]);if(!p)continue;
+  target.i=p.i;target.j=p.j;changed();save();
  }
+}
+function huntVisible(){
+ return !!S.smallTask?.active&&!huntPaused&&!huntPanel.hidden&&!sheet&&!mg&&!cityRoom&&!placing&&!pickingMove&&!sel;
+}
+function drawHuntTarget(target){
+ const task=S.smallTask?.active;if(!task||!huntSuitable(target.i,target.j,SmallTasks.items[target.item]))return;
+ const c=V.ctx,p=P(target.i+.5,target.j+.5),size=Math.max(2,SmallTasks.items[target.item].size*V.z);
+ if(p.x<-size||p.x>W+size||p.y<-size||p.y>H+size)return;
+ c.save();
+ SmallTasks.draw(c,SmallTasks.items[target.item],p.x-size/2,p.y-size,size,{night:lightsOn});c.restore();
+ // Buildings drawn after this point are in front of it.
+ huntHits.push({x:p.x,y:p.y-size/2,index:task.targets.indexOf(target),behind:hulls.length});
+}
+function huntOccluded(hit,x,y){
+ if(fadedBuildings())return false;
+ for(let n=hit.behind??hulls.length;n<hulls.length;n++){
+  const h=hulls[n];
+  if(x>=h.x0&&x<h.x1&&y>=h.y0&&y<=h.y1&&(!h.box||spriteHit(x,y,h.box)))return true;
+ }
+ return false;
 }
 function tapHunt(x,y){
  if(!huntAllowed())return false;
- const hit=huntHits.filter(h=>Math.hypot(x-h.x,y-h.y)<=28).sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
+ // A find hidden behind a building can't be picked through its walls: tap
+ // the building instead, or turn the view or use the eye tool to reach it.
+ const hit=huntHits.filter(h=>Math.hypot(x-h.x,y-h.y)<=28&&!huntOccluded(h,x,y)).sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
  const task=S.smallTask?.active;if(!hit||!task)return false;
  const target=task.targets[hit.index],result=SmallTasks.collect(S,hit.index);if(!result)return false;
  huntEffects.push({i:target.i,j:target.j,item:SmallTasks.items[target.item],start:performance.now()});
  huntHits=huntHits.filter(h=>h.index!==hit.index);changed();save();
- if(result.reward){dailyAction('smallTasks');save();popup(target.i,target.j,'+'+result.reward+' coins','#ffda78');toast('Job done! +'+result.reward.toLocaleString('en-AU')+' coins'+(result.bonus?' + '+result.bonus.label:'')+'. Another task is ready.');}
+ if(result.reward){
+  if(result.xp)addXP(result.xp);
+  dailyAction('smallTasks');save();popup(target.i,target.j,'+'+fmtExact(result.reward)+' coins','#ffda78');
+  const tapered=SmallTasks.doneToday(S)>=SmallTasks.FULL_JOBS;
+  toast('Job done! +'+fmtExact(result.reward)+' coins'+(result.xp?' · +'+result.xp+' XP':'')+(result.bonus?' · +'+result.bonus.label:'')+'.'+(tapered?' Today\'s full-reward jobs are done; more jobs pay less until 6 pm.':' Another task is ready.'));
+ }
  else {popup(target.i,target.j,result.found+'/'+result.total,'#ffda78');toast(task.label+' · '+result.found+'/'+result.total);}
  updateHunt();return true;
 }
@@ -13807,6 +13901,23 @@ function txt(c, s, x, y, size, fill) {
 }
 
 /* ================= HUD ================= */
+// Tap the coin chip for the exact balance; the HUD itself stays compact.
+const cashExact=document.createElement('div');
+cashExact.id='cashExact';cashExact.hidden=true;cashExact.setAttribute('role','status');
+cashExact.innerHTML='<small>Exact balance</small><b>0 coins</b>';
+document.body.append(cashExact);
+let cashExactTimer=0;
+function hideCashExact(){clearTimeout(cashExactTimer);cashExact.hidden=true;$('#cashChip')?.setAttribute('aria-expanded','false');}
+function showCashExact(){
+ const chip=$('#cashChip');if(!chip)return;
+ if(!cashExact.hidden){hideCashExact();return;}
+ cashExact.lastChild.textContent=fmtExact(S.cash)+' coins';cashExact.hidden=false;chip.setAttribute('aria-expanded','true');
+ const r=chip.getBoundingClientRect(),w=cashExact.offsetWidth;
+ cashExact.style.left=Math.round(Math.max(6,Math.min(innerWidth-w-6,r.left+r.width/2-w/2)))+'px';
+ cashExact.style.top=Math.round(r.bottom+6)+'px';
+ clearTimeout(cashExactTimer);cashExactTimer=setTimeout(hideCashExact,4000);
+}
+$('#cashChip').addEventListener('click',()=>{snd('tap');showCashExact();});
 const hud = { lvl: $('#lvlNum'), xp: $('#xpFill'), xpCount: $('#xpCount'), cash: $('#cash'), stars: $('#stars'), dice: $('#dice'), tix: $('#tix'), boost: $('#boost'), boostT: $('#boostT'), clockT: $('#clockT'), dotDice: $('#dotDice'), dotWheel: $('#dotWheel'), dotTasks: $('#dotTasks') };
 function setText(el, v) { v = String(v); if (el && el.textContent !== v) el.textContent = v; }
 let lastClockKind = '', lastFace = -1;
@@ -13840,7 +13951,7 @@ function updateHUD() {
   const targetXP = need(S.level);
   hud.xp.style.width = Math.min(100, S.xp / targetXP * 100) + '%';
   setText(hud.xpCount, Math.floor(S.xp) + '/' + targetXP + ' XP');
-  setText(hud.cash, S.cash >= 1000 && S.cash < 1e4 ? (S.cash / 1000).toFixed(1) + 'k' : fmt(S.cash)); setText(hud.stars, fmt(S.stars)); setText(hud.dice, S.dice);
+  setText(hud.cash, S.cash >= 1000 && S.cash < 1e4 ? (Math.floor(S.cash / 100) / 10).toFixed(1) + 'k' : fmt(S.cash)); if (!cashExact.hidden) setText(cashExact.lastChild, fmtExact(S.cash) + ' coins'); setText(hud.stars, fmt(S.stars)); setText(hud.dice, S.dice);
   setText($('#deeds'), S.deeds || 0); setText(hud.tix, S.tickets);
   setText($('#crateVoucherCount'), fmt(S.crateVouchers || 0));
   const b = boostOn(); hud.boost.hidden = !b; if (b) setText(hud.boostT, mmss(S.boostUntil - now()));
@@ -14168,7 +14279,7 @@ function renderCard(force) {
     }else{
       const cost=placing.stored||placing.fromItem?0:costOf(placing.id);
       const msg=!g?'Tap a tile to preview the footprint.':!ok?blockedPlacementHint(g):
-        S.cash<cost?'You need '+fmt(cost)+' coins to build here.':
+        S.cash<cost?coinShortfall(cost,d.name):
         roadRequired(placing.id)?roadAccessHint(g.i,g.j,placing.id,placing.turned):'Drag the preview or tap a new spot.';
       html=head('Place '+d.name,msg)+`<div class="row"><button class="pixel-btn pb cream" data-act="cancelPlace">Cancel</button><button class="pixel-btn pb green" data-act="confirmPlace" ${ok&&S.cash>=cost?'':'disabled'}>${cost?'Build · '+fmt(cost):'Place'}</button>${rotateButton}</div>`;
     }
@@ -14231,7 +14342,7 @@ function homePanel(b){
   const max=level>=UP_MAX,fee=upCost(d,level);
   const enough=S.cash>=fee.coins && (S.deeds||0)>=fee.deeds;
   const icon=kind=>'<canvas data-icon="'+kind+'" width="32" height="32" aria-label="'+(kind==='cash'?'coins':'deeds')+'"></canvas>';
-  const price=max?'Max level':'Upgrade '+fmt(fee.coins)+' '+icon('cash')+(fee.deeds?' + '+fee.deeds+' '+icon('deed'):'');
+  const price=max?'Max level':'Upgrade '+fmtExact(fee.coins)+' '+icon('cash')+(fee.deeds?' + '+fee.deeds+' '+icon('deed'):'');
   const next=hcap({lvl:level+1},d);
   const rent=Math.floor(t.rent||0);
   return head(d.name,'Level '+level+' · '+buildingDemandText(b.powerDemand,b.waterDemand))+
@@ -14283,12 +14394,12 @@ function upRow(t, d) {
   const L = lvlOf(t); const bars = Array.from({ length: UP_MAX }, (_, k) => `<i class="${k < L ? 'on' : ''}"></i>`).join('');
   if (L >= UP_MAX) return `<div class="uprow"><div class="lvbars">${bars}</div><span class="note">Max level reached!</span></div>`;
   const c = upCost(d, L); const ok = S.cash >= c.coins && (S.deeds || 0) >= c.deeds;
-  return `<div class="uprow"><div class="lvbars">${bars}</div><button class="pixel-btn pb gold" data-act="upgrade" ${ok ? '' : 'disabled'}>Upgrade · ${fmt(c.coins)}${c.deeds ? ' + ' + c.deeds + ' Deed' + (c.deeds > 1 ? 's' : '') : ''}</button></div>`;
+  return `<div class="uprow"><div class="lvbars">${bars}</div><button class="pixel-btn pb gold" data-act="upgrade" ${ok ? '' : 'disabled'}>Upgrade · ${fmtExact(c.coins)}${c.deeds ? ' + ' + c.deeds + ' Deed' + (c.deeds > 1 ? 's' : '') : ''}</button></div>`;
 }
 function head(t, p) { return `<div class="chead"><div><h2>${t}</h2><p>${p}</p></div><button class="pixel-btn pb red sq x pixel-close" data-act="closeCard" aria-label="Close">✕</button></div>`; }
 function demoBtn(label) {
   if(sel && (tileAt(sel.i,sel.j)?.diamondCopyId||(cityDecorationIds.has(tileAt(sel.i,sel.j)?.id) && !tileAt(sel.i,sel.j)?.purchaseCoins)))return '<button class="pixel-btn pb secondary sm" data-act="demolish">'+(demoArm?'Confirm storage':'Store building')+'</button>';
-  const refund=sel?demolitionRefund(tileAt(sel.i,sel.j)):0; return `<button class="pixel-btn pb red sm" data-act="demolish">${demoArm ? 'Tap again to confirm'+(refund?' · '+fmt(refund)+' Coins refund':'') : (label || 'Demolish')}</button>`; }
+  const refund=sel?demolitionRefund(tileAt(sel.i,sel.j)):0; return `<button class="pixel-btn pb red sm" data-act="demolish">${demoArm ? 'Tap again to confirm'+(refund?' · '+fmtExact(refund)+' Coins refund':'') : (label || 'Demolish')}</button>`; }
 function liveCard() {
   if (!sel || placing) return; const t = tileAt(sel.i, sel.j); if (!t) return; const d = DEFS[t.id];
   if (d.type === 'shop' && t.st === 'sell') { const bar = $('#liveBar'), tm = $('#liveTime'); const el = now() - t.t; if (bar) bar.style.width = Math.min(100, el / stime(t, d) * 100) + '%'; if (tm) setText(tm, mmss(stime(t, d) - el) + ' left'); }
@@ -14879,7 +14990,7 @@ sheetEl.addEventListener('click', e => {
     const id = b.dataset.id, d = DEFS[id], fromItem = sheet === 'bag' || (buildTab === 'items' && id !== 'hall');
     const limit = buildingLimitMessage(id);
     if (limit) { toast(limit); return; }
-    if (b.getAttribute('aria-disabled') === 'true') { toast(fromItem ? 'Purchase this weekly exclusive in the Dosh Shop.' : d.lvl > S.level ? 'Unlocks at Lv ' + d.lvl + '.' : 'You need ' + fmt(costOf(id)) + ' Coins.'); return; }
+    if (b.getAttribute('aria-disabled') === 'true') { toast(fromItem ? 'Purchase this weekly exclusive in the Dosh Shop.' : d.lvl > S.level ? 'Unlocks at Lv ' + d.lvl + '.' : coinShortfall(costOf(id), d.name)); return; }
     const suggested=!buildTarget&&S.tut&&tutStep()?.build===id?suggestTile(id):null;
     placing={id,fromItem,ghost:buildTarget||suggested};if(id==='road')placing.roadStyle=knownRoadStyle(b.dataset.roadStyle);sel=null;closeSheet();
     if(id==='road'){cv.tabIndex=0;cv.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown ArrowLeft ArrowRight Enter Escape');cv.focus({preventScroll:true});}
@@ -16065,7 +16176,7 @@ function manualRestock(quoted,onlyKey=null,voucherOnly=false){
     toast('No voucher used. Check which businesses need stock.');return false;
   }
   if(!plan.selected.length){toast('No affordable restocks ready. Check the business list.');return false;}
-  if(plan.fee>S.cash){toast('Not enough coins for the full restock.');return false;}
+  if(plan.fee>S.cash){toast(coinShortfall(plan.fee,'The full restock'));return false;}
   if(plan.fee!==quoted){toast('Stock changed. Check the updated price and tap again.');return false;}
   S.cash-=plan.fee;
   for(const {b,empty,free} of plan.selected){
@@ -16082,7 +16193,7 @@ function depotHTML(){
   const button=(key,fee,label,disabled=false)=>'<button class="pixel-btn pb" data-depot="restock" data-key="'+key+'" data-fee="'+fee+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
   let html='<div class="sect"><h3>Restock businesses</h3><p>Order a full batch. Wait for delivery or rush with dosh.</p>'+
     '<p>'+plan.stocked+' stocked · '+plan.queue.length+' need stock</p>'+
-    button('all',plan.fee,'Restock '+plan.selected.length+' businesses · '+fmt(plan.fee)+' coins',!plan.selected.length||plan.fee>S.cash)+
+    button('all',plan.fee,'Restock '+plan.selected.length+' businesses · '+fmtExact(plan.fee)+' coins',!plan.selected.length||plan.fee>S.cash)+
     '<p>'+(S.restockVouchers||0)+' vouchers · each covers one business.</p></div>';
   for(const b of D.list.filter(b=>isBiz(b.d))){
     const blocked=whyNot(b)||(!b.workers?'Needs residents to staff it.':'');
@@ -16092,7 +16203,7 @@ function depotHTML(){
     const price=empty?restockCost([b],tn):0;
     const voucher=empty && S.restockVouchers>0?'<button class="pixel-btn pb" data-depot="voucher" data-key="'+key+'">Use 1 voucher</button>':'';
     html+='<div class="sect"><h3>'+b.d.name+'</h3><p>'+ (blocked|| (empty?productName(b.t.id)+' · '+mmss(orderTime(b.t))+' to restock':pending?productName(b.t.id)+' arrives in '+mmss(arrival-tn):productName(b.t.id)+' · stocked and selling'))+'</p>'+
-      (empty?'<div class="row">'+button(key,price,'Restock · '+fmt(price)+' coins',S.cash<price)+voucher+'</div>':pending?'<button class="pixel-btn pb rush" data-depot="rush" data-key="'+key+'" data-cost="'+rushCost(b.t,0,tn)+'" '+(S.stars<rushCost(b.t,0,tn)?'disabled':'')+'>'+stockPriceLabel('Rush',rushCost(b.t,0,tn))+'</button>':'')+'</div>';
+      (empty?'<div class="row">'+button(key,price,'Restock · '+fmtExact(price)+' coins',S.cash<price)+voucher+'</div>':pending?'<button class="pixel-btn pb rush" data-depot="rush" data-key="'+key+'" data-cost="'+rushCost(b.t,0,tn)+'" '+(S.stars<rushCost(b.t,0,tn)?'disabled':'')+'>'+stockPriceLabel('Rush',rushCost(b.t,0,tn))+'</button>':'')+'</div>';
   }
   if(!D.list.some(b=>isBiz(b.d)))html+='<p>Build a business, connect utilities and move residents in to get started.</p>';
   return html;

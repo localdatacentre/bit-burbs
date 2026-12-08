@@ -44,17 +44,30 @@ for(let item=24;item<items.length;item++){
  jobs.push({item,count:1,label:'Find the '+items[item].name,story:'Look around the island for the '+items[item].name+'. Only this animal counts.'});
 }
 function plan(city){return jobs[city.smallTask?.nextJob??0]||jobs[0];}
-function rewards(city,count,income=0,random=Math.random){
- const level=Math.max(1,Math.floor(city.level||1));
- const reward=Math.round(Math.min(700,Math.max(100+level*5,Math.max(0,Number(income)||0)*.1))*(1+.35*(Math.min(5,count)-1)));
- const roll=random()/(count>=3?1.6:1);let bonus=null;
- if(roll<.06)bonus={field:'tickets',amount:1,label:'1 wheel spin'};
- else if(roll<.12)bonus={field:'crateVouchers',amount:1,label:'1 crate voucher'};
- else if(roll<.20)bonus={field:'restockVouchers',amount:1,label:'1 restock voucher'};
- else if(roll<.30)bonus={field:'stars',amount:count>=3?3:1,label:count>=3?'3 dosh':'1 dosh'};
- return {reward,bonus,rewardVersion:4};
+// Reward version 5: coins follow the city's income, finds award XP, and the
+// day's first 12 jobs pay in full. Later jobs taper so hunts can't replace
+// running the city. The day turns over at 6 pm Brisbane, like the economy.
+const REWARD_VERSION=5,FULL_JOBS=12,TAPERED_JOBS=24;
+function day(ms){return new Date(ms+10*3600000-18*3600000).toISOString().slice(0,10);}
+function doneToday(city,ms=Date.now()){const s=city.smallTask;return s&&s.day===day(ms)?Math.max(0,Math.floor(s.today||0)):0;}
+function rewards(city,count,income=0,random=Math.random,ms=Date.now()){
+ const level=Math.max(1,Math.min(100,Math.floor(city.level||1))),n=Math.max(1,Math.min(5,Math.floor(count)||1));
+ // About two minutes of city income for one find, up to seven for five.
+ const minutes=2+1.25*(n-1),floor=(100+20*level)*(1+.35*(n-1)),cap=2000+60*level*level;
+ const base=Math.min(cap,Math.max(floor,Math.max(0,Number(income)||0)*minutes));
+ const done=doneToday(city,ms),tier=done<FULL_JOBS?1:done<TAPERED_JOBS?.4:.1;
+ const reward=Math.max(10,Math.round(base*tier/10)*10),xp=tier===1?2+2*n:0;
+ let bonus=null;
+ if(tier===1){
+  const roll=random()/(n>=3?1.5:1);
+  if(roll<.05)bonus={field:'tickets',amount:1,label:'1 wheel spin'};
+  else if(roll<.12)bonus={field:'crateVouchers',amount:1,label:'1 crate voucher'};
+  else if(roll<.22)bonus={field:'restockVouchers',amount:1,label:'1 restock voucher'};
+  else if(roll<.32)bonus={field:'stars',amount:n>=3?2:1,label:n>=3?'2 dosh':'1 dosh'};
+ }
+ return {reward,xp,bonus,rewardVersion:REWARD_VERSION,tier};
 }
-function upgrade(city,income=0,random=Math.random){
+function upgrade(city,income=0,random=Math.random,ms=Date.now()){
  const task=city.smallTask?.active;if(!task)return false;
  if(task.item>=24&&task.item<items.length&&task.targets.some(t=>t.item!==task.item)){
   task.targets.forEach(t=>t.item=task.item);
@@ -62,31 +75,36 @@ function upgrade(city,income=0,random=Math.random){
   task.story='Look for the '+items[task.item].name+'. Only this animal counts. Your collected progress is kept.';
   return true;
  }
- if(task.rewardVersion===4)return false;
- Object.assign(task,rewards(city,task.targets.length,income,random));return true;
+ if(task.rewardVersion===REWARD_VERSION)return false;
+ // A bonus already rolled for this job is kept rather than rolled again.
+ const kept=task.rewardVersion===4?task.bonus:undefined;
+ Object.assign(task,rewards(city,task.targets.length,income,random,ms));
+ if(kept!==undefined)task.bonus=kept;
+ return true;
 }
-function start(city,positions,income=0,random=Math.random){
+function start(city,positions,income=0,random=Math.random,ms=Date.now()){
  if(city.smallTask?.active||!Array.isArray(positions))return null;
  const job=plan(city);
  if(positions.length!==job.count||new Set(positions.map(p=>p.i+','+p.j)).size!==job.count)return null;
  const count=Math.max(0,Math.floor(city.smallTask?.completed||0));
  const task={item:job.item,label:job.label,story:job.story,jobIndex:jobs.indexOf(job),targets:positions.map((p,n)=>({i:p.i,j:p.j,item:job.variants?.[n%job.variants.length]??job.item,found:false})),
-  ...rewards(city,job.count,income,random)};
- city.smallTask={completed:count,nextJob:jobs.indexOf(job),active:task};return task;
+  ...rewards(city,job.count,income,random,ms)};
+ city.smallTask={...city.smallTask,completed:count,nextJob:jobs.indexOf(job),active:task};return task;
 }
-function collect(city,index){
+function collect(city,index,ms=Date.now()){
  const state=city.smallTask,task=state?.active,target=task?.targets[index];
  if(!target||target.found)return null;
  target.found=true;
  const found=task.targets.filter(t=>t.found).length,total=task.targets.length;
  const reward=found===total?task.reward:0;
  if(reward){state.active=null;state.completed=(state.completed||0)+1;city.cash+=reward;
+  const key=day(ms);if(state.day!==key){state.day=key;state.today=0;}state.today=(state.today||0)+1;
   const previous=task.jobIndex??state.nextJob??0;
   let next=Math.floor(Math.random()*(jobs.length-1));if(next>=previous)next++;state.nextJob=next;
   const bonus=task.bonus;
   if(bonus&&['tickets','crateVouchers','restockVouchers','stars'].includes(bonus.field))city[bonus.field]=(city[bonus.field]||0)+bonus.amount;
  }
- return {found,total,reward,bonus:reward?task.bonus:null};
+ return {found,total,reward,xp:reward?Math.max(0,Math.floor(task.xp||0)):0,bonus:reward?task.bonus:null};
 }
 const sprites=new WeakMap();
 function draw(ctx,item,x,y,size,options={}){
@@ -106,6 +124,6 @@ function paint(ctx,item,x,y,size){
  const rows=item.pixels.split('/'),s=size/8;
  rows.forEach((row,j)=>{[...row].forEach((v,i)=>{if(v!=='0'){ctx.fillStyle=colors[+v];ctx.fillRect(Math.round(x+i*s),Math.round(y+j*s),Math.ceil(s),Math.ceil(s));}});});
 }
-const api={items,jobs,plan,start,collect,draw,upgrade,rewards};root.SmallTasks=api;
+const api={items,jobs,plan,start,collect,draw,upgrade,rewards,doneToday,day,FULL_JOBS,TAPERED_JOBS,REWARD_VERSION};root.SmallTasks=api;
 if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

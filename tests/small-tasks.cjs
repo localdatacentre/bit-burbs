@@ -6,7 +6,8 @@ const positions=Array.from({length:5},(_,i)=>({i:i*2,j:5}));
 assert.equal(tasks.start(city,null),null);
 assert.equal(tasks.start(city,positions.slice(0,4)),null);
 const first=tasks.start(city,positions,0,()=>0);
-assert.equal(first.reward,300);
+assert.equal(first.reward,480);
+assert.equal(first.xp,12);
 assert.equal(first.targets.length,5);
 assert.equal(tasks.start(city,positions),null);
 assert.equal(tasks.collect(city,0).reward,0);
@@ -15,8 +16,9 @@ assert.equal(city.cash,1000);
 const loaded=JSON.parse(JSON.stringify(city));
 assert.equal(loaded.smallTask.active.targets[0].found,true);
 for(let n=1;n<4;n++)assert.equal(tasks.collect(loaded,n).reward,0);
-assert.equal(tasks.collect(loaded,4).reward,300);
-assert.equal(loaded.cash,1300);
+{const done=tasks.collect(loaded,4);assert.equal(done.reward,480);assert.equal(done.xp,12);}
+assert.equal(loaded.cash,1480);
+assert.equal(loaded.smallTask.today,1);
 assert.equal(loaded.tickets,1);
 assert.equal(tasks.collect(loaded,4),null);
 assert.equal(loaded.tickets,1);
@@ -28,7 +30,7 @@ for(let n=0;n<tasks.jobs.length;n++){
  for(const target of task.targets)assert.ok(tasks.items[target.item]);
  for(let i=0;i<job.count;i++)tasks.collect(loaded,i);
 }
-assert.equal(tasks.start({level:1000,cash:0},positions,1e9).reward,1680);
+assert.equal(tasks.start({level:1000,cash:0},positions,1e9).reward,602000,'rewards are capped by level');
 const html=fs.readFileSync('index.html','utf8');
 const source=html.slice(html.indexOf('function huntFree('),html.indexOf('function updateHunt('));
 const context=vm.createContext({Number,Math,clamp:(n,a,b)=>Math.max(a,Math.min(b,n)),N:12,W:400,H:800,V:{z:1},TW:64,hulls:[],mapCenterY:400,screenToWorld:()=>({x:6,y:6}),
@@ -81,4 +83,37 @@ assert.equal(tasks.upgrade(mixed),true);
 assert.ok(mixed.smallTask.active.targets.every(t=>t.item===36));
 assert.equal(mixed.smallTask.active.targets[0].found,true);
 assert.equal(mixed.smallTask.active.reward,400);
+assert.equal(mixed.smallTask.active.rewardVersion,4);
+assert.equal(tasks.upgrade(mixed),true,'version 4 rewards move to version 5');
+assert.equal(mixed.smallTask.active.rewardVersion,5);
 assert.equal(tasks.upgrade(mixed),false);
+
+// Version 5: income-scaled coins, XP, and a daily taper so hunts can't be farmed.
+{
+ const at=Date.parse('2026-12-08T04:00:00Z');
+ const r1=tasks.rewards({level:20},1,726,()=>.99,at),r5=tasks.rewards({level:20},5,726,()=>.99,at);
+ assert.equal(r1.reward,1450);assert.equal(r1.xp,4);
+ assert.equal(r5.reward,5080);assert.equal(r5.xp,12);
+ assert.ok(tasks.rewards({level:20},1,0,()=>.99,at).reward>=500,'a level floor still applies with no income');
+ const city={cash:0,level:20,smallTask:{completed:0,nextJob:3}};
+ const rewardsSeen=[];
+ for(let n=0;n<30;n++){
+  city.smallTask.nextJob=3;const task=tasks.start(city,[positions[0]],726,()=>0,at);
+  rewardsSeen.push([task.reward,task.xp,!!task.bonus]);
+  assert.ok(tasks.collect(city,0,at).reward>0);
+ }
+ assert.deepEqual(rewardsSeen[0],[1450,4,true]);
+ assert.deepEqual(rewardsSeen[11],[1450,4,true]);
+ assert.deepEqual(rewardsSeen[12],[580,0,false],'jobs 13-24 pay 40% with no XP or bonus');
+ assert.deepEqual(rewardsSeen[24],[150,0,false],'later jobs pay 10%');
+ assert.equal(city.smallTask.today,30);
+ // The count starts again after the 6 pm Brisbane turnover.
+ const next=at+8*3600000;
+ assert.equal(tasks.doneToday(city,next),0);
+ city.smallTask.nextJob=3;assert.equal(tasks.start(city,[positions[0]],726,()=>.99,next).reward,1450);
+ // A bonus already rolled on a version 4 job is kept when it upgrades.
+ const legacy={level:20,smallTask:{active:{item:1,rewardVersion:4,reward:200,bonus:{field:'stars',amount:1,label:'1 dosh'},targets:[{item:1,found:false}]}}};
+ assert.equal(tasks.upgrade(legacy,726,()=>.99,at),true);
+ assert.equal(legacy.smallTask.active.reward,1450);assert.equal(legacy.smallTask.active.bonus.field,'stars');
+}
+console.log('PASS: income-scaled rewards, XP, daily taper and turnover, kept bonuses');

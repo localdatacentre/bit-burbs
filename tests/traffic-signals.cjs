@@ -15,7 +15,7 @@ const ctx=vm.createContext({directions,N,traffic:[],buses:[],nextCar:1e5,S:{pop:
  tileAt:(x,y)=>cells.get(y*N+x),isRoad:(x,y)=>cells.get(y*N+x)?.id==='road',
  streetNetwork:null,BBStreetArt:art,BBTrafficSignals:signals,BBRoundabout:require('../road-roundabout.js'),
  DEFS:{warehouse:{fx:13,fy:12}},parkSizes:{},isStop:()=>false,cityFrontages:()=>[],facilityRoadDemo:false,
- startDriveVisit:()=>false,startParking:()=>false,Path2D:Path});
+ startDriveVisit:()=>false,openDrive:()=>null,startParking:()=>false,Path2D:Path});
 function loadFunction(name){
  const start=html.indexOf('function '+name+'(');
  assert(start>=0,'missing city function '+name);

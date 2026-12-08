@@ -710,15 +710,26 @@ def check_small_tasks(browser, base):
         assert after[bonus['field']]==before.get(bonus['field'],0)+bonus['amount']
     page.reload(wait_until='domcontentloaded')
     panel.wait_for(state='visible')
-    assert 'next job' in panel.inner_text()
-    panel.locator('.hunt-main').tap()
-    panel.locator('.hunt-hide').tap()
-    assert 'Resume search' in panel.inner_text()
+    assert 'new job' in panel.inner_text()
     panel.locator('.hunt-main').tap()
     assert panel.locator('.hunt-hint').is_visible()
+    expanded = panel.bounding_box()
+    # Collapse to a single icon tile; the hunt stays active and the choice persists.
+    panel.locator('.hunt-icon').tap()
+    assert 'collapsed' in panel.get_attribute('class')
+    assert not panel.locator('.hunt-main').is_visible() and not panel.locator('.hunt-hint').is_visible()
+    collapsed = panel.bounding_box()
+    assert collapsed['width'] <= 48 and collapsed['width'] < expanded['width'] / 3, (collapsed, expanded)
+    assert '0/' in panel.locator('.hunt-count').inner_text()
+    page.reload(wait_until='domcontentloaded')
+    panel.wait_for(state='visible')
+    assert 'collapsed' in panel.get_attribute('class')
+    panel.locator('.hunt-icon').tap()
+    assert panel.locator('.hunt-hint').is_visible()
+    assert expanded['height'] <= 48, expanded
     page.locator('#nav [data-open="tasks"]').tap()
     assert not panel.is_visible()
-    print('Small tasks: 5-piece collection, partial reload, hint, exact reward, pause and menu isolation passed',flush=True)
+    print('Small tasks: 5-piece collection, partial reload, hint, exact reward, compact collapsible panel and menu isolation passed',flush=True)
     context.close()
 
 
