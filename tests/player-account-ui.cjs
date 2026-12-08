@@ -43,7 +43,10 @@ function fixture(fragment = '') {
   const calls = [];
   const opens = [];
   let response = async () => ({ok: true, json: async () => ({name: 'demo', code: 'sample-city-code'})});
-  const window = {};
+  const events={};
+  const window = {addEventListener:(type,listener)=>{events[type]=listener;}};
+  let reloads=0;
+  location.reload=()=>{reloads++;};
   const document = {body, createElement: name => new Element(name), createTextNode: value => Object.assign(new Element('#text'), {textContent: value})};
   vm.runInNewContext(source, {
     URL, URLSearchParams, window, location, history: {replaceState: (_, __, url) => { location.href = new URL(url, location).href; }},
@@ -62,6 +65,7 @@ function fixture(fragment = '') {
   const form = () => body.querySelector('form');
   return {
     api, calls, opens, location, body, form,
+    navigateHash:hash=>{location.hash=hash;events.hashchange();return reloads;},
     start: (options={}) => api.dialog({...options, open: async (result, mode) => {
       opens.push({result, mode});
       return options.open ? options.open(result, mode) : result.name;
@@ -106,6 +110,20 @@ function assertRequired(f) {
   partial.click('Retry connection');assert.equal(retries,1);assertRequired(partial);
   partial.set({login:'demo',password});await partial.submit();
   assert.equal(await endPartial,'demo','verified accounts can sign in during an email outage');
+
+  // A pending player can paste a link on a different device, or return to an installed game.
+  for(const start of ['login','signup','link']){
+    const f=fixture(),done=f.start({cityName:'demo',cityKey,mailAvailable:start!=='login'});
+    if(start!=='login'){
+      f.click(start==='signup'?'Create player account':'Link an existing city');
+      f.set({name:'demo',email:'demo@example.test',password});await f.submit();
+      assert.equal(f.title(),'Check your email');
+    }
+    f.click('Paste verification link');
+    f.set({verificationLink:'https://example.test/bit-burbs/#verifyEmail='+token,password});
+    await f.submit();assert.equal(await done,'demo');
+    assert.deepEqual(f.calls.at(-1),{action:'verify',token,password});
+  }
 
   const signup=fixture(),intents=[];
   const endSignup=signup.start({guestSignup:name=>intents.push(name)});
@@ -167,6 +185,8 @@ function assertRequired(f) {
     assert.equal(f.location.search,'?view=city');
     const link=f.api.takeLink();
     assert.equal(link.action,action);assert.equal(link.token,token);assert.equal(f.api.takeLink(),null);
+    assert.equal(f.navigateHash('#settings'),0,'ordinary game fragments do not restart the game');
+    assert.equal(f.navigateHash('#'+field+'='+token),1,'opening the email in the same tab returns to account startup');
     let attempts=0;
     const end=f.start({mode:link.action,token:link.token,open:async result=>{
       if(++attempts===1)throw Error('Could not reach city.');
@@ -176,6 +196,7 @@ function assertRequired(f) {
     f.respond(async()=>({ok:false,status:400,json:async()=>({error:'Invalid or expired email link.'})}));
     await f.submit();
     assert.equal(f.opens.length,0);assertRequired(f);
+    assert.match(f.message(),action==='verify'?/already verified, sign in.*fresh link/:/Forgot password.*fresh reset link/);
     f.respond(async()=>({ok:true,json:async()=>({name:'demo',code:cityKey})}));
     await f.submit();assert.equal(f.message(),'Could not reach city.');
     assertRequired(f);

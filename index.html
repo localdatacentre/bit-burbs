@@ -3093,7 +3093,7 @@ function cityFailed(message){
 <script src="./road-signals.js?v=3"></script>
 <script src="./studio-presence.js?v=3"></script>
 <script src="./owner-gift.js?v=1"></script>
-<script src="./player-account.js?v=menu2"></script>
+<script src="./player-account.js?v=email-link3"></script>
 <canvas id="game" aria-label="Your city. Drag to move around, pinch to zoom, tap buildings to manage them."></canvas>
 <canvas id="gameOverlay" aria-hidden="true"></canvas>
 
@@ -8987,7 +8987,13 @@ function copyUsernameSlot(fromName,toName){
  }
  localStorage.setItem(to+':login-name',toName);
 }
-if(namedPlay)await beginCity;else cityMenu.hidden=true;
+// An email link is already an explicit request to open the account form.
+const playerLink=namedPlay?window.BBPlayerAccount.takeLink():null;
+if(playerLink){
+ launchCity.disabled=menuAccount.disabled=menuSettings.disabled=true;
+ menuStatus.textContent=playerLink.action==='verify'?'Opening email verification…':'Opening password reset…';
+}else if(namedPlay)await beginCity;
+else cityMenu.hidden=true;
 const localGuestFlag='bit-burbs:local-play';
 let emailAccountsAvailable=false;
 const emailAvailability=namedPlay?window.BBPlayerAccount.request('capabilities')
@@ -9084,7 +9090,6 @@ async function requirePlayerCity(link,notice='',switchAccount=false){
 }
 
 if(namedPlay){
- const playerLink=window.BBPlayerAccount.takeLink();
  const reset=new URLSearchParams(location.hash.slice(1));
  let notice='';
  // Old recovery links can restore a key for migrating a city. They never start gameplay.

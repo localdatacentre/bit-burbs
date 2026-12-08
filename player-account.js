@@ -2,10 +2,16 @@
 (() => {
   'use strict';
   const apiUrl='https://bit-burbs-banksia-playtest.enchantingdish1.chatgpt.site/api/player-account';
-  const hash=new URLSearchParams(location.hash.slice(1));
-  const action=hash.has('verifyEmail')?'verify':hash.has('resetPassword')?'reset':null;
-  let link=action?{action,token:hash.get(action==='verify'?'verifyEmail':'resetPassword')}:null;
+  function accountLink(fragment) {
+    const hash=new URLSearchParams(fragment.slice(1));
+    if(hash.has('verifyEmail'))return {action:'verify',token:hash.get('verifyEmail')};
+    if(hash.has('resetPassword'))return {action:'reset',token:hash.get('resetPassword')};
+    return null;
+  }
+  let link=accountLink(location.hash);
   if(link)history.replaceState(history.state,'',location.pathname+location.search);
+  // A mail app may reuse an already-open game tab for a fragment-only navigation.
+  window.addEventListener('hashchange',()=>{if(accountLink(location.hash))location.reload();});
 
   async function request(action,fields={}) {
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
@@ -29,10 +35,12 @@
     login:['Sign in','Sign in to your verified player account to play the beta.','Sign in'],
     signup:['Create player account','Verify your email to start a cloud city.','Send verification email'],
     link:['Link your city','Add an email and password, then verify your email to continue playing with this city.','Send verification email'],
-    verify:['Verify your email','Enter the password you chose for this player account.','Verify and open city'],
+    verify:['Verify your email','Enter the password you chose when you requested this email. If you refresh, reopen the link in your email.','Verify and open city'],
     forgot:['Reset your password','Enter your username or email to request a reset link.','Send reset email'],
-    reset:['Choose a new password','Changing your password signs out your other devices.','Save password and open city']
+    reset:['Choose a new password','Changing your password signs out your other devices. If you refresh, reopen the link in your email.','Save password and open city']
   };
+  const verificationHelp='If you already verified, sign in. For a fresh link, repeat Create player account or Link an existing city with the same details.';
+  const resetHelp='Use Forgot password? on the sign-in screen to request a fresh reset link.';
 
   function dialog({mode='login',token,cityName='',cityKey='',open,settings=false,returnToMenu=false,mailAvailable=true,guestSignup,notice='',retry}) {
     return new Promise(resolve=>{
@@ -73,7 +81,7 @@
         description.textContent=intro;
         if(mode==='login'&&!mailAvailable)description.textContent='New accounts and password resets are paused. You can still sign in to a verified account.';
         if(mode==='signup'&&guestSignup)description.textContent='Your local city can move to this account. Verify in this browser or paste the email link here in the installed game. An existing online city takes priority.';
-        if(pasteLink){description.textContent='Paste the verification link from your email here to keep playing with this local city.';input('verificationLink','Verification link','url','off');}
+        if(pasteLink){description.textContent='Paste the full Bit-Burbs link from your verification email and enter the password you chose.';input('verificationLink','Verification link','url','off');}
         if(['login','signup','link'].includes(mode))description.textContent+=' All beta progress resets at launch. While you play, the beta admin can view your city and its activity to investigate bugs.';
         submit.hidden=false;submit.textContent=label;
         if(mode==='login'||mode==='forgot')input('login','Username or email','text','username',cityName);
@@ -87,6 +95,7 @@
         }
         if(mode==='link'&&!cityKey)input('cityKey','Original city recovery key','password','off');
         if(mode==='login'){
+          button('Paste verification link',()=>show('verify',true));
           if(mailAvailable){
             button('Create player account',()=>show('signup'));
             button('Link an existing city',()=>show('link'));
@@ -107,8 +116,8 @@
           ?'If that account has a verified email, a password reset link will arrive shortly.'
           :'If your account can be verified, an email with a verification link will arrive shortly.';
         status.textContent='';
-        if(mode==='signup'&&guestSignup){
-          form.querySelector('[data-intro]').textContent='To keep this city, open the email in this browser. If you installed the game, copy the verification link from the email and paste it here.';
+        if(mode==='signup'||mode==='link'){
+          if(mode==='signup'&&guestSignup)form.querySelector('[data-intro]').textContent='To keep this city, open the email in this browser. If you installed the game, copy the verification link from the email and paste it here.';
           button('Paste verification link',()=>show('verify',true));
         }
         if(settings)button('Back to city',()=>finish(null));
@@ -130,7 +139,7 @@
           }catch{token=null;}
         }
         if(['verify','reset'].includes(mode)&&!/^[a-f0-9]{64}$/.test(token||'')){
-          status.textContent='This link is invalid. Request a new email.';return;
+          status.textContent='This link is invalid. '+(mode==='verify'?verificationHelp:resetHelp);return;
         }
         if(mode==='link'&&!/^[a-f0-9]{32}$/.test(legacyKey)){
           status.textContent='Enter the 32-character key from the original city’s Settings.';return;
@@ -152,7 +161,12 @@
             else pendingSession ||= await request(mode,{token,password});
             const city=await open(pendingSession,mode);finish(city);
           }
-        }catch(error){if([401,403,426,428].includes(error.status))pendingSession=null;status.textContent=error.message;}
+        }catch(error){
+          if([401,403,426,428].includes(error.status))pendingSession=null;
+          const help=!pendingSession&&error.status===400&&(mode==='verify'||mode==='reset')
+            ? ' '+(mode==='verify'?verificationHelp:resetHelp) : '';
+          status.textContent=error.message+help;
+        }
         finally{busy=false;form.removeAttribute('aria-busy');for(const b of form.querySelectorAll('button'))b.disabled=false;}
       };
       d.oncancel=e=>{e.preventDefault();if(!busy&&settings)finish(null);};
