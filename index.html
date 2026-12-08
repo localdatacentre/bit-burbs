@@ -2948,14 +2948,14 @@ body #advisor .dot[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<link rel="stylesheet" href="./title-menu.css?v=buttons1">
+<link rel="stylesheet" href="./title-menu.css?v=home-a1">
 <div id="cityMenu" role="dialog" aria-modal="true" aria-labelledby="cityMenuTitle">
   <img class="title-pan" src="./menu-city-panorama.webp" width="1800" height="1040" alt="" fetchpriority="high" draggable="false"><div class="title-scrim" aria-hidden="true"></div>
   <div class="title-bar"><span class="title-place"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg>Banksia Bay</span><span class="title-edition">Beta</span></div>
   <div class="title-body">
     <h1 id="cityMenuTitle">Bit<span>-</span>Burbs</h1>
     <div class="title-actions">
-      <button id="launchCity" type="button">Load game</button>
+      <button id="launchCity" type="button">Play</button>
       <button id="menuAccount" type="button" aria-haspopup="dialog"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.3"/><path d="M5 20v-2a7 5 0 0 1 14 0v2"/></svg><span id="menuProfile">Account</span></button>
       <button id="menuSettings" type="button" aria-haspopup="dialog"><img width="24" height="24" src="./sprites/settings.png" alt="">Settings</button>
       <button id="menuSave" type="button" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h13l3 3v13H4z"/><path d="M8 4v6h7V4M8 20v-6h8v6"/></svg>Save game</button>
@@ -3014,7 +3014,7 @@ function setMenuMayor(name){
  document.getElementById('menuSignIn').textContent=name?'Switch account':'Sign in';
 }
 setMenuMayor(hasMayor?rememberedMayor:'');
-if(hasMayor)launchCity.textContent='Resume game';
+if(hasMayor)launchCity.textContent='Play';
 menuAccount.onclick=()=>menuAccountPanel.showModal();
 menuSettings.onclick=()=>menuPrefs.showModal();
 document.getElementById('menuAccountClose').onclick=()=>menuAccountPanel.close();
@@ -16817,7 +16817,7 @@ if (!testCity && !micksDriveDemo && !facilityRoadDemo && (S.upgraded || S.firstR
 }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { resize(); paintStaticIcons(); lastClockKind = ''; lastFace = -1; });
 cityMenu.hidden=true;
-launchCity.disabled=false;launchCity.textContent='Resume game';launchCity.onclick=()=>{cityMenu.hidden=true;cv.focus();};
+launchCity.disabled=false;launchCity.textContent='Play';launchCity.onclick=()=>{cityMenu.hidden=true;cv.focus();};
 menuAccount.disabled=menuSettings.disabled=false;
 if(namedPlay)setMenuMayor(username);
 if(namedPlay&&pendingMenuSound&&(!soundTarget||soundTarget===username)){
