@@ -14724,16 +14724,23 @@ function claimLoginReward(){
 function collectButton(action,ready,collected,key){
   return `<button type="button" class="pixel-btn pb sm green collect-btn${collected?' collected':''}" data-act="${action}" ${key?'data-k="'+key+'"':''} ${collected||!ready?'disabled':''} ${collected?'aria-label="Reward collected"':''}><span class="collect-face">${collected?'Collected':'Collect'}</span></button>`;
 }
+const LOGIN_ICON={crateVoucher:'crateVoucher',voucher:'voucher',ticket:'ticket',stars:'dosh',cash:'cash',deed:'deed'};
+function loginRewardIcons(rewards){
+  return '<span class="login-rewards">'+rewards.map(r=>{
+    const label=rewLabel(r),icon=LOGIN_ICON[r.k];
+    return icon?`<span class="login-reward" title="${label}"><canvas data-icon="${icon}" width="28" height="28" role="img" aria-label="${label}"></canvas>${r.n||1}</span>`:`<span class="login-reward">${label}</span>`;
+  }).join('')+'</span>';
+}
 function loginRewardsHTML(resetTime){
   const {index,available}=loginRewardState();
   const today=(index+LOGIN_REWARDS.length-1)%LOGIN_REWARDS.length;
   const rows=LOGIN_REWARDS.map((rewards,i)=>{
     const state=available&&i===index?' · Ready':!available&&i===today?' · Claimed today':'';
-    return `<li><b>Day ${i+1}${state}</b> · ${rewards.map(rewLabel).join(' + ')}</li>`;
+    return `<li><b>Day ${i+1}${state}</b> ${loginRewardIcons(rewards)}</li>`;
   }).join('');
   const day=available?index:today;
   return `<section class="sect login-strip"><div><h3>Daily login reward</h3>
-    <p>Day ${day+1} · ${LOGIN_REWARDS[day].map(rewLabel).join(' + ')}</p>
+    <p class="login-today">Day ${day+1} ${loginRewardIcons(LOGIN_REWARDS[day])}</p>
     ${available?'':`<p>Next reward at ${resetTime}</p>`}</div>
     ${collectButton('loginReward',available,!available)}
     <details data-login-schedule><summary>See all seven rewards</summary><p>Miss a day and your streak resets to Day 1.</p><ol>${rows}</ol></details></section>`;
