@@ -648,6 +648,7 @@ body:not([data-city-preview]) #exchangeAccount {
   --browser-tint: var(--navy-bg);
   /* The in-game HUD and dock stay navy; the main menu has its own blue. */
   --home-band: #1f4673;
+  --home-pink: #ffb8d2;
   --phone-top-inset: env(safe-area-inset-top, 0px);
   --dock-bottom-clearance: clamp(2px, calc(env(safe-area-inset-bottom, 0px) - var(--outside-app-bottom, 0px)), 14px);
   --navy-panel: #12243b;
@@ -1479,20 +1480,25 @@ html[data-home-theme="bright"] body #nav > button.pixel-btn[data-open], html[dat
 .home-swatch-navy { background:#12243b; }
 .home-swatch-blue { background:#1f4673; }
 .home-swatch-bright { background:#3a7fd0; }
-/* Pink (paid): cute pink top bar and dock. */
-html[data-home-theme="pink"] { --home-band:#e46aa6; }
+/* Soft pink chrome with plum lettering on the mobile HUD. */
+html[data-home-theme="pink"] { --home-band:var(--home-pink); }
+html[data-home-theme="pink"] #hud .cname b.wm,
+html[data-home-theme="pink"] #hud .chip span,
+html[data-home-theme="pink"] #hud #xpCount { color:#49263e !important; }
+html[data-home-theme="pink"] #hud .cname > small.beta-label,
+html[data-home-theme="pink"] #hud #cpmLbl { color:#71334f !important; }
 html[data-home-theme="pink"] body #nav > button.pixel-btn[data-open], html[data-home-theme="pink"] body #nav > #zmkt.pixel-btn[data-open] {
-  --bb-face:#c9528d !important; --bb-edge:#f7a6cd !important; --bb-top:#de6fa5 !important; --button-fill:#c9528d !important;
+  --bb-face:#ffd9e6 !important; --bb-edge:#aa6081 !important; --bb-top:#fff1f6 !important; --button-fill:var(--bb-face) !important; color:#49263e !important;
 }
 html[data-home-theme="pink"] body:is([data-menu-page="build"]) #nav > button.pixel-btn[data-open="build"],
 html[data-home-theme="pink"] body:is([data-menu-page="tasks"]) #nav > button.pixel-btn[data-open="tasks"],
 html[data-home-theme="pink"] body:is([data-menu-page="wheel"]) #nav > button.pixel-btn[data-open="wheel"],
 html[data-home-theme="pink"] body:is([data-menu-page="bag"]) #nav > button.pixel-btn[data-open="bag"],
-html[data-home-theme="pink"] body:is([data-menu-page="settings"]) #nav > button.pixel-btn[data-open="settings"] { --bb-face:#e98bbb !important; --button-fill:#e98bbb !important; }
-.home-swatch-pink { background:#e46aa6; }
+html[data-home-theme="pink"] body:is([data-menu-page="settings"]) #nav > button.pixel-btn[data-open="settings"] { --bb-face:#fff1f6 !important; --button-fill:var(--bb-face) !important; }
+.home-swatch-pink { background:var(--home-pink); }
 body #sheet #sheetBody .home-theme-options .performance-modes { flex-wrap:wrap; }
 body #sheet #sheetBody .home-theme-options button.pixel-btn[data-act="homeTheme"] { flex:1 1 calc(50% - 8px) !important; flex-wrap:wrap; }
-body #sheet #sheetBody button.pixel-btn[data-act="homeTheme"].locked { --bb-face:#7a3d5c !important; --bb-top:#9a5379 !important; --bb-bottom:#5c2b45 !important; --bb-edge:#3d1a2d !important; color:#ffd6ea !important; }
+body #sheet #sheetBody button.pixel-btn[data-act="homeTheme"].locked { --bb-face:#ffd9e6 !important; --bb-top:#fff1f6 !important; --bb-bottom:#eaa0bc !important; --bb-edge:#aa6081 !important; color:#49263e !important; }
 body #sheet #sheetBody button.pixel-btn[data-act="homeTheme"].locked.armed { --bb-face:#ffd83d !important; --bb-top:#fff08f !important; --bb-bottom:#d9a514 !important; --bb-edge:#7d5c00 !important; color:#3a2c00 !important; }
 .home-price { flex-basis:100%; display:inline-flex; align-items:center; justify-content:center; gap:4px; font-size:.8em; }
 .home-price canvas { width:14px; height:14px; image-rendering:pixelated; }

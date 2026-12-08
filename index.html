@@ -24,7 +24,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="preload" as="script" href="./economy-core.js?v=parcel11">
 <link rel="preload" as="script" href="./daily-task-core.js?v=no-small-tasks1">
 <link rel="preload" as="script" href="./daily-task-session.js">
-<link rel="preload" as="style" href="./page-shell.css?v=home-theme2">
+<link rel="preload" as="style" href="./page-shell.css?v=home-theme3">
 <style>
 /* Legacy renderer styles isolated; new design is in pocket-ui.css. */
 @layer legacy {
@@ -2850,7 +2850,7 @@ body,button,input,select,textarea{font-family:'VT323',monospace}
 #mgPanel .wheel-content > *{flex-shrink:0;max-width:100%}
 #mgPanel .mg-page-foot{flex:none;height:env(safe-area-inset-bottom,0px);background:var(--wheel-face)}
 </style>
-<link rel="stylesheet" href="./page-shell.css?v=home-theme2">
+<link rel="stylesheet" href="./page-shell.css?v=home-theme3">
 <style>
 .city-exchange-room { position:fixed; inset:0; box-sizing:border-box; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); overflow:hidden; background:#171b28; }
 .city-exchange-room[data-room=shop] { background:#102b20; }
@@ -3048,7 +3048,7 @@ setMenuMayor(hasMayor?rememberedMayor:'');
    li.append(head,ul);return li;
  }
  try{
-   const res=await fetch('./updates.json?v=2',{cache:'no-cache'});
+   const res=await fetch('./updates.json?v=3',{cache:'no-cache'});
    const updates=(await res.json()).updates||[];
    list.replaceChildren(...updates.map((u,i)=>entry(u,i>=shown)));
    if(updates.length>shown){
@@ -8756,7 +8756,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=dock-seven1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
+<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=home-theme3"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
 <script>
 (async () => {
 'use strict';
@@ -14191,14 +14191,14 @@ function syncPageChrome(view) {
   if ($('#toast').classList.contains('show')) positionToast();
   updateBrowserTint();
 }
-function openSheet(name) { if(starterLocked()&&name!=='settings'){starterGate();return;} cityNeedsOpen=false;$('#advisor').setAttribute('aria-expanded','false');managingProperty=false;pickingMove=false; snd('open'); document.body.classList.add('sheet-open'); $('#coach').classList.remove('show'); document.body.classList.remove('tut-on'); setHL(null); closeMg(); sheet = name; resetArm = false; card.classList.remove('show'); renderSheet(true); sheetEl.classList.add('open'); scrim.classList.add('open'); syncPageChrome(name); }
+function openSheet(name) { if(starterLocked()&&name!=='settings'){starterGate();return;} cityNeedsOpen=false;$('#advisor').setAttribute('aria-expanded','false');managingProperty=false;pickingMove=false; snd('open'); document.body.classList.add('sheet-open'); $('#coach').classList.remove('show'); document.body.classList.remove('tut-on'); setHL(null); closeMg(); sheet = name; resetArm = false; pinkArm = false; card.classList.remove('show'); renderSheet(true); sheetEl.classList.add('open'); scrim.classList.add('open'); syncPageChrome(name); }
 let menuSheetTrigger=null;
 function openMenuSettings(section,trigger){
   menuSheetTrigger=trigger;cityMenu.hidden=true;openSheet('settings');
   const control=section==='account'?sheetBody.querySelector('[data-act="saveCityNow"]'):sheetBody.querySelector('[data-act="sound"]');
   control?.focus({preventScroll:true});control?.closest('.sect')?.scrollIntoView({block:'start'});
 }
-function closeSheet() { const wasSettings=sheet==='settings'; snd('close'); document.body.classList.remove('sheet-open'); sheet = null; buildTarget = null; sheetEl.classList.remove('open'); scrim.classList.remove('open'); syncPageChrome(null); renderCard(true); queueCityFrame();
+function closeSheet() { const wasSettings=sheet==='settings'; pinkArm=false; snd('close'); document.body.classList.remove('sheet-open'); sheet = null; buildTarget = null; sheetEl.classList.remove('open'); scrim.classList.remove('open'); syncPageChrome(null); renderCard(true); queueCityFrame();
  if(menuSheetTrigger){cityMenu.hidden=false;menuSheetTrigger.focus();menuSheetTrigger=null;}
  else if(wasSettings){$('#settingsBtn').focus({preventScroll:true});}
 }
@@ -14642,11 +14642,20 @@ try{const saved=localStorage.getItem(PERFORMANCE_SETTING);if(PERFORMANCE_FPS[sav
 const HOME_THEME_SETTING="bit-burbs:home-theme";
 const HOME_THEMES={navy:'Navy',blue:'Blue',bright:'Bright',pink:'Pink'};
 // Pink is a paid colour: unlocked once for Dosh, kept in the city save.
-const HOME_PINK_PRICE=150, HOME_PINK_UNLOCK="bit-burbs:home-pink";
+const HOME_PINK_PRICE=500;
 let homeTheme='blue', pinkArm=false;
-function homePinkOwned(){try{if(localStorage.getItem(HOME_PINK_UNLOCK)==='1')return true;}catch{}return !!(typeof S!=='undefined'&&S&&S.homePink);}
-try{const saved=localStorage.getItem(HOME_THEME_SETTING);if(HOME_THEMES[saved]&&(saved!=='pink'||homePinkOwned()))homeTheme=saved;}catch{}
-document.documentElement.dataset.homeTheme=homeTheme;
+function homePinkOwned(){return S.homePink===true;}
+function applyHomeTheme(mode){
+  homeTheme=mode;
+  document.documentElement.dataset.homeTheme=mode;
+  updateBrowserTint();
+}
+function restoreHomeTheme(){
+  let saved;
+  try{saved=localStorage.getItem(HOME_THEME_SETTING);}catch{}
+  const allowed=Object.hasOwn(HOME_THEMES,saved)&&(saved!=='pink'||homePinkOwned());
+  applyHomeTheme(allowed?saved:'blue');
+}
 function setFPSVisibility(visible){
   showFPS=!!visible;
   document.getElementById("fpsCounter").hidden=!showFPS;
@@ -14703,7 +14712,7 @@ function settingsHTML() {
     Object.entries(HOME_THEMES).map(([mode,label])=>{
       const locked=mode==='pink'&&!homePinkOwned();
       const price=locked?`<span class="home-price">${pinkArm?'Tap to buy':''}<canvas data-icon="dosh" width="28" height="28" role="img" aria-label="Dosh"></canvas>${HOME_PINK_PRICE}</span>`:'';
-      return `<button class="pixel-btn pb sm${homeTheme===mode?' active':''}${locked?' locked':''}${locked&&pinkArm?' armed':''}" data-act="homeTheme" data-mode="${mode}" aria-pressed="${homeTheme===mode}"${locked?` aria-label="Unlock Pink for ${HOME_PINK_PRICE} Dosh"`:''}><i class="home-swatch home-swatch-${mode}" aria-hidden="true"></i>${label}${price}</button>`;
+      return `<button class="pixel-btn pb sm${homeTheme===mode?' active':''}${locked?' locked':''}${locked&&pinkArm?' armed':''}" data-act="homeTheme" data-mode="${mode}" aria-pressed="${homeTheme===mode}"${locked?` aria-label="${pinkArm?'Confirm purchase of':'Unlock'} Pink for ${HOME_PINK_PRICE} Dosh"`:''}><i class="home-swatch home-swatch-${mode}" aria-hidden="true"></i>${label}${price}</button>`;
     }).join('')+
     '</div><p class="note">The colour of the top bar and dock on your home screen. Pink is a one-time unlock for '+HOME_PINK_PRICE+' Dosh.</p></div>';
   h+=`<div class="sect"><h3>Daylight schedule</h3>
@@ -14777,14 +14786,12 @@ sheetEl.addEventListener('click', e => {
       pinkArm=false;
       if((S.stars||0)<HOME_PINK_PRICE){snd('error');toast('You need '+HOME_PINK_PRICE+' Dosh to unlock Pink.');renderSheet(true);return;}
       S.stars-=HOME_PINK_PRICE;S.homePink=true;
-      try{localStorage.setItem(HOME_PINK_UNLOCK,'1');}catch{}
-      changed();save();snd('rare');toast('Pink unlocked!');
+      changed();save();setText(hud.stars,fmt(S.stars));snd('rare');toast('Pink unlocked!');
     }
     pinkArm=false;
-    if(HOME_THEMES[mode]&&mode!==homeTheme){
-      homeTheme=mode;document.documentElement.dataset.homeTheme=mode;
+    if(Object.hasOwn(HOME_THEMES,mode)){
       try{localStorage.setItem(HOME_THEME_SETTING,mode);}catch{}
-      try{updateBrowserTint();}catch{}
+      applyHomeTheme(mode);
     }
     snd('toggle');renderSheet(true);return;
   }
@@ -14803,7 +14810,7 @@ sheetEl.addEventListener('click', e => {
     claimDaily(key);
   }
   else if (a === 'eclaim') claimEvent(+b.dataset.k);
-  else if (a === 'reset') { if(starterGate())return; if (!resetArm) { resetArm = true; renderSheet(true); return; } N=BAY_SIZE; MID=N/2; ISL=makeIsland(); S = newGame();economyMigrate();Core.rebalance(S,ECON,S.economyLab.settled);migrateSizeCatalogue(); if(testCity)seedFullTestCity(); retainLegacyWater=false; streetNetwork=null;traffic=[];buses=[];serviceClock=null;walkingGraph=null; walkers.length=0; nextWalkerIn=.3; S.welcomeBonus = true; S.firstRun = false; sel = null; placing = null; save(); closeSheet(); derive(); centerOn(MID, MID); toast('A fresh city awaits.'); if(starterEligible)void beginStarterWelcome(); }
+  else if (a === 'reset') { if(starterGate())return; if (!resetArm) { resetArm = true; renderSheet(true); return; } N=BAY_SIZE; MID=N/2; ISL=makeIsland(); S = newGame();restoreHomeTheme();economyMigrate();Core.rebalance(S,ECON,S.economyLab.settled);migrateSizeCatalogue(); if(testCity)seedFullTestCity(); retainLegacyWater=false; streetNetwork=null;traffic=[];buses=[];serviceClock=null;walkingGraph=null; walkers.length=0; nextWalkerIn=.3; S.welcomeBonus = true; S.firstRun = false; sel = null; placing = null; save(); closeSheet(); derive(); centerOn(MID, MID); toast('A fresh city awaits.'); if(starterEligible)void beginStarterWelcome(); }
 });
 
 /* ================= mini-games ================= */
@@ -15007,6 +15014,7 @@ function openCityExchange(room='vault',historyTag){
   if(starterGate())return;
   if(cityRoom)return;
   if(!namedPlay||!username){toast('Sign into your city to open the Exchange.');return;}
+  if(pinkArm){pinkArm=false;renderSheet(true);}
   const session=prepareCityRoom(room);
   session.visit++;
   session.tag=historyTag||crypto.randomUUID();
@@ -16675,6 +16683,7 @@ function standardiseCoinBoosts(city) {
 }
 SPRK.facilityRoadArt={facilityStreetTiles,directions,paintRoadSurface,makeRoadSurface,addJunctionSignals,signalLamp,paintJunctionSignal,signalLensColours,signalOn,streetLampSites,paintStreetPole};
 S = remodelDemo || micksDriveDemo ? newGame() : load() || newGame();
+restoreHomeTheme();
 retireDeliveryDepots(S);
 // Keep the last durable save and timestamp intact while earlier map migrations
 // are in memory. Offline earnings must settle against the actual saved grid.
@@ -17073,7 +17082,7 @@ async function beginStarterWelcome(){
    save();if(!await pushCity(true)){if(cityConflict){location.reload();return;}throw Error('Connect to the internet to receive your starter gift.');}
    starterClaiming=true;
    const data=await cityApi({action:'starterGift',name:username,code:cityCode,baseRevision:cityRevision});
-   acceptCity(SAVE_KEY,data);cityRevision=data.revision;S=data.city;starterReceipt=data.starterGift;
+   acceptCity(SAVE_KEY,data);cityRevision=data.revision;S=data.city;restoreHomeTheme();starterReceipt=data.starterGift;
    // Resetting a city does not create a second gift.
    if(S.starterWelcome?.version!==2)S.starterWelcome={version:2,step:1,explored:false,done:false};
    starterClaiming=false;save();derive();updateHUD();

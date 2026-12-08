@@ -4,6 +4,7 @@ on:
     paths:
       - '*.html'
       - '**/*.css'
+      - 'tests/home_theme_purchase.py'
       - 'tests/mobile_safe_area.py'
       - 'tests/mobile_placement.py'
       - 'tests/camera.cjs'
@@ -19,6 +20,7 @@ on:
     paths:
       - '*.html'
       - '**/*.css'
+      - 'tests/home_theme_purchase.py'
       - 'tests/mobile_safe_area.py'
       - 'tests/mobile_placement.py'
       - 'tests/camera.cjs'
@@ -52,4 +54,5 @@ jobs:
           node tests/city-render.cjs
           node tests/crate-room.cjs
           node tests/performance-paths.cjs
+      - run: python tests/home_theme_purchase.py
       - run: python tests/mobile_safe_area.py
