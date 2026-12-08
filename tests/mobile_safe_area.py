@@ -52,7 +52,7 @@ def check_home_menu(page, visible):
         assert len({tile['y'] for tile in paint}) == 1, paint
         assert dock.get_by_role('button', name='Settings', exact=True).count() == 1
         for tile in paint:
-            assert tile['colour'] == 'rgb(44, 69, 82)', tile
+            assert tile['colour'] == 'rgb(22, 39, 47)', tile
             assert f"{accents[tile['route']]} 0px -2px 0px 0px inset" in tile['shadow'], tile
             # The paint layer supplies the rounded corners; the button underneath stays clear.
             assert tile['rounded'] and tile['background'] == 'rgba(0, 0, 0, 0)', tile
