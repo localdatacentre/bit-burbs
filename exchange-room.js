@@ -1642,7 +1642,7 @@ function setRoom(room){
  $('.exchange h1').textContent=roomTitles[room];
  document.title=roomTitles[room]+' · Bit-Burbs';
 }
-const compactBalance=new Intl.NumberFormat('en-AU',{notation:'compact',maximumFractionDigits:1});
+const compactBalance=new Intl.NumberFormat('en-AU',{notation:'compact',maximumFractionDigits:1,roundingMode:'trunc'});
 function showBalance(sprite,label,amount){
  const value=Number(amount??NaN);
  const full=Number.isFinite(value)?fmt(value):'—';
