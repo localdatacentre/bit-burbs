@@ -2623,6 +2623,18 @@ body.sheet-open #fpsCounter,body:has(#mg.show) #fpsCounter,body:has(#modal.show)
 #hud #cpmLbl{font:21px/1.1 'VT323',monospace;color:#f2d16d;text-align:left}
 #hud #cpmLbl .stat-unit{font-size:17px}
 #card .city-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;margin:4px 0}
+#card .need-meters{display:grid;gap:10px;margin:2px 0}
+#card .need-meter-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+#card .need-meter dt{margin:0;letter-spacing:.08em;text-transform:uppercase;color:#d7e0ee}
+#card .need-meter dd{margin:0;color:#ffe08a;text-align:right}
+#card .need-bar{height:12px;margin:4px 0 3px;background:#16213a;border:2px solid #34466a;box-sizing:border-box}
+#card .need-bar i{display:block;height:100%;background:#79c867;background-image:repeating-linear-gradient(90deg,transparent 0 10px,rgba(0,0,0,.28) 10px 12px)}
+#card .need-meter[data-state="tight"] .need-bar i{background-color:#f2b21a}
+#card .need-meter[data-state="short"] .need-bar i{background-color:#ff7a5c}
+#card .need-meter[data-state="short"] dd,#card .need-meter[data-state="short"] .need-note{color:#ffbb85}
+#card .need-meter[data-state="idle"] dd{color:#8a99b3}
+#card .need-note{color:#aab6cb}
+#card .need-clear{color:#8fd47c}
 #card .city-overview dd{margin:0}
 #card .city-overview .grid-status{display:block;margin-top:2px}
 #card .city-overview .grid-status[data-state="shortage"],#card .city-overview .grid-status[data-state="no-supply"]{color:#ffbb85}
@@ -13778,22 +13790,45 @@ function cityNeedsStats(){
 }
 function cityNeedsHTML(){
   const issues=cityIssues(), city=cityNeedsStats();
-  const grid=cityGridRows(city).map(([label,load])=>{
-    const percent=load.percent==='—'?'':load.percent;
-    return '<div><dt class="micro">'+label+'</dt><dd class="strong">'+percent+' <small class="micro grid-status" data-state="'+load.state+'">'+load.status+'</small></dd></div>';
-  }).join('');
   const needsUtility=city.powerDemand>city.powerSupply||city.waterDemand>city.waterSupply;
-  const stats=[['Residents',city.residents],['Working',city.employed],['Unemployed',city.unemployed],
-    ['Open jobs',city.availableJobs],['Free home spaces',city.freeHomeSpaces]];
-  const overview=stats.map(([label,value])=>'<div><dt class="micro">'+label+'</dt><dd class="strong">'+(typeof value==='number'?fmt(value):value)+'</dd></div>').join('');
+  const homes=city.capacity>0?city.residents/city.capacity:0;
+  const jobs=city.employed+city.availableJobs;
+  const meters=
+    utilityMeter('Power','power',city.powerDemand,city.powerSupply)+
+    utilityMeter('Water','water',city.waterDemand,city.waterSupply)+
+    needMeter('Homes',homes,fmt(city.residents)+' / '+fmt(city.capacity),
+      city.capacity===0?'No homes built yet':city.freeHomeSpaces>0?fmt(city.freeHomeSpaces)+' empty homes':'Homes are full · build more to grow',
+      city.capacity===0?'idle':homes>=.9?'tight':'ok')+
+    needMeter('Jobs',jobs>0?city.employed/jobs:0,fmt(city.employed)+' / '+fmt(jobs)+' filled',
+      city.unemployed>0?fmt(city.unemployed)+' '+(city.unemployed===1?'person needs':'people need')+' a job':
+        city.availableJobs>0?'Everyone works · '+fmt(city.availableJobs)+' open '+(city.availableJobs===1?'job':'jobs'):'Everyone works',
+      city.unemployed>0?'tight':jobs===0?'idle':'ok');
   const list=issues.map(({b,reason,rank})=>
     '<div class="need-item preview-row"><b class="grow">'+b.d.name+' needs '+reason+'</b>'+
     '<button class="pixel-btn pb compact-link" data-act="'+(rank===2?'needsRestock':'locateNeed')+'" data-i="'+b.i+'" data-j="'+b.j+'">'+(rank===2?'Restock':'Locate')+'</button></div>').join('');
-  return head('City needs',issues.length?issues.length+' affected '+(issues.length===1?'building':'buildings'):'All clear')+
+  const summary=issues.length?issues.length+(issues.length===1?' building needs':' buildings need')+' help':
+    needsUtility?'Running short':'All clear';
+  return head('City needs',summary)+
     (pendingOwnerGifts.length?'<button class="pixel-btn pb" data-act="viewMayorGift">A gift for the mayor</button>':'')+
-    '<div class="inset"><div class="section-label">City overview</div><div class="micro">Connected demand as a share of supply.</div><dl class="city-overview">'+grid+overview+'</dl></div>'+
+    '<div class="inset"><dl class="need-meters">'+meters+'</dl></div>'+
     (needsUtility?'<button class="pixel-btn pb" data-act="buildUtilities">Build utilities</button>':'')+
-    '<div class="section-label">Needs attention</div><div class="need-list">'+(list||'All buildings operating')+'</div>';
+    '<div class="section-label">Needs attention</div><div class="need-list">'+(list||'<div class="need-clear">Every building is running</div>')+'</div>';
+}
+// One bar per need: how much of what the city has is in use, in plain words.
+function needMeter(label,share,value,note,state){
+  const width=Math.max(0,Math.min(100,share*100));
+  return '<div class="need-meter" data-state="'+state+'"><div class="need-meter-head"><dt>'+label+'</dt><dd>'+value+'</dd></div>'+
+    '<div class="need-bar" aria-hidden="true"><i style="width:'+width.toFixed(1)+'%"></i></div>'+
+    '<div class="micro need-note">'+note+'</div></div>';
+}
+function utilityMeter(label,word,demand,supply){
+  const load=GridDisplay.load(demand,supply);
+  if(load.state==='no-supply')return needMeter(label,1,'None',`Build ${word} to supply ${utilityAmount(demand)}`,'short');
+  if(load.state==='idle')return needMeter(label,0,'Not needed',`Nothing needs ${word} yet`,'idle');
+  if(load.state==='unknown')return needMeter(label,0,'—','Unavailable','idle');
+  if(load.state==='shortage')return needMeter(label,1,load.percent+' used',`Short by ${utilityAmount(demand-supply)} · build more ${word}`,'short');
+  const share=demand/supply;
+  return needMeter(label,share,load.percent+' used',`${utilityAmount(supply-demand)} spare of ${utilityAmount(supply)}`,share>=.85?'tight':'ok');
 }
 $('#advisor').addEventListener('click',()=>{
   const open=!cityNeedsOpen;

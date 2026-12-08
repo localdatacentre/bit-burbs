@@ -409,11 +409,8 @@ def check_single_taps(page, session, base):
     page.wait_for_function('(n) => window.cityPaints > n', arg=count)
 
     page.locator('#advisor').tap()
-    assert page.locator('#card .city-overview dt').all_text_contents() == [
-        'Power demand', 'Water demand',
-        'Residents', 'Working', 'Unemployed', 'Open jobs', 'Free home spaces'
-    ]
-    assert page.locator('#card .city-overview .grid-status[data-state]').count() == 2
+    assert page.locator('#card .need-meters dt').all_text_contents() == ['Power', 'Water', 'Homes', 'Jobs']
+    assert page.locator('#card .need-meter[data-state] .need-bar').count() == 4
     check_home_menu(page, False)
     page.locator(f'#card button[data-i="{col}"][data-j="{row}"]').tap()
     manage = page.locator('#card [data-act="manageProperty"]')
