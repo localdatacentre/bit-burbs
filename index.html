@@ -13076,7 +13076,7 @@ function render() {
       depth=vdepth(r.i+w/2,r.j+h/2)+(w+h-2)*.5+(visible?.06:-.06);}
     objs.push({vehicle,d:depth});
   }
-  for(const walker of walkers)objs.push({walker,d:vdepth(walker.x,walker.y)+.015});
+  for(const walker of walkers)if(walker.x>=left-1&&walker.x<=right+1&&walker.y>=top-1&&walker.y<=bottom+1)objs.push({walker,d:vdepth(walker.x,walker.y)+.015});
   if (placing && placing.ghost && placing.id !== 'road') {
     const { i, j } = placing.ghost, [fx, fy] = fpOf(placing.id,placing.turned);
     objs.push({ d: vdepth(i + fx / 2, j + fy / 2) + (fx + fy - 2) * .5, i, j, ghost: placing.id, valid: ghostFits });
@@ -16244,6 +16244,7 @@ let walkingDestinations=[];
 // Live pedestrians use pavement routing and model/vehicle clearance checks.
 const WALKING_NPCS_ENABLED = true;
 const walkers = [];
+const WALKER_CAP = 160;
 // A pedestrian's ground position must stay on the narrow kerb-side pavement.
 // Never step into road lanes, building plots, parks or the fountain.
 // Collision clearance is calculated from every placed model, not a hardcoded
@@ -16448,10 +16449,15 @@ function updateWalkers(dt){
   }
   if(document.hidden || dt<=0)return;
   if(!walkingGraph)walkingGraph=makeWalkingGraph();
-  const target=Math.min(40,Math.ceil(S.pop/4));
+  // One person out per four residents, so a massive city has busy streets.
+  // Off-screen walkers are not drawn, so the cap only bounds the simulation.
+  const target=Math.min(WALKER_CAP,Math.ceil(S.pop/4));
   nextWalkerIn-=dt;
   if(walkingGraph.length && walkers.length<target && nextWalkerIn<=0){
-    spawnWalker();nextWalkerIn=walkers.length<target/2?.35+Math.random()*.5:.9+Math.random()*1.6;
+    // Spawn often enough to hold the target as walks finish: a bigger city
+    // sends people out faster. A route that can't start is retried quickly.
+    const before=walkers.length;spawnWalker();
+    nextWalkerIn=walkers.length>before?Math.max(.15,24/target)*(.6+Math.random()*.8):.1;
   }
   for(let k=walkers.length-1;k>=0;k--){
     const w=walkers[k];
