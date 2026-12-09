@@ -1375,13 +1375,18 @@ body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:is([data-act="starte
   --bb-face:#329bd6 !important; --bb-top:#73cefa !important; --bb-bottom:#207bad !important; --bb-edge:#195881 !important; color:#ffffff !important;
 }
 body :is(#hud, #sheet #sheetBody, #card) button.pixel-btn:is(#rsAll, .rsall, [data-act="businessStock"], [data-act="needsRestock"], [data-act="order"], [data-act="restock"], [data-act="redeemVoucher"], [data-depot="restock"], [data-depot="voucher"]):enabled {
-  --bb-face:#2fae8f !important; --bb-top:#62d3b4 !important; --bb-bottom:#21806a !important; --bb-edge:#155447 !important;
-  --button-fill:var(--bb-face) !important; color:#ffffff !important; text-shadow:0 1px #155447 !important;
+  --bb-face:#5cb84a !important; --bb-top:#93dc7f !important; --bb-bottom:#43923a !important; --bb-edge:#2a5f24 !important;
+  --button-fill:var(--bb-face) !important; color:#ffffff !important; text-shadow:0 1px #2a5f24 !important;
 }
 body :is(#hud, #sheet #sheetBody, #card) button.pixel-btn:is(#rushAll, .rush, [data-act="rush"], [data-depot="rush"]):enabled {
   --bb-face:#4f84d9 !important; --bb-top:#86b0f0 !important; --bb-bottom:#3866b3 !important; --bb-edge:#24437a !important;
   --button-fill:var(--bb-face) !important; color:#ffffff !important; text-shadow:0 1px #24437a !important;
 }
+/* Restock page and supply buttons: white text everywhere except the open tab. */
+body #sheet #sheetBody .depot-orders,
+body #sheet #sheetBody .depot-orders :is(.note, small, .restock-tag, .restock-money, .restock-saved, .restock-calculation) { color:#ffffff !important; }
+body #sheet #sheetBody .restock-tabs button[data-depot="tab"]:not([aria-pressed="true"]) { color:#ffffff !important; }
+body :is(#sheet #sheetBody .depot-orders, #hud .stock-actions) button.pixel-btn:disabled:not(#none) { color:#ffffff !important; }
 body #mg #mgPanel button.pixel-btn:is(#spinBtn, [data-act="spin"]) {
   --bb-face:#ef6f9a !important; --bb-top:#ff9fbf !important; --bb-bottom:#c44a75 !important; --bb-edge:#7a2446 !important; color:#ffffff !important;
 }
