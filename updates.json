@@ -2,6 +2,63 @@
   "note": "Player-facing updates and fixes for the main menu. Game information only: never add player names, usernames, emails or anything about a person. live is when the update reached the live game (Brisbane time); players see it in their own time zone.",
   "updates": [
     {
+      "date": "2026-12-10",
+      "live": "2026-12-10T06:10:00+10:00",
+      "title": "Stock and deliveries rebalanced",
+      "items": [
+        {
+          "tag": "balance",
+          "text": "Bigger businesses now hold stock longer: from 1h 30m at Grumbies up to 6h at the Space Ex Rocket Facility."
+        },
+        {
+          "tag": "balance",
+          "text": "Delivery times follow the same order, from 3 to 20 minutes. A Rush still costs 1 Dosh."
+        },
+        {
+          "tag": "balance",
+          "text": "Restocking costs less for each hour of stock, so a full Restock all costs about the same but lasts longer."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-09",
+      "live": "2026-12-09T18:06:00+10:00",
+      "title": "Watch your coins grow",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Your full coin balance sits next to the coin, with your coins per minute underneath."
+        },
+        {
+          "tag": "new",
+          "text": "Income lands every 15 seconds with a green +amount, and coins earned while you were away show up with the welcome-back message."
+        },
+        {
+          "tag": "new",
+          "text": "Every update here now shows the date and time it went live."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-09",
+      "live": "2026-12-09T17:48:00+10:00",
+      "title": "Restock and Rush refresh",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Restock buttons are leaf green and Rush buttons are blue, with white text throughout."
+        },
+        {
+          "tag": "new",
+          "text": "Rush prices show the amount with the Dosh icon."
+        },
+        {
+          "tag": "new",
+          "text": "The Stocked tab shows each business's stock bar and time left, with the ones running out soonest first."
+        }
+      ]
+    },
+    {
       "date": "2026-12-09",
       "live": "2026-12-09T09:49:00+10:00",
       "title": "Restock and deliveries",
