@@ -24,7 +24,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="preload" as="script" href="./economy-core.js?v=parcel11">
 <link rel="preload" as="script" href="./daily-task-core.js?v=no-small-tasks1">
 <link rel="preload" as="script" href="./daily-task-session.js">
-<link rel="preload" as="style" href="./page-shell.css?v=coins-roll1">
+<link rel="preload" as="style" href="./page-shell.css?v=coins-topup1">
 <style>
 /* Legacy renderer styles isolated; new design is in pocket-ui.css. */
 @layer legacy {
@@ -2628,14 +2628,14 @@ body.sheet-open #fpsCounter,body:has(#mg.show) #fpsCounter,body:has(#modal.show)
 #hud .cpmbar .stock-actions{margin-left:auto}
 #hud .coin-bank>canvas{flex:none;width:26px;height:26px;image-rendering:pixelated}
 #hud .coin-bank-text{display:grid;gap:2px;min-width:0;position:relative}
-#hud .coin-bank #cashGain{position:absolute;left:0;top:-17px;z-index:2;font:20px/1 'VT323',monospace;color:#8dff7a;text-shadow:0 2px #0a2a12;white-space:nowrap;pointer-events:none;opacity:0}
+#hud .coin-bank #cashGain{position:absolute;left:0;top:-14px;z-index:2;font:16px/1 'VT323',monospace;color:#8dff7a;text-shadow:0 2px #0a2a12;white-space:nowrap;pointer-events:none;opacity:0}
 #hud .coin-bank #cashGain.show{animation:cashGain 1.3s steps(13) both}
 @keyframes cashGain{0%{opacity:0;transform:translateY(6px)}15%{opacity:1;transform:translateY(0)}70%{opacity:1;transform:translateY(-14px)}100%{opacity:0;transform:translateY(-20px)}}
 #hud .coin-bank #cash{font:27px/.9 'VT323',monospace;color:#ffe36e;white-space:nowrap;text-shadow:0 2px #0000004d;transform-origin:left center}
 #hud .coin-bank #cpmLbl{font:16px/1 'VT323',monospace;color:#cfe0f5;white-space:nowrap}
 #hud .coin-bank #cpmLbl .stat-unit{display:inline;font-size:16px}
 #hud .coin-bank #cash.coin-surge{animation:coinSurge .7s steps(7) both}
-@keyframes coinSurge{0%{color:#fff;transform:scale(1.12)}40%{color:#fff7c2;transform:scale(1.06)}100%{color:#ffe36e;transform:scale(1)}}
+@keyframes coinSurge{0%{color:#8dff7a;transform:scale(1.05)}50%{color:#8dff7a;transform:scale(1)}100%{color:#ffe36e;transform:scale(1)}}
 #card .city-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;margin:4px 0}
 #card .need-meters{display:grid;gap:10px;margin:2px 0}
 #card .need-meter-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -2863,7 +2863,7 @@ body,button,input,select,textarea{font-family:'VT323',monospace}
 #mgPanel .wheel-content > *{flex-shrink:0;max-width:100%}
 #mgPanel .mg-page-foot{flex:none;height:env(safe-area-inset-bottom,0px);background:var(--wheel-face)}
 </style>
-<link rel="stylesheet" href="./page-shell.css?v=coins-roll1">
+<link rel="stylesheet" href="./page-shell.css?v=coins-topup1">
 <style>
 .city-exchange-room { position:fixed; inset:0; box-sizing:border-box; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); overflow:hidden; background:#171b28; }
 .city-exchange-room[data-room=shop] { background:#102b20; }
@@ -8769,7 +8769,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=coins-roll1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
+<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=coins-topup1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
 <script>
 (async () => {
 'use strict';
@@ -13639,26 +13639,23 @@ function setHUDAttribute(el,name,value) {
   if(el.getAttribute(name)!==value)el.setAttribute(name,value);
 }
 const cityClockFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-// The balance rolls up to the real figure: steady income ticks through every
-// digit, and big payouts count up over about half a second with a gold flash.
-// Display only; spending snaps straight down.
-let cashShown=null,cashShownAt=0,cashShownCity=null,cashSurgeUntil=0;
+// The balance tops up in steps: income lands every 15 seconds with a green
+// "+amount", and a big payout (a gift, crate coins, time away) lands at once.
+// Display only; spending snaps straight down to the real figure.
+const CASH_TOPUP_MS=15000;
+let cashShown=null,cashShownCity=null,cashTopUpAt=0;
 function tickCashDisplay(t=performance.now()){
   const el=hud.cash;if(!el||!S)return;
   const target=Math.max(0,Math.floor(Number(S.cash)||0));
-  const dt=Math.max(0,Math.min(250,t-cashShownAt));cashShownAt=t;
-  if(cashShown===null||cashShownCity!==S||target<=cashShown){cashShown=target;cashShownCity=S;}
-  else{
-    const gap=target-cashShown,perSecond=Math.max(1,(D.cpm||0)/60);
-    if(gap>perSecond*3){
-      if(t>cashSurgeUntil){
-        el.classList.remove('coin-surge');void el.offsetWidth;el.classList.add('coin-surge');
-        const tag=$('#cashGain');
-        if(tag){tag.textContent='+'+fmtExact(gap);tag.classList.remove('show');void tag.offsetWidth;tag.classList.add('show');}
-      }
-      cashSurgeUntil=t+700;
+  if(cashShown===null||cashShownCity!==S||target<cashShown){cashShown=target;cashShownCity=S;cashTopUpAt=t;}
+  else if(target>cashShown){
+    const gap=target-cashShown,bigPayout=gap>Math.max(1,(D.cpm||0)/60)*CASH_TOPUP_MS/1000*2;
+    if(bigPayout||t-cashTopUpAt>=CASH_TOPUP_MS){
+      cashShown=target;cashTopUpAt=t;
+      el.classList.remove('coin-surge');void el.offsetWidth;el.classList.add('coin-surge');
+      const tag=$('#cashGain');
+      if(tag){tag.textContent='+'+fmtExact(gap);tag.classList.remove('show');void tag.offsetWidth;tag.classList.add('show');}
     }
-    cashShown=Math.min(target,cashShown+Math.max(1,Math.ceil(gap*(1-Math.exp(-dt/140)))));
   }
   setText(el,fmtExact(cashShown));
 }
