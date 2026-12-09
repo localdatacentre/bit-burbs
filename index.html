@@ -24,7 +24,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="preload" as="script" href="./economy-core.js?v=parcel11">
 <link rel="preload" as="script" href="./daily-task-core.js?v=no-small-tasks1">
 <link rel="preload" as="script" href="./daily-task-session.js">
-<link rel="preload" as="style" href="./page-shell.css?v=restock-white3">
+<link rel="preload" as="style" href="./page-shell.css?v=coins-roll1">
 <style>
 /* Legacy renderer styles isolated; new design is in pocket-ui.css. */
 @layer legacy {
@@ -2623,6 +2623,19 @@ body.sheet-open #fpsCounter,body:has(#mg.show) #fpsCounter,body:has(#modal.show)
 #hud .cpmbar{order:2;display:flex;align-items:center;gap:8px;padding:0!important}
 #hud #cpmLbl{font:21px/1.1 'VT323',monospace;color:#f2d16d;text-align:left}
 #hud #cpmLbl .stat-unit{font-size:17px}
+#hud .cpmbar{flex-wrap:wrap!important;row-gap:6px!important}
+#hud .cpmbar .coin-bank{display:flex;align-items:center;gap:7px;min-width:max-content;flex:0 0 auto}
+#hud .cpmbar .stock-actions{margin-left:auto}
+#hud .coin-bank>canvas{flex:none;width:26px;height:26px;image-rendering:pixelated}
+#hud .coin-bank-text{display:grid;gap:2px;min-width:0;position:relative}
+#hud .coin-bank #cashGain{position:absolute;left:0;top:-17px;z-index:2;font:20px/1 'VT323',monospace;color:#8dff7a;text-shadow:0 2px #0a2a12;white-space:nowrap;pointer-events:none;opacity:0}
+#hud .coin-bank #cashGain.show{animation:cashGain 1.3s steps(13) both}
+@keyframes cashGain{0%{opacity:0;transform:translateY(6px)}15%{opacity:1;transform:translateY(0)}70%{opacity:1;transform:translateY(-14px)}100%{opacity:0;transform:translateY(-20px)}}
+#hud .coin-bank #cash{font:27px/.9 'VT323',monospace;color:#ffe36e;white-space:nowrap;text-shadow:0 2px #0000004d;transform-origin:left center}
+#hud .coin-bank #cpmLbl{font:16px/1 'VT323',monospace;color:#cfe0f5;white-space:nowrap}
+#hud .coin-bank #cpmLbl .stat-unit{display:inline;font-size:16px}
+#hud .coin-bank #cash.coin-surge{animation:coinSurge .7s steps(7) both}
+@keyframes coinSurge{0%{color:#fff;transform:scale(1.12)}40%{color:#fff7c2;transform:scale(1.06)}100%{color:#ffe36e;transform:scale(1)}}
 #card .city-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;margin:4px 0}
 #card .need-meters{display:grid;gap:10px;margin:2px 0}
 #card .need-meter-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -2850,7 +2863,7 @@ body,button,input,select,textarea{font-family:'VT323',monospace}
 #mgPanel .wheel-content > *{flex-shrink:0;max-width:100%}
 #mgPanel .mg-page-foot{flex:none;height:env(safe-area-inset-bottom,0px);background:var(--wheel-face)}
 </style>
-<link rel="stylesheet" href="./page-shell.css?v=restock-white3">
+<link rel="stylesheet" href="./page-shell.css?v=coins-roll1">
 <style>
 .city-exchange-room { position:fixed; inset:0; box-sizing:border-box; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); overflow:hidden; background:#171b28; }
 .city-exchange-room[data-room=shop] { background:#102b20; }
@@ -3134,14 +3147,13 @@ function cityFailed(message){
     <div class="clock-stack"><output id="fpsCounter" aria-live="off" aria-label="Rendered frames per second">— fps</output><button id="clock" type="button" aria-label="Local time and daylight hours" aria-describedby="clockT"><canvas id="clockIcon" width="28" height="28" style="width:14px;height:14px"></canvas><span id="clockT">--</span></button><div id="boost" hidden aria-label="Double coin earnings"><canvas class="coin-boost-icon" data-icon="cash" width="48" height="48" aria-hidden="true"></canvas><b>2×</b> <span id="boostT"></span></div></div>
   </div>
   <div class="cpmbar">
-    <b id="cpmLbl"><span class="stat-value" id="cpmValue">0</span> <span class="stat-unit">coins/min</span></b>
+    <div class="coin-bank" role="group" aria-label="Coins"><canvas data-icon="cash" width="56" height="56" aria-hidden="true"></canvas><div class="coin-bank-text"><b id="cash" aria-live="off">0</b><span id="cashGain" aria-hidden="true"></span><span id="cpmLbl"><span class="stat-value">+<span id="cpmValue">0</span></span> <span class="stat-unit">coins/min</span></span></div></div>
     <div class="stock-actions">
       <button class="pixel-btn rsall" id="rsAll" aria-label="Restock businesses">Restock</button>
       <button class="pixel-btn rush" id="rushAll" disabled>No deliveries to rush</button>
     </div>
   </div>
   <div class="chips">
-    <button class="chip" type="button" id="cashChip" aria-label="Coins" aria-describedby="cash" aria-expanded="false" title="Show exact coins"><canvas data-icon="cash" width="56" height="56" style="width:18px;height:18px" aria-hidden="true"></canvas><span id="cash">0</span></button>
     <button class="chip" type="button" aria-label="Dosh" aria-describedby="stars" title="Open Dosh Shop"><canvas data-icon="dosh" width="56" height="56" style="width:18px;height:18px" aria-hidden="true"></canvas><span id="stars">0</span></button>
     <div class="chip" aria-label="Deeds"><canvas data-icon="deed" width="56" height="56" style="width:18px;height:18px" aria-hidden="true"></canvas><span id="deeds">0</span></div>
 
@@ -8756,7 +8768,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=restock-white3"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
+<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=coins-roll1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
 <script>
 (async () => {
 'use strict';
@@ -13614,7 +13626,7 @@ function showCashExact(){
  cashExact.style.top=Math.round(r.bottom+6)+'px';
  clearTimeout(cashExactTimer);cashExactTimer=setTimeout(hideCashExact,4000);
 }
-$('#cashChip').addEventListener('click',()=>{snd('tap');showCashExact();});
+$('#cashChip')?.addEventListener('click',()=>{snd('tap');showCashExact();});
 const hud = { lvl: $('#lvlNum'), xp: $('#xpFill'), xpCount: $('#xpCount'), cash: $('#cash'), stars: $('#stars'), dice: $('#dice'), tix: $('#tix'), boost: $('#boost'), boostT: $('#boostT'), clockT: $('#clockT'), dotDice: $('#dotDice'), dotWheel: $('#dotWheel'), dotTasks: $('#dotTasks') };
 function setText(el, v) { v = String(v); if (el && el.textContent !== v) el.textContent = v; }
 let lastClockKind = '', lastFace = -1;
@@ -13626,6 +13638,29 @@ function setHUDAttribute(el,name,value) {
   if(el.getAttribute(name)!==value)el.setAttribute(name,value);
 }
 const cityClockFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+// The balance rolls up to the real figure: steady income ticks through every
+// digit, and big payouts count up over about half a second with a gold flash.
+// Display only; spending snaps straight down.
+let cashShown=null,cashShownAt=0,cashShownCity=null,cashSurgeUntil=0;
+function tickCashDisplay(t=performance.now()){
+  const el=hud.cash;if(!el||!S)return;
+  const target=Math.max(0,Math.floor(Number(S.cash)||0));
+  const dt=Math.max(0,Math.min(250,t-cashShownAt));cashShownAt=t;
+  if(cashShown===null||cashShownCity!==S||target<=cashShown){cashShown=target;cashShownCity=S;}
+  else{
+    const gap=target-cashShown,perSecond=Math.max(1,(D.cpm||0)/60);
+    if(gap>perSecond*3){
+      if(t>cashSurgeUntil){
+        el.classList.remove('coin-surge');void el.offsetWidth;el.classList.add('coin-surge');
+        const tag=$('#cashGain');
+        if(tag){tag.textContent='+'+fmtExact(gap);tag.classList.remove('show');void tag.offsetWidth;tag.classList.add('show');}
+      }
+      cashSurgeUntil=t+700;
+    }
+    cashShown=Math.min(target,cashShown+Math.max(1,Math.ceil(gap*(1-Math.exp(-dt/140)))));
+  }
+  setText(el,fmtExact(cashShown));
+}
 function updateHUD() {
   if(sheet==='settings')updateSettingsProfile();
   if(sheet||mg||cityRoom)return;
@@ -13640,11 +13675,11 @@ function updateHUD() {
   const rushDisabled=!rushPrice || S.stars < rushPrice;
   if(rushButton.disabled!==rushDisabled)rushButton.disabled=rushDisabled;
   setText($('#voucherCount'), S.restockVouchers || 0);
-  setText(hud.lvl, S.level); setText($('#cpmValue'), fmt(D.cpm || 0));
+  setText(hud.lvl, S.level); setText($('#cpmValue'), fmtExact(D.cpm || 0));
   const targetXP = need(S.level);
   hud.xp.style.width = Math.min(100, S.xp / targetXP * 100) + '%';
   setText(hud.xpCount, Math.floor(S.xp) + '/' + targetXP + ' XP');
-  setText(hud.cash, S.cash >= 1000 && S.cash < 1e4 ? (Math.floor(S.cash / 100) / 10).toFixed(1) + 'k' : fmt(S.cash)); if (!cashExact.hidden) setText(cashExact.lastChild, fmtExact(S.cash) + ' coins'); setText(hud.stars, fmt(S.stars)); setText(hud.dice, S.dice);
+  tickCashDisplay(); if (!cashExact.hidden) setText(cashExact.lastChild, fmtExact(S.cash) + ' coins'); setText(hud.stars, fmt(S.stars)); setText(hud.dice, S.dice);
   setText($('#deeds'), S.deeds || 0); setText(hud.tix, S.tickets);
   setText($('#crateVoucherCount'), fmt(S.crateVouchers || 0));
   const b = boostOn(); hud.boost.hidden = !b; if (b) setText(hud.boostT, mmss(S.boostUntil - now()));
@@ -16584,6 +16619,7 @@ function runFrame(t) {
 
   if (mg === 'dice') drawBoard(); else if (mg === 'wheel') drawWheel();
   drawFx();
+  tickCashDisplay(t);
   uiAcc += dt;
   if (uiAcc > .25 || hudDirty) { uiAcc = 0; hudDirty=false; paintNewIcons(); updateHUD(); checkDaily(); showDaily(); renderCard(false); renderSheet(false); showBagNotice(); tutTick(); updateDiceUI(); updateWheelUI();  updateMarketUI(); if (pendingLevel && !$('#modal').classList.contains('show')) showLevel(); }
   // Routine autosaves space out as the save grows (a massive city's save is
