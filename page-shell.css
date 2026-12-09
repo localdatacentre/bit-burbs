@@ -880,6 +880,7 @@ html[data-home-theme="pink"] #hud .chip span,
 html[data-home-theme="pink"] #hud #xpCount { color:#49263e !important; }
 html[data-home-theme="pink"] #hud .cname > small.beta-label,
 html[data-home-theme="pink"] #hud #cpmLbl { color:#71334f !important; }
+html[data-home-theme="pink"] #hud .coin-bank #cash { color:#49263e !important; text-shadow:none !important; }
 html[data-home-theme="pink"] body #nav > button.pixel-btn[data-open], html[data-home-theme="pink"] body #nav > #zmkt.pixel-btn[data-open] {
   --bb-face:#ffecf2 !important; --bb-edge:#b97992 !important; --bb-top:#fff8fb !important; --button-fill:var(--bb-face) !important; color:#49263e !important;
 }

@@ -47,7 +47,7 @@ assert.ok(html.includes("toast(coinShortfall(c.coins, 'This upgrade'))"));
 assert.ok(html.includes("coinShortfall(costOf(id), d.name)"));
 assert.ok(!/You need ' \+ fmt\(/.test(html), 'no rounded "You need" messages remain');
 assert.ok(!/Upgrade · \$\{fmt\(/.test(html), 'upgrade buttons show exact prices');
-assert.ok(html.includes('id="cashChip"') && html.includes('function showCashExact()'), 'tap the coin chip for the exact balance');
+assert.ok(html.includes('<b id="cash"') && html.includes('setText(el,fmtExact(cashShown))'), 'the HUD always shows the exact coin balance');
 
 // The live Space Ex quote is 2,160,000 for the first copy; the raw 2,302,720
 // config price is superseded by the size catalogue. Repeat copies cost 1.35x.
