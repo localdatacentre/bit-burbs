@@ -36,8 +36,8 @@ function payback(id, p) {
   const net = (rate * p.stock - fee) / (p.stock + p.delivery);
   return +(quotes[id].first / net / 60).toFixed(2);
 }
-// Stock ladder (10 Dec 2026): Parcel Prime holds 5h 20m and Space Ex 6h, so less time is lost to deliveries.
-assert.deepEqual([payback('warehouse',oldProfile),payback('warehouse',profile),payback('space',config.space)], [45.08,41.61,38.38]);
+// Supply ladder (10 Dec 2026): longer batches, faster Parcel Prime deliveries and the 8.5% restock share.
+assert.deepEqual([payback('warehouse',oldProfile),payback('warehouse',profile),payback('space',config.space)], [42.97,39.66,36.92]);
 
 // V6 used the earlier global multiplier. V7–10 kept the 25% cut.
 // A pre-workforce town still falls back to its original rate calculation.

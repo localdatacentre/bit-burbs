@@ -14,8 +14,8 @@ for(const[id,p]of Object.entries(config))for(let lvl=1;lvl<=5;lvl++){
  near(C.gross(ctx.defs[id],{lvl},p.earningStaff/2,p,rates),full/2);
  near(C.gross(ctx.defs[id],{lvl},p.earningStaff,p,rates),full);
  assert(p.stock>p.previous.stock);assert(p.delivery<p.previous.delivery);assert(p.fee<p.previous.fee);
- assert.equal(C.fee(ctx.defs[id],{lvl},p.jobs,p,rates),Math.round(full*p.stock*.12));
- assert.equal(C.fee(ctx.defs[id],{lvl},p.jobs/2,p,rates),Math.round(full/2*p.stock*.12));
+ assert.equal(C.fee(ctx.defs[id],{lvl},p.jobs,p,rates),Math.round(full*p.stock*C.RESTOCK_SHARE));
+ assert.equal(C.fee(ctx.defs[id],{lvl},p.jobs/2,p,rates),Math.round(full/2*p.stock*C.RESTOCK_SHARE));
  assert.equal(C.fee(ctx.defs[id],{lvl},0,p,rates),0);
  assert(full*p.stock*.5-C.fee(ctx.defs[id],{lvl},p.jobs,p,rates)>0,'A fully offline batch remains profitable');
 }
@@ -50,7 +50,7 @@ assert(html.includes('Core.rebalance(S,ECON,S.economyLab.settled)'));assert(html
 assert(html.includes('const base=cityRevision,requestedSnapshot=raw'));
 assert(html.includes('let city=JSON.parse(raw)'));
 assert(html.includes("cityApi({action:'save',name:username,code:cityCode,revision:base,progress,city},signal)"));
-assert(html.includes('./economy-core.js?v=parcel11'));assert(fs.readFileSync(require('node:path').join(__dirname,'../service-worker.js'),'utf8').includes('./economy-core.js?v=parcel11'));
+assert(html.includes('./economy-core.js?v=supply1'));assert(fs.readFileSync(require('node:path').join(__dirname,'../service-worker.js'),'utf8').includes('./economy-core.js?v=supply1'));
 console.log('PASS: 115 business levels, proportional staffing, full visible idle pay, active-only XP, 50% offline capped by stock, boost/delivery timing, blockers, legacy settlement, fraction-preserving idempotent migration, no balance/XP reset, replay resistance, Brisbane reset, PWA version pairing, script syntax and 10% refunds');
 module.exports={C,config,defs:ctx.defs,quotes:ctx.quotes,rates};
 

@@ -32,7 +32,25 @@ function baseGross(d,t,employees,p,rates){const full=Number.isFinite(p.baseGross
 const EARNINGS_CATALOGUE_VERSION=7, POWER_CATALOGUE_VERSION=8, UTILITY_CATALOGUE_VERSION=9, WATER_CATALOGUE_VERSION=10, PARCEL_CATALOGUE_VERSION=11;
 const PREVIOUS_EARNINGS_MULTIPLIER=1.2075;
 const BUSINESS_EARNINGS_MULTIPLIER=PREVIOUS_EARNINGS_MULTIPLIER*.75;
-const RESTOCK_SHARE=.12;
+// A restock costs 8.5% of what the batch earns (was 12% before the supply ladder made
+// batches last longer), so a full Restock all costs about what it did before.
+const RESTOCK_SHARE=.085;
+// Supply ladder (10 Dec 2026), the rule for every business, current and future:
+// stock time and delivery time rise smoothly with the business's price, so a
+// pricier business never holds stock for less time than a cheaper one.
+// Stock runs 1h 30m (price 1,700) to 6h (price 2,302,720), in 5-minute steps and
+// strictly rising; delivery runs 3 to 20 minutes, in whole minutes, never falling.
+const SUPPLY_LADDER={minPrice:1700,maxPrice:2302720,stock:[90,360],delivery:[3,20]};
+function supplyLadder(config){
+ const lo=Math.log(SUPPLY_LADDER.minPrice),span=Math.log(SUPPLY_LADDER.maxPrice)-lo;
+ const at=(price,[a,b],step)=>Math.max(step,Math.round((a+(b-a)*(Math.log(price)-lo)/span)/step)*step);
+ let stock=0,delivery=0;
+ for(const p of Object.values(config).filter(p=>p&&p.price>0).sort((x,y)=>x.price-y.price)){
+  stock=Math.max(at(p.price,SUPPLY_LADDER.stock,5),stock+5);delivery=Math.max(at(p.price,SUPPLY_LADDER.delivery,1),delivery);
+  p.stock=stock;p.delivery=delivery;if('baseStock' in p)p.baseStock=stock;if('baseDelivery' in p)p.baseDelivery=delivery;
+ }
+ return config;
+}
 function gross(d,t,employees,p,rates,multiplier=BUSINESS_EARNINGS_MULTIPLIER){
  return baseGross(d,t,employees,p,rates)*multiplier;
 }
@@ -89,7 +107,7 @@ function settle(city,list,to,config,rates,{offline=false,school=1}={}){
 function award(city,n){n=Math.max(0,Number(n)||0);if(!n)return [];if(city.level>=100){city.xp=Math.min(city.xp||0,need(100)-1);return [];}city.xp=(city.xp||0)+n;const gained=[];while(city.level<100&&city.xp>=need(city.level)){city.xp-=need(city.level);city.level++;if(API.onLevel)API.onLevel(city,city.level);city.stars=(city.stars||0)+2;if(city.level%5===0){city.deeds=(city.deeds||0)+1;city.tickets=(city.tickets||0)+1;}gained.push(city.level);}city.xp=Math.round(city.xp*1000)/1000;return gained;}
 function development(city,key,n,ms){const e=ensure(city,ms);if(e.claims[key])return 0;e.claims[key]=true;const paid=Math.max(0,Math.min(n,100-e.development));e.development+=paid;award(city,paid);return paid;}
 function operation(city,minutes,onlineCoins,ms,services=true){const e=ensure(city,ms),before=e.minutes,after=before+minutes;const first=Math.max(0,Math.min(120,after)-Math.min(120,before));const extra=Math.max(0,Math.min(240,after)-Math.max(120,before));e.minutes=after;e.weekMinutes+=minutes;if(services){e.serviceMinutes=(e.serviceMinutes||0)+minutes;e.weekServiceMinutes=(e.weekServiceMinutes||0)+minutes;}e.onlineCoins+=onlineCoins;const xp=first*6+extra;award(city,xp);return xp;}
-const API={VERSION,POWER_CATALOGUE_VERSION,UTILITY_CATALOGUE_VERSION,WATER_CATALOGUE_VERSION,PARCEL_CATALOGUE_VERSION,BALANCE_VERSION,AWAY_RATE,need,legacyNeed,cycle,week,ensure,migrate,originalGross,gross,fee,configFor,rebalance,intervals,unionMs,settle,award,development,operation};root.LabCore=API;if(typeof module!=='undefined')module.exports=API;
+const API={SUPPLY_LADDER,supplyLadder,RESTOCK_SHARE,VERSION,POWER_CATALOGUE_VERSION,UTILITY_CATALOGUE_VERSION,WATER_CATALOGUE_VERSION,PARCEL_CATALOGUE_VERSION,BALANCE_VERSION,AWAY_RATE,need,legacyNeed,cycle,week,ensure,migrate,originalGross,gross,fee,configFor,rebalance,intervals,unionMs,settle,award,development,operation};root.LabCore=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof globalThis!=='undefined'?globalThis:this);
 
 
