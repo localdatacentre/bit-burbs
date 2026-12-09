@@ -24,7 +24,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="preload" as="script" href="./economy-core.js?v=parcel11">
 <link rel="preload" as="script" href="./daily-task-core.js?v=no-small-tasks1">
 <link rel="preload" as="script" href="./daily-task-session.js">
-<link rel="preload" as="style" href="./page-shell.css?v=coins-gain2">
+<link rel="preload" as="style" href="./page-shell.css?v=coins-afk1">
 <style>
 /* Legacy renderer styles isolated; new design is in pocket-ui.css. */
 @layer legacy {
@@ -2865,7 +2865,7 @@ body,button,input,select,textarea{font-family:'VT323',monospace}
 #mgPanel .wheel-content > *{flex-shrink:0;max-width:100%}
 #mgPanel .mg-page-foot{flex:none;height:env(safe-area-inset-bottom,0px);background:var(--wheel-face)}
 </style>
-<link rel="stylesheet" href="./page-shell.css?v=coins-gain2">
+<link rel="stylesheet" href="./page-shell.css?v=coins-afk1">
 <style>
 .city-exchange-room { position:fixed; inset:0; box-sizing:border-box; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); overflow:hidden; background:#171b28; }
 .city-exchange-room[data-room=shop] { background:#102b20; }
@@ -8771,7 +8771,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=coins-gain2"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
+<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=coins-afk1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
 <script>
 (async () => {
 'use strict';
@@ -13645,15 +13645,17 @@ const cityClockFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', mi
 // "+amount", and a big payout (a gift, crate coins, time away) lands at once.
 // Display only; spending snaps straight down to the real figure.
 const CASH_TOPUP_MS=15000;
-let cashShown=null,cashShownCity=null,cashTopUpAt=0;
+let cashShown=null,cashShownCity=null,cashTopUpAt=0,cashHoldUntil=0,cashForceTopUp=false;
+// Coins earned while away land with the welcome-back message, not silently at load.
+function holdCashGain(previous,delay){cashShown=Math.max(0,Math.floor(previous));cashShownCity=S;cashHoldUntil=performance.now()+delay;cashForceTopUp=true;}
 function tickCashDisplay(t=performance.now()){
   const el=hud.cash;if(!el||!S)return;
   const target=Math.max(0,Math.floor(Number(S.cash)||0));
   if(cashShown===null||cashShownCity!==S||target<cashShown){cashShown=target;cashShownCity=S;cashTopUpAt=t;}
-  else if(target>cashShown){
+  else if(target>cashShown&&t>=cashHoldUntil){
     const gap=target-cashShown,bigPayout=gap>Math.max(1,(D.cpm||0)/60)*CASH_TOPUP_MS/1000*2;
-    if(bigPayout||t-cashTopUpAt>=CASH_TOPUP_MS){
-      cashShown=target;cashTopUpAt=t;
+    if(cashForceTopUp||bigPayout||t-cashTopUpAt>=CASH_TOPUP_MS){
+      cashShown=target;cashTopUpAt=t;cashForceTopUp=false;
       el.classList.remove('coin-surge');void el.offsetWidth;el.classList.add('coin-surge');
       const tag=$('#cashGain');
       if(tag){tag.textContent='+'+fmtExact(gap);tag.classList.remove('show');void tag.offsetWidth;tag.classList.add('show');}
@@ -16984,8 +16986,8 @@ for(const tile of S.tiles){
 (function catchUp() {
   const el = Math.max(0, now() - (S.saved || now()));
   if (el > 0) {
-    const got=bizOffline(S.saved,now());S.cash+=got;derive();save();
-    if (el > 60000 && !S.upgraded && got > 0) setTimeout(() => toast('Welcome back! Your businesses earned ' + fmt(got) + ' Coins while you were away.'), 600);
+    const before=S.cash,got=bizOffline(S.saved,now());S.cash+=got;derive();save();
+    if (el > 60000 && !S.upgraded && got > 0) { holdCashGain(before,600); setTimeout(() => toast('Welcome back! Your businesses earned ' + fmt(got) + ' Coins while you were away.'), 600); }
   }
   S.busT = Math.min(S.busT || now() + 8000, now() + (S.tut ? 8000 : MOVE_IN_INTERVAL));
 })();
