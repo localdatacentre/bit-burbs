@@ -24,7 +24,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="preload" as="script" href="./economy-core.js?v=parcel11">
 <link rel="preload" as="script" href="./daily-task-core.js?v=no-small-tasks1">
 <link rel="preload" as="script" href="./daily-task-session.js">
-<link rel="preload" as="style" href="./page-shell.css?v=restock-mint1">
+<link rel="preload" as="style" href="./page-shell.css?v=restock-white1">
 <style>
 /* Legacy renderer styles isolated; new design is in pocket-ui.css. */
 @layer legacy {
@@ -2850,7 +2850,7 @@ body,button,input,select,textarea{font-family:'VT323',monospace}
 #mgPanel .wheel-content > *{flex-shrink:0;max-width:100%}
 #mgPanel .mg-page-foot{flex:none;height:env(safe-area-inset-bottom,0px);background:var(--wheel-face)}
 </style>
-<link rel="stylesheet" href="./page-shell.css?v=restock-mint1">
+<link rel="stylesheet" href="./page-shell.css?v=restock-white1">
 <style>
 .city-exchange-room { position:fixed; inset:0; box-sizing:border-box; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); overflow:hidden; background:#171b28; }
 .city-exchange-room[data-room=shop] { background:#102b20; }
@@ -8756,7 +8756,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=restock-mint1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
+<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=restock-white1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
 <script>
 (async () => {
 'use strict';
@@ -13620,7 +13620,7 @@ function setText(el, v) { v = String(v); if (el && el.textContent !== v) el.text
 let lastClockKind = '', lastFace = -1;
 function stockPriceLabel(action,cost) {
   const rush = action === 'Rush';
-  return `${action} for ${cost.toLocaleString('en-AU')} <canvas data-icon="${rush ? 'dosh' : 'cash'}" width="32" height="32" style="width:16px;height:16px;vertical-align:middle" role="img" aria-label="${rush ? 'dosh' : 'coins'}"></canvas>`;
+  return `${action} for ${cost.toLocaleString('en-AU')}${rush ? ' Dosh' : ''} <canvas data-icon="${rush ? 'dosh' : 'cash'}" width="32" height="32" style="width:16px;height:16px;vertical-align:middle" role="img" aria-label="${rush ? 'dosh' : 'coins'}"></canvas>`;
 }
 function setHUDAttribute(el,name,value) {
   if(el.getAttribute(name)!==value)el.setAttribute(name,value);
@@ -13634,7 +13634,7 @@ function updateHUD() {
   if(rushButton.dataset.cost!==String(rushPrice)){
     rushButton.dataset.cost=rushPrice;
     setHUDAttribute(rushButton,'aria-label',rushPrice?'Rush deliveries for '+rushPrice+' dosh':'No deliveries to rush');
-    setText(rushButton,rushPrice?'rush '+fmt(rushPrice):'rush');
+    setText(rushButton,rushPrice?'Rush for '+fmt(rushPrice)+' Dosh':'Rush');
   }
   const rushDisabled=!rushPrice || S.stars < rushPrice;
   if(rushButton.disabled!==rushDisabled)rushButton.disabled=rushDisabled;
@@ -15787,7 +15787,7 @@ function depotCard(row,tn) {
     const remaining=Math.max(0,product.o-tn), progress=clamp(Math.round(100*(1-remaining/duration)),0,100);
     const price=rushCost(b.t,0,tn);
     detail=remaining?'Arrives in '+mmss(remaining):'Arriving now';
-    controls=`<div class="restock-progress-line"><div class="bar" role="progressbar" aria-label="Delivery" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><i style="width:${progress}%"></i></div><button class="pixel-btn pb rush" data-depot="rush" data-key="${key}" data-cost="${price}" data-eta="${product.o}" ${!price||S.stars<price?'disabled':''}>Rush ${depotMoney('dosh',fmtExact(price))}</button></div>`;
+    controls=`<div class="restock-progress-line"><div class="bar" role="progressbar" aria-label="Delivery" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><i style="width:${progress}%"></i></div><button class="pixel-btn pb rush" data-depot="rush" data-key="${key}" data-cost="${price}" data-eta="${product.o}" ${!price||S.stars<price?'disabled':''}>Rush for ${depotMoney('dosh',fmtExact(price)+' Dosh')}</button></div>`;
   }else if(order){
     detail=Math.round(duration/60000)+' min delivery';
     if(order.free)tag=`<span class="restock-tag">${depotMoney('voucher','Allocated')}</span>`;
@@ -15822,7 +15822,7 @@ function depotHTML(){
     summary=`<div class="sect restock-summary"><div class="restock-switch"><b>Use vouchers first</b><button class="pixel-btn pb sm settings-toggle" aria-label="Use vouchers first" aria-pressed="${depotUseVouchers}" data-depot="toggle">${depotUseVouchers?'On':'Off'}</button></div><p class="note">Covers the most expensive orders first.</p><div class="restock-calculation"><div>Full price ${depotMoney('cash',fmtExact(plan.fullPrice))}</div><div>Voucher savings <span class="restock-saved">${depotMoney('cash',plan.savings?'−'+fmtExact(plan.savings):'0')}</span></div></div><button class="pixel-btn pb rsall restock-primary" data-depot="restock" data-key="all" data-fee="${plan.fee}" data-quote="${plan.quote}" ${S.cash<plan.fee?'disabled':''}>Restock all ${depotMoney('cash',fmtExact(plan.fee))}</button></div>`;
   }else if(depotTab==='delivering' && groups.delivering.length){
     const {cost,quote}=pendingRushQuote(tn);
-    summary=`<div class="sect restock-summary"><div class="restock-switch"><b>Pending deliveries</b><strong>${groups.delivering.length}</strong></div><p class="note">Rush orders to stock the shelves immediately.</p><button class="pixel-btn pb rush restock-primary" data-depot="rush" data-key="all" data-cost="${cost}" data-quote="${quote}" ${!cost||S.stars<cost?'disabled':''}>Rush all ${depotMoney('dosh',fmtExact(cost))}</button></div>`;
+    summary=`<div class="sect restock-summary"><div class="restock-switch"><b>Pending deliveries</b><strong>${groups.delivering.length}</strong></div><p class="note">Rush orders to stock the shelves immediately.</p><button class="pixel-btn pb rush restock-primary" data-depot="rush" data-key="all" data-cost="${cost}" data-quote="${quote}" ${!cost||S.stars<cost?'disabled':''}>Rush all for ${depotMoney('dosh',fmtExact(cost)+' Dosh')}</button></div>`;
   }
   const rows=groups[depotTab];
   const list=rows.slice(0,depotRowLimit).map(row=>depotCard(row,tn)).join('');

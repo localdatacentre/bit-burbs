@@ -1375,12 +1375,12 @@ body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:is([data-act="starte
   --bb-face:#329bd6 !important; --bb-top:#73cefa !important; --bb-bottom:#207bad !important; --bb-edge:#195881 !important; color:#ffffff !important;
 }
 body :is(#hud, #sheet #sheetBody, #card) button.pixel-btn:is(#rsAll, .rsall, [data-act="businessStock"], [data-act="needsRestock"], [data-act="order"], [data-act="restock"], [data-act="redeemVoucher"], [data-depot="restock"], [data-depot="voucher"]):enabled {
-  --bb-face:#65d8b9 !important; --bb-top:#abf3dd !important; --bb-bottom:#379e88 !important; --bb-edge:#23695e !important;
-  --button-fill:var(--bb-face) !important; color:#103a34 !important; text-shadow:none !important;
+  --bb-face:#2fae8f !important; --bb-top:#62d3b4 !important; --bb-bottom:#21806a !important; --bb-edge:#155447 !important;
+  --button-fill:var(--bb-face) !important; color:#ffffff !important; text-shadow:0 1px #155447 !important;
 }
 body :is(#hud, #sheet #sheetBody, #card) button.pixel-btn:is(#rushAll, .rush, [data-act="rush"], [data-depot="rush"]):enabled {
-  --bb-face:#92b9f7 !important; --bb-top:#c7ddff !important; --bb-bottom:#6088cc !important; --bb-edge:#3c5792 !important;
-  --button-fill:var(--bb-face) !important; color:#182e52 !important; text-shadow:none !important;
+  --bb-face:#4f84d9 !important; --bb-top:#86b0f0 !important; --bb-bottom:#3866b3 !important; --bb-edge:#24437a !important;
+  --button-fill:var(--bb-face) !important; color:#ffffff !important; text-shadow:0 1px #24437a !important;
 }
 body #mg #mgPanel button.pixel-btn:is(#spinBtn, [data-act="spin"]) {
   --bb-face:#ef6f9a !important; --bb-top:#ff9fbf !important; --bb-bottom:#c44a75 !important; --bb-edge:#7a2446 !important; color:#ffffff !important;
