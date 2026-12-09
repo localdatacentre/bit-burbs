@@ -24,7 +24,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="preload" as="script" href="./economy-core.js?v=parcel11">
 <link rel="preload" as="script" href="./daily-task-core.js?v=no-small-tasks1">
 <link rel="preload" as="script" href="./daily-task-session.js">
-<link rel="preload" as="style" href="./page-shell.css?v=coins-gold1">
+<link rel="preload" as="style" href="./page-shell.css?v=coins-align1">
 <style>
 /* Legacy renderer styles isolated; new design is in pocket-ui.css. */
 @layer legacy {
@@ -2624,15 +2624,17 @@ body.sheet-open #fpsCounter,body:has(#mg.show) #fpsCounter,body:has(#modal.show)
 #hud #cpmLbl{font:21px/1.1 'VT323',monospace;color:#f2d16d;text-align:left}
 #hud #cpmLbl .stat-unit{font-size:17px}
 #hud .cpmbar{flex-wrap:wrap!important;row-gap:6px!important}
-#hud .cpmbar .coin-bank{display:flex;align-items:center;gap:4px;min-width:max-content;flex:0 0 auto}
+#hud .cpmbar .coin-bank{display:grid;grid-template-columns:auto auto;column-gap:5px;row-gap:2px;align-items:center;justify-content:start;position:relative;min-width:max-content;flex:0 0 auto}
 #hud .cpmbar .stock-actions{margin-left:auto}
-#hud .coin-bank>canvas{flex:none;width:26px;height:26px;image-rendering:pixelated}
-#hud .coin-bank-text{display:grid;gap:2px;min-width:0;position:relative}
-#hud .coin-bank #cashGain{position:absolute;left:0;top:-14px;z-index:2;font:16px/1 'VT323',monospace;color:#8dff7a;text-shadow:0 2px #0a2a12;white-space:nowrap;pointer-events:none;opacity:0}
+#hud .coin-bank>canvas{grid-column:1;grid-row:1;width:16px;height:16px;image-rendering:pixelated;align-self:center;transform:translateY(1px)}
+#hud .coin-bank-text{display:contents}
+#hud .coin-bank #cash{grid-column:2;grid-row:1}
+#hud .coin-bank #cpmLbl{grid-column:2;grid-row:2}
+#hud .coin-bank #cashGain{grid-column:2;grid-row:1;position:absolute;left:0;top:-14px;z-index:2;font:16px/1 'VT323',monospace;color:#8dff7a;text-shadow:0 2px #0a2a12;white-space:nowrap;pointer-events:none;opacity:0}
 #hud .coin-bank #cashGain.show{animation:cashGain 1.3s steps(13) both}
 @keyframes cashGain{0%{opacity:0;transform:translateY(6px)}15%{opacity:1;transform:translateY(0)}70%{opacity:1;transform:translateY(-14px)}100%{opacity:0;transform:translateY(-20px)}}
-#hud .coin-bank #cash{font:27px/.9 'VT323',monospace;color:#ffe36e;white-space:nowrap;text-shadow:0 2px #0000004d;transform-origin:left center}
-#hud .coin-bank #cpmLbl{font:16px/1 'VT323',monospace;color:#cfe0f5;white-space:nowrap}
+#hud .coin-bank #cash{text-align:left;justify-self:start;font:27px/.9 'VT323',monospace;color:#ffe36e;white-space:nowrap;text-shadow:0 2px #0000004d;transform-origin:left center}
+#hud .coin-bank #cpmLbl{text-align:left;justify-self:start;font:16px/1 'VT323',monospace;color:#cfe0f5;white-space:nowrap}
 #hud .coin-bank #cpmLbl .stat-unit{display:inline;font-size:16px}
 #hud .coin-bank #cash.coin-surge{animation:coinSurge .7s steps(7) both}
 @keyframes coinSurge{0%{color:#8dff7a;transform:scale(1.05)}50%{color:#8dff7a;transform:scale(1)}100%{color:#ffe36e;transform:scale(1)}}
@@ -2863,7 +2865,7 @@ body,button,input,select,textarea{font-family:'VT323',monospace}
 #mgPanel .wheel-content > *{flex-shrink:0;max-width:100%}
 #mgPanel .mg-page-foot{flex:none;height:env(safe-area-inset-bottom,0px);background:var(--wheel-face)}
 </style>
-<link rel="stylesheet" href="./page-shell.css?v=coins-gold1">
+<link rel="stylesheet" href="./page-shell.css?v=coins-align1">
 <style>
 .city-exchange-room { position:fixed; inset:0; box-sizing:border-box; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); overflow:hidden; background:#171b28; }
 .city-exchange-room[data-room=shop] { background:#102b20; }
@@ -3148,7 +3150,7 @@ function cityFailed(message){
     <div class="clock-stack"><output id="fpsCounter" aria-live="off" aria-label="Rendered frames per second">— fps</output><button id="clock" type="button" aria-label="Local time and daylight hours" aria-describedby="clockT"><canvas id="clockIcon" width="28" height="28" style="width:14px;height:14px"></canvas><span id="clockT">--</span></button><div id="boost" hidden aria-label="Double coin earnings"><canvas class="coin-boost-icon" data-icon="cash" width="48" height="48" aria-hidden="true"></canvas><b>2×</b> <span id="boostT"></span></div></div>
   </div>
   <div class="cpmbar">
-    <div class="coin-bank" role="group" aria-label="Coins"><canvas data-icon="cash" width="56" height="56" aria-hidden="true"></canvas><div class="coin-bank-text"><b id="cash" aria-live="off">0</b><span id="cashGain" aria-hidden="true"></span><span id="cpmLbl"><span class="stat-value">+<span id="cpmValue">0</span></span> <span class="stat-unit">coins/min</span></span></div></div>
+    <div class="coin-bank" role="group" aria-label="Coins"><canvas data-icon="cash" width="32" height="32" aria-hidden="true"></canvas><div class="coin-bank-text"><b id="cash" aria-live="off">0</b><span id="cashGain" aria-hidden="true"></span><span id="cpmLbl"><span class="stat-value">+<span id="cpmValue">0</span></span> <span class="stat-unit">coins/min</span></span></div></div>
     <div class="stock-actions">
       <button class="pixel-btn rsall" id="rsAll" aria-label="Restock businesses">Restock</button>
       <button class="pixel-btn rush" id="rushAll" disabled>No deliveries to rush</button>
@@ -8769,7 +8771,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=coins-gold1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
+<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=coins-align1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=parcel11"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
 <script>
 (async () => {
 'use strict';
