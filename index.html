@@ -3067,7 +3067,7 @@ setMenuMayor(hasMayor?rememberedMayor:'');
    li.append(head,ul);return li;
  }
  try{
-   const res=await fetch('./updates.json?v=feed2',{cache:'no-cache'});
+   const res=await fetch('./updates.json?v=feed3',{cache:'no-cache'});
    const updates=(await res.json()).updates||[];
    list.replaceChildren(...updates.map((u,i)=>entry(u,i>=shown)));
    if(updates.length>shown){
