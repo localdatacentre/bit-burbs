@@ -217,11 +217,8 @@
   // The open canopy for each style, ending where the plain shaft takes over.
   const STYLES = {
     classic: { drip: [1, 11], rows: ['......K......', '....AAAAA....', '..AhaAAAaAA..', '.AhAaAAAaAAA.', '.aaaaaaaaaaa.', '.a..a..Ka..a.'] },
-    dome: { drip: [2, 10], rows: ['......K......', '.....AAA.....', '....hAAAA....', '...hAAaAAA...', '..AAAAaAAAA..', '..aaaaaaaaa..', '..a.a.aKa.a..'] },
-    bold: { drip: [0, 12], stripes: true, rows: ['......K......', '....AAAAA....', '..AAAAAAAAA..', 'AAAAAAAAAAAAA', 'aaaaaaaaaaaaa', 'a...a..Ka...a'] }
   };
-  let style = 'dome';
-  try { const v = localStorage.getItem('bit-burbs:brolly-style'); if (STYLES[v]) style = v; } catch (e) { /* ignore */ }
+  const style = 'classic';
   function openFrame(name) { const r = STYLES[name].rows; return [...r, ...STEM(16 - r.length), HOOK]; }
   function shadeHex(hex, f, toward) {
     const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, t = toward || [27, 22, 38];
@@ -242,7 +239,6 @@
         const col = flip ? 12 - x : x, ch = row[col];
         if (ch === '.') continue;
         let base = panels[panels.length === 1 ? 0 : col <= 4 ? 0 : col <= 7 ? 1 : 2];
-        if (spec.stripes && frame === 3 && panels.length === 1 && col % 4 >= 2) base = '#FFF6EA';
         const hex = ch === 'K' ? '#3B3340' : ch === 'a' ? shadeHex(base, .34) : ch === 'h' ? shadeHex(base, .45, [255, 255, 255]) : base;
         g.fillStyle = tint ? tint(hex) : hex; g.fillRect(x, y, 1, 1);
       }
