@@ -2693,6 +2693,7 @@ body{position:fixed!important;inset:auto!important;left:var(--app-left,0px)!impo
 .performance-modes{display:flex;gap:8px;margin:8px 0 4px}
 .performance-modes .pixel-btn{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.05;padding-top:6px;padding-bottom:6px}
 .performance-modes .pixel-btn span{font-size:.78em;opacity:.78}
+.weather-options .performance-modes .pixel-btn canvas{width:14px;height:14px;image-rendering:pixelated}
 .performance-modes .pixel-btn[aria-pressed="true"]{background:#91AA78!important;color:#17211E!important}
 #hud{left:0!important;right:0!important;top:0!important;width:100%!important;box-sizing:border-box!important;padding-left:max(12px,env(safe-area-inset-left,0px))!important;padding-right:max(12px,env(safe-area-inset-right,0px))!important}
 #nav{left:0!important;right:0!important;bottom:0!important;width:100%!important;max-width:none!important;margin:0!important;border-radius:0!important;padding-left:max(10px,env(safe-area-inset-left,0px))!important;padding-right:max(10px,env(safe-area-inset-right,0px))!important;padding-bottom:max(10px,env(safe-area-inset-bottom,0px))!important}
@@ -3142,6 +3143,7 @@ function cityFailed(message){
 <script src="./studio-presence.js?v=3"></script>
 <script src="./owner-gift.js?v=1"></script>
 <script src="./player-account.js?v=codes2"></script>
+<script src="./weather.js?v=1"></script>
 <canvas id="game" aria-label="Your city. Drag to move around, pinch to zoom, tap buildings to manage them."></canvas>
 <canvas id="gameOverlay" aria-hidden="true"></canvas>
 
@@ -9544,6 +9546,11 @@ info:['..kkkkkkkkkk..','.kBBBBBBBBBBk.','kBBBBBWWBBBBBk','kBBBBBWWBBBBBk','kBBBB
 boost:['....kkkkkk....','..kkBBBBBBkk..','.kBBBBBkkBBBk.','.kBBBBkYYkBBk.','kBBBBkYYkBBBBk','kBBBkYYYYYkBBk','kBBkYYYYYkBBBk','kBBBBkYYkBBBBk','kBBBkYYkBBBBBk','.kBBkYkBBBBBk.','.kBBBkBBBBBBk.','..kkBBBBBBkk..','....kkkkkk....','..............'],
 gift:['...kk..kk.....','..kRRkkRRk....','...kkRRkk.....','.kkkkkRkkkkkk.','.kWWWWRWWWWWk.','.kRRRRRRRRRRk.','.kWWWWRWWWWWk.','.kWWWWRWWWWWk.','.kWWWWRWWWWWk.','.kWWWWRWWWWWk.','.kkkkkkkkkkkk.','..............','..............','..............'],
 sun:['......YY......','..Y...YY...Y..','...Y......Y...','.....YYYY.....','....YYYYYY....','....YYYYYY....','YY..YYYYYY..YY','YY..YYYYyy..YY','....YYYyyy....','....yyyyyy....','.....yyyy.....','...Y......Y...','..Y...YY...Y..','......YY......'],
+cloud:['..............','..............','..............','.....LLLL.....','....LLLLLL....','..LLLLLLLLL...','.LLLLLLLLLLLL.','LLLLLLLLLLLLLL','LLLLLLLLLLLLLL','sLLLLLLLLLLLLs','.ssssssssssss.','..............','..............','..............'],
+rainy:['.....ssss.....','....ssssss....','..sssssssss...','.ssssssssssss.','ssssssssssssss','ssssssssssssss','SSSSSSSSSSSSSS','.SSSSSSSSSSSS.','..............','..C...C...C...','.C...C...C....','..............','...C...C...C..','..C...C...C...'],
+stormy:['.....SSSS.....','....SSSSSS....','..SSSSSSSSS...','.SSSSSSSSSSSS.','SSSSSSSSSSSSSS','SSSSSSSSSSSSSS','DDDDDDYYDDDDDD','.DDDDYYDDDDDD.','.....YYYY.....','.......YY.....','......YY......','.....YY.......','.....Y........','..............'],
+snowy:['.....ssss.....','....ssssss....','..sssssssss...','.ssssssssssss.','ssssssssssssss','ssssssssssssss','SSSSSSSSSSSSSS','.SSSSSSSSSSSS.','..............','..W....W....W.','.WWW..WWW..WWW','..W....W....W.','..............','..............'],
+foggy:['..............','..............','.LLLLLLLLLL...','..............','...LLLLLLLLLL.','..............','LLLLLLLLLLLL..','..............','..ssssssssssss','..............','.ssssssssss...','..............','..............','..............'],
 moon:['.....LLLL.....','...LLLL.......','..LLLL........','.LLLL.........','.LLL..........','LLLL..........','LLLL..........','LLLL..........','LLLLL.........','.LLLLL......L.','.LLLLLLL..LLL.','..LLLLLLLLLL..','...LLLLLLLL...','.....LLLL.....'],
 upgrade:['......kk......','.....kYYk.....','....kYYYYk....','...kYYkkYYk...','..kYYk..kYYk..','..kkk.kk.kkk..','.....kYYk.....','....kYYYYk....','...kYYkkYYk...','..kYYk..kYYk..','..kkk....kkk..','..............','..............','..............'],
 people:['..kkk...kkk...','.kPPPk.kPPPk..','.kPPPk.kPPPk..','..kkk...kkk...','.kBBBk.kGGGk..','kBBBBBkGGGGGk.','kBBBBBkGGGGGk.','kBkBkBkGkGkGk.','.kDDk...kDDk..','.kDkDk..kDkDk.','..............','..............','..............','..............'],
@@ -10704,7 +10711,7 @@ function askLocation(manual) {
   navigator.geolocation.getCurrentPosition(pos => {
     LOC = { lat: pos.coords.latitude, lon: pos.coords.longitude, src: 'gps' };
     try { localStorage.setItem(LOC_KEY, JSON.stringify(LOC)); } catch (e) { /* ignore */ }
-    updateSky(true); if (manual) toast('Sky synced to your location.');
+    updateSky(true); window.BBWeather?.refresh(true); if (manual) toast('Sky and weather synced to your location.');
   }, () => { if (manual) toast('No location access, so the sky uses your time zone instead.'); }, { maximumAge: 6 * 3600 * 1000, timeout: 12000 });
 }
 function sunPos(ms, lat, lon) {
@@ -13141,6 +13148,7 @@ function render() {
       maskCatScenery(c,cat,x,y,w,h,hulls,ordered,signalSeconds);
     },(x,y,w,h)=>catStampKey(cat,x,y,w,h,ordered));
   }
+  drawWeather();
   worldScale = 0;
   V.ctx = ctx; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, overlay.width, overlay.height);
@@ -13203,6 +13211,12 @@ function render() {
     c.lineWidth = 2.5; c.strokeStyle = 'rgba(0,0,0,.55)'; c.strokeText(p.text, a.x, a.y); c.fillStyle = p.col; c.fillText(p.text, a.x, a.y);
     c.globalAlpha = 1;
   }
+}
+
+// Rain, storms, clouds, fog and snow over the city, in the same whole pixels as the world.
+function drawWeather(){
+  if(!window.BBWeather)return;
+  try{BBWeather.draw(V.ctx,{W,H,PX,z:V.z,cx:V.cx,cy:V.cy,dark:DARK,top:hudBottom});}catch(e){/* weather is decoration */}
 }
 
 /* ================= input ================= */
@@ -13695,7 +13709,7 @@ function updateHUD() {
   setText($('#crateVoucherCount'), fmt(S.crateVouchers || 0));
   const b = boostOn(); hud.boost.hidden = !b; if (b) setText(hud.boostT, mmss(S.boostUntil - now()));
   setText(hud.clockT, cityClockFormat.format(Date.now()));
-  const kind = SK.alt > -.8 ? 'sun' : 'moon';
+  const kind = window.BBWeather ? BBWeather.iconKind(SK.alt > -.8) : SK.alt > -.8 ? 'sun' : 'moon';
   if (kind !== lastClockKind) { lastClockKind = kind; const c = $('#clockIcon').getContext('2d'); c.clearRect(0, 0, 36, 36); drawIcon(c, kind, 18, 18, 28); }
   if (lastFace !== 9) { lastFace = 9; const c = $('#faceIcon').getContext('2d'); c.clearRect(0, 0, 56, 56); drawIcon(c, 'info', 28, 28, 56); }
   let count=0;
@@ -14777,6 +14791,16 @@ function settingsHTML() {
       return `<button class="pixel-btn pb sm${homeTheme===mode?' active':''}${locked?' locked':''}${locked&&pinkArm?' armed':''}" data-act="homeTheme" data-mode="${mode}" aria-pressed="${homeTheme===mode}"${locked?` aria-label="${pinkArm?'Confirm purchase of':'Unlock'} ${label} for ${HOME_PINK_PRICE} Dosh"`:''}><i class="home-swatch home-swatch-${mode}" aria-hidden="true"></i>${label}${price}</button>`;
     }).join('')+
     '</div><p class="note">The colour of the top bar and dock on your home screen. Petal Pink is a one-time unlock for '+HOME_PINK_PRICE+' Dosh.</p></div>';
+  if(window.BBWeather){
+    const wx=BBWeather.summary(),liveIcon=BBWeather.mode==='live'?BBWeather.iconKind(SK.alt>-.8):'sun';
+    const icons={live:liveIcon,clear:'sun',rain:'rainy',storm:'stormy'};
+    h+='<div class="sect weather-options"><h3>Weather</h3><div class="performance-modes" role="group" aria-label="Weather">'+
+      Object.entries(BBWeather.MODES).map(([mode,label])=>
+        `<button class="pixel-btn pb sm${BBWeather.mode===mode?' active':''}" data-act="weatherMode" data-mode="${mode}" aria-pressed="${BBWeather.mode===mode}"><canvas data-icon="${icons[mode]}" width="28" height="28" aria-hidden="true"></canvas>${label}</button>`).join('')+
+      '</div><p class="note">'+(BBWeather.mode==='live'
+        ?(wx&&BBWeather.live?'Live weather where you are: '+wx+'.':'Live weather follows the real weather where you are. It loads once you’re online.')
+        :'Showing '+BBWeather.MODES[BBWeather.mode].toLowerCase()+' weather. Choose Live to follow the real weather again.')+'</p></div>';
+  }
   h+=`<div class="sect"><h3>Daylight schedule</h3>
     <p class="note">Daylight from 6 am to 6 pm · device local time</p>
     <p class="note">Local time <span data-profile-clock></span></p>
@@ -14856,6 +14880,10 @@ sheetEl.addEventListener('click', e => {
       applyHomeTheme(mode);
     }
     snd('toggle');renderSheet(true);return;
+  }
+  if (a === 'weatherMode') {
+    BBWeather?.setMode(b.dataset.mode);lastClockKind='';
+    snd('toggle');sheetKeyVal='';renderSheet(true);return;
   }
   if (a === 'performanceMode') {
     const mode=b.dataset.mode;
@@ -15248,6 +15276,7 @@ const SFX = {
   diamond: () => { sPad([233, 294, 349, 440], 2); [932, 1175, 1397, 1175, 1568, 1865].forEach((f, k) => sBell(f, .2 + k * .1, .028)); }
 };
 SFX.pop = SFX.tap;
+SFX.thunder = () => { sNoise(1.8, { f: 140, type: 'lowpass', q: .7, vol: .3 }); sTone(58, 1.4, { type: 'triangle', vol: .05, att: .08, to: 38 }); sNoise(1.2, { f: 90, type: 'lowpass', vol: .22, at: .35 }); };
 const rewardSounds=new Set(['coins','levelup','rare','win','big']);
 function rewardSoundEnabled(){return S.rewardSound??(S.sound!==false);}
 function snd(type, reward=rewardSounds.has(type)) {
@@ -16118,7 +16147,7 @@ function welcome(upgraded) {
 
 document.querySelector('.chip[aria-label="Dosh"]').addEventListener('click', () => { placing = null; if (sheet) closeSheet(); openMg('market'); });
 $('#clock').style.cursor = 'pointer';
-$('#clock').addEventListener('click', () => { const tm = SK.times || {}; const f = x => x ? new Date(x).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—'; toast('Daylight ' + f(tm.rise) + '–' + f(tm.set) + ' · your local time'); });
+$('#clock').addEventListener('click', () => { const tm = SK.times || {}; const f = x => x ? new Date(x).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—'; const wx = window.BBWeather?.summary(); toast('Daylight ' + f(tm.rise) + '–' + f(tm.set) + (wx ? ' · ' + wx : '') + ' · your local time'); });
 
 $('#rushAll').addEventListener('click', e => rushAll(+e.currentTarget.dataset.cost));
 $('#rsAll').addEventListener('click',openRestockMenu);
@@ -16434,7 +16463,7 @@ function updateWalkers(dt){
     const lastPoint=w.path.at(-1);
     const nearEnd=w.index>=w.path.length-2?Math.hypot(w.x-lastPoint.x,w.y-lastPoint.y):1;
     const ease=Math.min(1,.45+5*Math.min(w.travel,nearEnd));
-    let remaining=w.pace*dt*ease;
+    let remaining=w.pace*dt*ease*(window.BBWeather?.walkPace()||1);
     while(remaining>0 && w.index<w.path.length){
       const a=w.path[w.index-1],b=w.path[w.index],onLot=lotSegment(a,b);
       const length=Math.hypot(b.x-a.x,b.y-a.y);
@@ -16525,6 +16554,7 @@ function drawWalker(w){
   const sprite=walkerSprite(w.skin,Math.max(-1,Math.min(1,Math.round(w.phase*1.4))),w.facing<0?-1:1);
   const x=Math.round(p.x*m.a+m.e-3.5*px),y=Math.round(p.y*m.d+m.f-14*px);
   c.save();c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnabled=false;c.globalAlpha*=w.alpha;
+  if(w.brolly>0&&window.BBWeather)BBWeather.drawUmbrella(c,w,x,y,px,w.facing<0,Math.round(DARK*20),T);
   c.drawImage(sprite,x,y,7*px,15*px);
   c.restore();
 }
@@ -16611,7 +16641,7 @@ function frame(t) {
 }
 function runFrame(t) {
   updateRoadHandles();
-  lightsOn=lightsOnAt(new Date().getHours());
+  lightsOn=lightsOnAt(new Date().getHours())||!!window.BBWeather?.stormLights();
   const dt = clamp((t - last) / 1000,0,.1); last = t;
   if (camAnim) { const e = Math.min(1, (t - camAnim.t0) / 450); const k = 1 - Math.pow(1 - e, 3); V.cx = camAnim.sx + (camAnim.tx - camAnim.sx) * k; V.cy = camAnim.sy + (camAnim.ty - camAnim.sy) * k; if (e >= 1) camAnim = null; }
   skyAcc += dt; if (skyAcc > 10) { skyAcc = 0; updateSky(); }
@@ -16622,6 +16652,7 @@ function runFrame(t) {
   pumpRewardPopup();
   // Both overlays cover the entire city, including the space beside them on wide screens.
   if (cityMenu.hidden && !sheet && mg !== 'wheel' && !cityRoom) {
+    window.BBWeather?.tick(dt,walkers);
     updateWalkers(dt);
     updateWildlife(dt);
     updateCars(dt,t/1000);
@@ -17016,6 +17047,11 @@ $('#nav [data-open="bag"]').classList.toggle('bag-unread',!!S.bagUnread);
 if(catalogueChanged)save();
 updateSky(true);
 if (LOC.src !== 'gps') askLocation(false);
+if (window.BBWeather) {
+  BBWeather.onThunder = () => snd('thunder');
+  BBWeather.onChange = () => { lastClockKind = ''; hudDirty = true; if (sheet === 'settings') { sheetKeyVal = ''; renderSheet(true); } };
+  BBWeather.start(() => LOC);
+}
 addEventListener('resize',queueViewportResize);
 addEventListener('orientationchange',queueViewportResize);
 addEventListener('pageshow',queueViewportResize);

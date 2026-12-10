@@ -3,6 +3,25 @@
   "updates": [
     {
       "date": "2026-12-10",
+      "live": "2026-12-10T19:30:00+10:00",
+      "title": "Real weather in your city",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Bit-Burbs now follows the real weather where you are: clouds, drizzle, rain, thunderstorms, fog and snow."
+        },
+        {
+          "tag": "new",
+          "text": "Citizens pop open colourful umbrellas when it rains and put them away when it clears. Storms bring lightning, thunder and the city lights, and a rainbow can follow the rain."
+        },
+        {
+          "tag": "new",
+          "text": "Settings → Weather lets you switch to Sunny, Rain or Storm any time, or stay on Live."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-10",
       "live": "2026-12-10T18:56:00+10:00",
       "title": "Clearer Restock and Rush buttons",
       "items": [
