@@ -267,62 +267,108 @@
   }
 
   /* ---------- clouds ---------- */
-  // Puffy pixel clouds: finer pixels, a lit rim, a shaded belly and
-  // dithered edges, so they read as soft without any blur.
-  let cloudArt = null;
-  function makeClouds() {
-    const arts = [];
-    for (let n = 0; n < 6; n++) {
-      const cw = 64 + Math.floor(rnd(n, 1) * 30), ch = 26 + Math.floor(rnd(n, 2) * 8);
-      const blobs = [], count = 5 + Math.floor(rnd(n, 3) * 3);
-      for (let b = 0; b < count; b++) {
-        const mid = 1 - Math.abs(b / (count - 1) - .5) * 2;
-        const r = 7 + mid * 6 + rnd(n, b, 4) * 4;
-        blobs.push({ x: r + (cw - 2 * r) * (b / (count - 1)) + (rnd(n, b, 6) - .5) * 4, y: ch - 3 - r * (.5 + .4 * rnd(n, b, 5)), r });
-      }
-      // Signed depth inside the cloud, in cells.
-      const depth = (x, y) => {
-        if (y > ch - 3) return -1;
-        let d = -1;
-        for (const b of blobs) d = Math.max(d, b.r - Math.hypot(x + .5 - b.x, y + .5 - b.y));
-        return Math.min(d, ch - 3 - y + .6);
-      };
-      const paint = (tones) => {
-        const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const g = cv.getContext('2d');
-        for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
-          const d = depth(x, y);
-          if (d < 0) continue;
-          if (d < .9 && (x + y) % 2) continue; // dithered edge
-          const above = depth(x, y - 2), below = depth(x, y + 3);
-          const tone = above < 0 ? 0 : below < 0 ? 3 : depth(x, y + 6) < 0 ? 2 : 1;
-          g.fillStyle = tones[tone]; g.fillRect(x, y, 1, 1);
-        }
-        return cv;
-      };
-      arts.push({ w: cw, h: ch,
-        white: paint(['#FFFFFF', '#F1F4F8', '#D9E0EA', '#B9C4D3']),
-        grey: paint(['#9AA5B8', '#7D889C', '#646F84', '#4A5468']),
-        night: paint(['#4E5870', '#3E475D', '#323A4E', '#262D3E']),
-        shadow: paint(['#16212B', '#16212B', '#16212B', '#16212B']) });
+  // Cumulus-style pixel clouds, each one unique: overlapping round puffs of
+  // different sizes on a flat base. Every puff gets its own arched highlight
+  // (light from the top left), the gaps between puffs and the flat belly take
+  // the shade, and edges stay clean with no stray pixels.
+  const CLOUD_TONES = {
+    fair: ['#FFFFFF', '#EEF3F9', '#CCD7E6', '#A7B6CC'],
+    rain: ['#B4BDCB', '#949FB2', '#748198', '#56627A'],
+    storm: ['#8F9AAD', '#6F7A8F', '#566076', '#3D465A'],
+    night: ['#56607A', '#444D65', '#363E54', '#282F42'],
+    shadow: ['#16212B', '#16212B', '#16212B', '#16212B']
+  };
+  function cloudShape(seed, big) {
+    const R = (i, j) => rnd(seed, i, j);
+    const base = 3 + Math.floor(R(1, 1) * 4), puffs = [];
+    const scale = big ? 1.35 : 1;
+    let x = 0;
+    for (let b = 0; b < base; b++) {
+      const mid = 1 - Math.abs((b + .5) / base - .5) * 2;
+      const r = (7 + mid * 7 + R(b, 2) * 5) * scale;
+      x += b ? r * (.75 + R(b, 3) * .35) : r;
+      puffs.push({ x, y: 0, r, z: 1 + mid + R(b, 4) * .5 });
+      x += r * .55;
     }
-    return arts;
+    const tops = 1 + Math.floor(R(2, 1) * (base - 1));
+    for (let t = 0; t < tops; t++) {
+      const under = puffs[Math.floor(R(t, 5) * base)];
+      const r = under.r * (.6 + R(t, 6) * .35);
+      puffs.push({ x: under.x + (R(t, 7) - .5) * under.r, y: -under.r * (.55 + R(t, 8) * .35), r, z: 3 + R(t, 9) });
+    }
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity;
+    for (const p of puffs) { x0 = Math.min(x0, p.x - p.r); x1 = Math.max(x1, p.x + p.r); y0 = Math.min(y0, p.y - p.r); }
+    const flat = Math.max(...puffs.filter(p => p.y === 0).map(p => p.r)) * .42; // flat base line
+    const w = Math.ceil(x1 - x0) + 2, h = Math.ceil(flat - y0) + 2;
+    for (const p of puffs) { p.x -= x0 - 1; p.y -= y0 - 1; }
+    return { puffs: puffs.sort((a, b) => a.z - b.z), w, h, base: h - 2 };
   }
-  const PERIOD_X = 1400, PERIOD_Y = 860, SLOTS = 12;
+  function paintCloud(shape, tones) {
+    const { puffs, w, h, base } = shape;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d');
+    // Which puff owns each pixel: the front-most one covering it.
+    const owner = new Int16Array(w * h).fill(-1);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (y > base) continue;
+      for (let i = puffs.length - 1; i >= 0; i--) {
+        const p = puffs[i], dx = x + .5 - p.x, dy = y + .5 - p.y;
+        if (dx * dx + dy * dy <= p.r * p.r) { owner[y * w + x] = i; break; }
+      }
+    }
+    const at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? -1 : owner[y * w + x];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = at(x, y);
+      if (i < 0) continue;
+      const p = puffs[i], nx = (x + .5 - p.x) / p.r, ny = (y + .5 - p.y) / p.r;
+      const light = -.55 * nx - .83 * ny, rr = Math.hypot(nx, ny); // top-left light
+      // A curved highlight along each puff's lit rim, shade on its underside.
+      let tone = 1;
+      if ((light > .2 && rr > .74) || (light > .78 && rr > .5)) tone = 0;
+      else if (ny > .3 && rr > .64 && light < .1) tone = 2;
+      // A pixel just under a higher puff sits in its crease. Puffs side by
+      // side on the base melt together with no seam.
+      for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [0, -2]]) {
+        const j = at(x + dx, y + dy);
+        if (j > i && puffs[j].y < p.y - 2) { tone = Math.max(tone, 2); break; }
+      }
+      if (y >= base - 1) tone = 3; // flat, shaded belly
+      else if (y >= base - 3 && tone < 2) tone = 2;
+      g.fillStyle = tones[tone]; g.fillRect(x, y, 1, 1);
+    }
+    return cv;
+  }
+  const cloudCache = new Map();
+  function cloudArtFor(seed, big) {
+    let art = cloudCache.get(seed);
+    if (art) return art;
+    const shape = cloudShape(seed, big);
+    art = { w: shape.w, h: shape.h };
+    for (const k in CLOUD_TONES) art[k] = paintCloud(shape, CLOUD_TONES[k]);
+    if (cloudCache.size > 48) cloudCache.delete(cloudCache.keys().next().value);
+    cloudCache.set(seed, art);
+    return art;
+  }
+  const PERIOD_X = 1700, PERIOD_Y = 1050, SLOTS = 10;
   // Calls back with every cloud on screen: art, position, ground position.
+  // Each repeat of the sky gets new clouds, so no two look alike.
   function eachCloud(v, t, fn) {
     const count = Math.round(amt.cloud * SLOTS);
     if (!count) return;
-    cloudArt = cloudArt || makeClouds();
     const z = v.z, cell = Math.max(v.PX, Math.round(2 * z / v.PX) * v.PX);
-    const lift = Math.round(150 * z / v.PX) * v.PX, vx0 = -v.cx / z, vx1 = (v.W - v.cx) / z, vy0 = -v.cy / z, vy1 = (v.H - v.cy) / z;
-    const speed = 6 + 10 * Math.abs(amt.slant);
+    const lift = Math.round(160 * z / v.PX) * v.PX, vx0 = -v.cx / z, vx1 = (v.W - v.cx) / z, vy0 = -v.cy / z, vy1 = (v.H - v.cy) / z;
+    const speed = 6 + 10 * Math.abs(amt.slant), maxW = 260, maxH = 110;
     for (let k = 0; k < count; k++) {
-      const art = cloudArt[k % cloudArt.length], w = art.w * cell, h = art.h * cell;
-      const bx = rnd(k, 21) * PERIOD_X + t * speed * (.8 + .4 * rnd(k, 22)) * (amt.slant < 0 ? -1 : 1), by = rnd(k, 23) * PERIOD_Y;
-      const nx0 = Math.ceil((vx0 - w / z - bx) / PERIOD_X), nx1 = Math.floor((vx1 + w / z - bx) / PERIOD_X);
-      const ny0 = Math.ceil((vy0 - h / z - by) / PERIOD_Y), ny1 = Math.floor((vy1 + (h + lift) / z - by) / PERIOD_Y);
+      // Jittered grid: spread out, never clumped.
+      const gx = k % 5, gy = Math.floor(k / 5);
+      const bx = (gx + .15 + rnd(k, 21) * .7) * PERIOD_X / 5 + t * speed * (.8 + .4 * rnd(k, 22)) * (amt.slant < 0 ? -1 : 1);
+      const by = (gy + .1 + rnd(k, 23) * .8) * PERIOD_Y / 2;
+      const nx0 = Math.ceil((vx0 - maxW * 2 - bx) / PERIOD_X), nx1 = Math.floor((vx1 + maxW * 2 - bx) / PERIOD_X);
+      const ny0 = Math.ceil((vy0 - maxH * 2 - by) / PERIOD_Y), ny1 = Math.floor((vy1 + maxH * 2 + lift / z - by) / PERIOD_Y);
       for (let nx = nx0; nx <= nx1; nx++) for (let ny = ny0; ny <= ny1; ny++) {
+        const seed = Math.floor(rnd(k, nx * 131 + 7, ny * 977 + 3) * 1e6) + 1;
+        const art = cloudArtFor(seed, amt.storm > .5 || rnd(seed, 3) > .7), w = art.w * cell, h = art.h * cell;
         const sx = Math.round((v.cx + (bx + nx * PERIOD_X) * z) / v.PX) * v.PX, sy = Math.round((v.cy + (by + ny * PERIOD_Y) * z) / v.PX) * v.PX;
+        if (sx > v.W || sx + w < -lift || sy - lift > v.H || sy + h < 0) continue;
         fn(art, sx, sy - lift, sx + Math.round(lift * .3 / v.PX) * v.PX, sy, w, h);
       }
     }
@@ -335,11 +381,12 @@
     c.globalAlpha = 1;
   }
   function drawClouds(c, v, t) {
-    const gloom = Math.min(1, Math.max(amt.gloom, v.dark * .75)), a = .9 * cloudNear(v.z);
+    const a = .95 * cloudNear(v.z), wet = Math.min(1, amt.gloom * 1.4), storm = amt.storm, night = Math.min(1, v.dark * 1.1);
     eachCloud(v, t, (art, x, y, gx, gy, w, h) => {
-      if (gloom < .98) { c.globalAlpha = a * (1 - gloom); c.drawImage(art.white, x, y, w, h); }
-      if (gloom > .02) { c.globalAlpha = a * gloom; c.drawImage(art.grey, x, y, w, h); }
-      if (v.dark > .02) { c.globalAlpha = a * Math.min(1, v.dark * 1.1); c.drawImage(art.night, x, y, w, h); }
+      c.globalAlpha = a; c.drawImage(art.fair, x, y, w, h);
+      if (wet > .02) { c.globalAlpha = a * wet; c.drawImage(art.rain, x, y, w, h); }
+      if (storm > .02) { c.globalAlpha = a * storm; c.drawImage(art.storm, x, y, w, h); }
+      if (night > .02) { c.globalAlpha = a * night; c.drawImage(art.night, x, y, w, h); }
     });
     c.globalAlpha = 1;
   }
@@ -509,7 +556,7 @@
 
   const api = {
     MODES, start, refresh, setMode, tick, draw, drawUmbrella, summary, iconKind, stormLights, walkPace,
-    wmo, brollyFrame, targets, brollySprite, STYLES, get style() { return style; }, labels: LABELS, amounts: amt,
+    wmo, brollyFrame, targets, brollySprite, cloudArtFor, CLOUD_TONES, STYLES, get style() { return style; }, labels: LABELS, amounts: amt,
     get mode() { return mode; }, get live() { return live; }, current,
     onThunder: null, onChange: null
   };
