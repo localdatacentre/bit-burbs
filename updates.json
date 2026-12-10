@@ -3,6 +3,29 @@
   "updates": [
     {
       "date": "2026-12-10",
+      "live": "2026-12-10T22:30:00+10:00",
+      "title": "Easy, Medium and Hard daily tasks",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Every day brings 4 Easy, 4 Medium and 2 Hard tasks. Easy pays 2 crate vouchers and 2 Dosh, Medium 3 and 4, and Hard 6 and 8 plus a wheel ticket."
+        },
+        {
+          "tag": "new",
+          "text": "Claim all 10 tasks for a Clear all 10 bonus: 14 crate vouchers and 5 Dosh."
+        },
+        {
+          "tag": "new",
+          "text": "New tasks that don't need empty land: open crates, spin the Lucky Wheel, keep every business selling, get BinLink bus visits and collect your login reward."
+        },
+        {
+          "tag": "balance",
+          "text": "A day holds at most 4 building tasks, so a full island still has plenty to do."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-10",
       "live": "2026-12-10T19:45:00+10:00",
       "title": "Daily reset moves to 6 am",
       "items": [

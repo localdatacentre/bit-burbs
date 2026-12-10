@@ -1540,6 +1540,42 @@ body #sheet #sheetBody .depot-orders .restock-primary.pixel-btn{min-height:38px!
 #sheetBody .restock-progress-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
 #sheetBody .restock-progress-line .bar{height:8px}
 #sheetBody .restock-progress-line button{min-width:98px}
+
+/* Daily task tiers: a small tag above each title. Easy green, Medium blue, Hard red. */
+body #sheet[data-view="tasks"] #sheetBody .task-tier {
+  display: inline-block; width: max-content; margin: 0 0 3px; padding: 1px 6px 0; border-radius: 2px;
+  font: 400 13px/1.15 'VT323', monospace; letter-spacing: .1em; text-transform: uppercase; color: #fff !important;
+  box-shadow: inset 0 -2px rgba(0, 0, 0, .22);
+}
+body #sheet[data-view="tasks"] #sheetBody .task-tier.tier-0 { background: #3e9b4f; }
+body #sheet[data-view="tasks"] #sheetBody .task-tier.tier-1 { background: #2f7fd8; }
+body #sheet[data-view="tasks"] #sheetBody .task-tier.tier-2 { background: #d4475f; }
+body #sheet[data-view="tasks"] #sheetBody .mission-objective .task-tier + b { display: block; }
+
+/* Clear-all bonus: one slim bar above the list that glows once all ten are claimed. */
+body #sheet[data-view="tasks"] #sheetBody .task-bonus {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0 0 8px; padding: 8px 10px; background: #1d3b52 !important;
+  border: 2px solid #3d6f93; border-radius: 3px; color: #fff;
+}
+body #sheet[data-view="tasks"] #sheetBody .task-bonus b { display: block; font: 400 18px/1.1 'VT323', monospace; color: #fff !important; }
+body #sheet[data-view="tasks"] #sheetBody .task-bonus small { display: block; font: 400 15px/1.1 'VT323', monospace; color: #b9d3e8 !important; }
+body #sheet[data-view="tasks"] #sheetBody .task-bonus > div:first-child { flex: 1 1 auto; min-width: 0; }
+body #sheet[data-view="tasks"] #sheetBody .task-bonus b { white-space: nowrap; }
+body #sheet[data-view="tasks"] #sheetBody .task-bonus .mission-rewards { display: flex !important; gap: 10px; width: auto !important; margin: 0; }
+body #sheet[data-view="tasks"] #sheetBody .task-bonus.is-ready { border-color: #ffd83d; box-shadow: 0 0 0 1px #7d5c00, 0 0 8px rgba(255, 196, 77, .25); }
+body #sheet[data-view="tasks"] #sheetBody .task-bonus.is-ready small { color: #ffe58a !important; }
+body #sheet[data-view="tasks"] #sheetBody .task-bonus.is-collected { opacity: .6; }
+body #sheet[data-view="tasks"] #sheetBody .task-bonus .collect-btn { width: auto; min-height: 0 !important; padding: 0 !important; }
+body #sheet[data-view="tasks"] #sheetBody .task-bonus .collect-btn::before,
+body #sheet[data-view="tasks"] #sheetBody .task-bonus .collect-btn::after { display: none !important; }
+body #sheet[data-view="tasks"] #sheetBody .task-bonus .collect-face {
+  display: inline-grid !important; place-items: center; box-sizing: border-box;
+  width: 74px; height: 20px; padding: 0 6px; border-radius: 3px !important;
+  font: 400 15px/1 'VT323', monospace; letter-spacing: .06em;
+  background: var(--bb-face) !important; border: 1px solid var(--bb-edge) !important;
+  box-shadow: inset 0 1px var(--bb-top), inset 0 -2px var(--bb-bottom) !important;
+}
 </style>
 <style>:root { --safe-top:0px; --safe-right:0px; --safe-bottom:0px; --safe-left:0px; }</style></head><body>
 <div class="exchange"><header><h1>Banksia Exchange</h1><small>BANKSIA BAY</small><div id="wallet"></div><a hidden class="city-close" href="./" aria-label="Back to city" title="Back to city">✕</a><div id="roomNotice" role="status" aria-atomic="true"></div></header><div id="exchangeAccount" class="small"></div><nav id="pageNav" aria-label="Crate rooms"></nav><main id="screen"></main><div id="modalRoot"></div></div><script>

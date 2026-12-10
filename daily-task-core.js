@@ -263,7 +263,7 @@ function sessionGoals(snapshot,at,events,player='',previous=[]) {
   return best;
 }
 // Daily tasks use local wall time. Economy and shop cycles keep their own clock.
-const LIVE_VERSION=9;
+const LIVE_VERSION=10;
 // Daily tasks and login rewards roll over at 6 am local time.
 const RESET_HOUR=6;
 function localDay(at){
@@ -278,43 +278,71 @@ function nextLocalReset(at){
   return reset.getTime();
 }
 
-const liveGroups=[
-  ['project','buildAny',[1,2,3],n=>n===1?'Place a building from the Build menu':'Place '+n+' buildings from the Build menu'],
-  ['roadwork','buildRoad',[1,2,3,4,5],n=>'Lay '+n+' road '+(n===1?'tile':'tiles')],
-  ['decoration','buildDecor',[1,2,3],n=>n===1?'Place something from Parks & Greenery':'Place '+n+' items from Parks & Greenery'],
-  ['upgrade','upgradeAny',[1,2,3],n=>n===1?'Upgrade a building':'Upgrade '+n+' different buildings'],
-  ['supplies','cityOrder',[1,2,3,4],n=>n===1?'Order stock for a business':'Order stock for '+n+' different businesses'],
-  ['rush','rushDelivery',[1,2],n=>n===1?'Rush a stock delivery':'Rush stock for 2 different businesses'],
-  ['sales','activeSales',[10,15,20],n=>'Earn '+n+' minutes of normal sales while playing'],
-  ['restore','restoreAny',[1,2,3],n=>n===1?'Place something from My Items':'Place '+n+' items from My Items'],
-  ['bonus','freeSpin',[1],()=>'Use a free Lucky Wheel spin'],
-  ['housing','buildHome',[1,2,3],n=>n===1?'Build a home':'Build '+n+' homes'],
-  ['business','buildBusiness',[1,2,3],n=>n===1?'Build a business':'Build '+n+' businesses'],
-  ['power','expandPower',[1,2],n=>n===1?'Build or upgrade a power source':'Build or upgrade 2 different power sources'],
-  ['water','expandWater',[1,2],n=>n===1?'Build or upgrade a water source':'Build or upgrade 2 different water sources'],
-  ['utilities','expandUtilities',[2],()=>'Build or upgrade both a power source and a water source']
+// Each live task has a tier: 0 Easy, 1 Medium, 2 Hard. Every board holds four Easy,
+// four Medium and two Hard tasks, one per family, and harder tasks pay more.
+const TIER_NAMES=['Easy','Medium','Hard'];
+const TIER_QUOTA=[4,4,2];
+const TIER_REWARDS=[
+  {crateVouchers:2,dosh:2,xp:10},
+  {crateVouchers:3,dosh:4,xp:20},
+  {crateVouchers:6,dosh:8,xp:40,wheelTickets:1}
 ];
-const LIVE_TEMPLATES=liveGroups.flatMap(([family,metric,targets,label])=>targets.map((target,i)=>{
-  const rank=Math.min(2,i);
-  return {id:'city-'+metric+'-'+target,family,metric,target,text:label(target),rank,ids:[],
-    difficulty:DIFFICULTIES[rank],reward:{crateVouchers:1,dosh:1,xp:XP[rank]}};
-}));
+// Clearing all ten tasks pays an Emerald crate's worth of vouchers plus Dosh.
+const CLEAR_BONUS={crateVouchers:14,dosh:5};
+// Families that need empty land. A board holds at most four, so a full island
+// still gets plenty to do.
+const BUILD_FAMILIES=['project','roadwork','decoration','housing','business','power','water','utilities'];
+const MAX_BUILD_TASKS=4;
+const plural=(n,one,many)=>n===1?one:many;
+const liveGroups=[
+  ['project','buildAny',[[1,0],[2,1],[3,2]],n=>n===1?'Place a building from the Build menu':'Place '+n+' buildings from the Build menu'],
+  ['roadwork','buildRoad',[[2,0],[4,0],[6,1]],n=>'Lay '+n+' road '+plural(n,'tile','tiles')],
+  ['decoration','buildDecor',[[1,0],[2,0],[3,1]],n=>n===1?'Place something from Parks & Greenery':'Place '+n+' items from Parks & Greenery'],
+  ['upgrade','upgradeAny',[[1,0],[2,1],[3,2]],n=>n===1?'Upgrade a building':'Upgrade '+n+' different buildings'],
+  ['supplies','cityOrder',[[1,0],[2,0],[3,1],[4,1]],n=>n===1?'Order stock for a business':'Order stock for '+n+' different businesses'],
+  ['rush','rushDelivery',[[1,0],[2,1]],n=>n===1?'Rush a stock delivery':'Rush stock for 2 different businesses'],
+  ['sales','activeSales',[[10,0],[20,1],[30,2]],n=>'Earn '+n+' minutes of normal sales while playing'],
+  ['restore','restoreAny',[[1,0],[2,1],[3,1]],n=>n===1?'Place something from My Items':'Place '+n+' items from My Items'],
+  ['wheel','freeSpin',[[1,0]],()=>'Use a free Lucky Wheel spin'],
+  ['wheel','spinWheel',[[3,1],[5,2]],n=>'Spin the Lucky Wheel '+n+' times'],
+  ['housing','buildHome',[[1,0],[2,1],[3,2]],n=>n===1?'Build a home':'Build '+n+' homes'],
+  ['business','buildBusiness',[[1,1],[2,2]],n=>n===1?'Build a business':'Build '+n+' businesses'],
+  ['power','expandPower',[[1,0],[2,1]],n=>n===1?'Build or upgrade a power source':'Build or upgrade 2 different power sources'],
+  ['water','expandWater',[[1,0],[2,1]],n=>n===1?'Build or upgrade a water source':'Build or upgrade 2 different water sources'],
+  ['utilities','expandUtilities',[[2,1]],()=>'Build or upgrade both a power source and a water source'],
+  // Tasks that never need empty land.
+  ['crates','openCrate',[[1,0],[3,1],[5,2]],n=>n===1?'Open a crate at the Banksia Exchange':'Open '+n+' crates at the Banksia Exchange'],
+  ['stocked','fullStock',[[5,0],[15,1],[30,2]],n=>'Keep every business selling for '+n+' minutes while playing'],
+  ['binlink','busVisit',[[3,1],[6,2]],n=>'Get '+n+' BinLink bus visits while playing'],
+  ['login','loginReward',[[1,0]],()=>'Collect today’s login reward']
+];
+const LIVE_UNITS={fullStock:'min'};
+const LIVE_TEMPLATES=liveGroups.flatMap(([family,metric,targets,label])=>targets.map(([target,rank])=>({
+  id:'city-'+metric+'-'+target,family,metric,target,text:label(target),rank,ids:[],
+  tier:TIER_NAMES[rank],unit:LIVE_UNITS[metric],difficulty:DIFFICULTIES[rank],reward:clone(TIER_REWARDS[rank])
+})));
 
+function applyLivePayouts(board){
+  for(const task of board.tasks){
+    if(task.archived||task.claimed)continue;
+    const rank=Math.max(0,Math.min(2,task.rank|0));
+    task.rank=rank;task.tier=TIER_NAMES[rank];
+    task.reward=clone(TIER_REWARDS[rank]);
+  }
+  return board;
+}
 // Families that read as the same job never share a board.
 const FAMILY_CONFLICTS={utilities:['power','water'],power:['utilities'],water:['utilities']};
 const clashes=(family,families)=>(FAMILY_CONFLICTS[family]||[]).some(f=>families.has(f));
-
-function applyLivePayouts(board){
-  let slot=0;
-  for(const task of board.tasks){
-    if(task.archived)continue;
-    slot++;
-    if(task.claimed)continue;
-    task.reward.crateVouchers=3;
-    task.reward.dosh=4;
-    if(slot===3||slot===8)task.reward.wheelTickets=1;
-  }
-  return board;
+function bonusReady(board){
+  if(board?.version!==LIVE_VERSION||board.bonusClaimed)return false;
+  const tasks=(board.tasks||[]).filter(t=>!t.archived);
+  return tasks.length===10&&tasks.every(t=>t.claimed);
+}
+function claimBonus(board,at){
+  if(!bonusReady(board)||board.day!==localDay(at))return null;
+  board.bonusClaimed=true;board.revision=(board.revision||0)+1;
+  return clone(CLEAR_BONUS);
 }
 
 // A daily profile is captured once; city growth cannot move today's targets.
@@ -334,8 +362,14 @@ function adaptiveTemplates(profile){
     }
     if(metric==='expandUtilities'&&count('level')<5)return [];
     if(metric==='freeSpin'&&profile.freeSpinAvailable===false)return [];
-    const max={buildAny:2+stage,buildRoad:3+stage,buildDecor:1+Math.min(2,stage),
-      buildHome:1+Math.min(2,stage),buildBusiness:1+Math.min(2,stage),
+    // New task types only appear when the city can finish them today.
+    if(metric==='spinWheel'&&!(count('spinsAvailable')>=t.target))return [];
+    if(metric==='openCrate'&&!(count('crateOpens')>=t.target))return [];
+    if(metric==='fullStock'&&!(count('sellingBusinesses')>=1))return [];
+    if(metric==='busVisit'&&!(count('stops')>=1))return [];
+    if(metric==='loginReward'&&profile.loginAvailable!==true)return [];
+    const max={buildAny:2+stage,buildRoad:4+2*Math.min(1,stage),buildDecor:2+Math.min(1,stage),
+      buildHome:1+Math.min(2,stage),buildBusiness:1+Math.min(1,stage),
       expandPower:1+Math.min(1,stage),expandWater:1+Math.min(1,stage)}[metric];
     if(max!==undefined&&t.target>max)return [];
     return [t];
@@ -363,7 +397,8 @@ function liveBoard(saved,at,player,profile){
   const day=localDay(at);
   if(saved?.day===day&&saved.tasks?.filter(t=>!t.archived).length===10){
     if(saved.version===LIVE_VERSION&&saved.status==='ready')return applyLivePayouts(saved);
-    if(saved.version>=5&&saved.version<LIVE_VERSION)return applyLivePayouts(reviseLiveBoard(saved,at,profile));
+    const untouched=saved.tasks.every(t=>t.archived||(!t.claimed&&!(t.progress>0)));
+    if(saved.version>=5&&saved.version<LIVE_VERSION&&!(untouched&&profile))return applyLivePayouts(reviseLiveBoard(saved,at,profile));
   }
   const oldCycle=saved&&saved.version<5&&saved.day===Core.cycle(at);
   const carried=oldCycle?(saved.tasks||[]).filter(t=>t.claimed||t.progress>=t.target)
@@ -375,18 +410,35 @@ function liveBoard(saved,at,player,profile){
   const alternatives=pool.filter(t=>t.id!==previous.get(t.family)||!pool.some(other=>other.family===t.family&&other.id!==t.id));
   const ranked=alternatives.map(t=>({t,score:rng()})).sort((a,b)=>a.score-b.score);
   const picked=[...carried],families=new Set();
-  for(const {t} of ranked){
-    if(families.has(t.family)||clashes(t.family,families))continue;
-    families.add(t.family);
+  let builds=0;
+  const take=t=>{
+    families.add(t.family);if(BUILD_FAMILIES.includes(t.family))builds++;
     picked.push({...clone(t),key:day+':fixed:'+t.family,assignedAt:at,progress:0,claimed:false});
+  };
+  const fits=t=>!families.has(t.family)&&!clashes(t.family,families)&&(builds<MAX_BUILD_TASKS||!BUILD_FAMILIES.includes(t.family));
+  // Hard first, so the scarce Hard variants get their families before Easy ones do.
+  for(const rank of [2,1,0]){
+    let wanted=TIER_QUOTA[rank];
+    for(const {t} of ranked){
+      if(!wanted||families.size===10)break;
+      if(t.rank===rank&&fits(t)){take(t);wanted--;}
+    }
+  }
+  // A small city may not have enough of one tier: fill with the easiest left.
+  for(const rank of [0,1,2])for(const {t} of ranked){
     if(families.size===10)break;
+    if(t.rank===rank&&fits(t))take(t);
+  }
+  // A brand-new city has little besides building to do: let more build tasks in.
+  for(const rank of [0,1,2])for(const {t} of ranked){
+    if(families.size===10)break;
+    if(t.rank===rank&&!families.has(t.family)&&!clashes(t.family,families))take(t);
   }
   for(const metric of fallbackMetrics){
     if(families.size===10)break;
     const t=LIVE_TEMPLATES.find(t=>t.metric===metric&&t.target===1);
     if(families.has(t.family))continue;
-    families.add(t.family);
-    picked.push({...clone(t),key:day+':fixed:'+t.family,assignedAt:at,progress:0,claimed:false});
+    take(t);
   }
   return applyLivePayouts({version:LIVE_VERSION,day,status:'ready',assignedAt:at,tasks:picked,profile:profile?clone(profile):null,
     receipts:oldCycle?saved.receipts||{}:{},revision:oldCycle?saved.revision||0:0});
@@ -405,7 +457,7 @@ function liveProgress(board,type,at,amount=1,subject=null){
     board.revision++;
   }
 }
-const dailyTaskAPI={LIVE_VERSION,RESET_HOUR,LIVE_TEMPLATES,adaptiveTemplates,localDay,nextLocalReset,liveBoard,liveProgress,sessionGoals,TEMPLATES,DIFFICULTIES,QUOTAS,snapshot,candidates,compatible,select,assign,progress,claim};
+const dailyTaskAPI={LIVE_VERSION,RESET_HOUR,TIER_NAMES,TIER_QUOTA,TIER_REWARDS,CLEAR_BONUS,BUILD_FAMILIES,bonusReady,claimBonus,LIVE_TEMPLATES,adaptiveTemplates,localDay,nextLocalReset,liveBoard,liveProgress,sessionGoals,TEMPLATES,DIFFICULTIES,QUOTAS,snapshot,candidates,compatible,select,assign,progress,claim};
 if(typeof module==='undefined')globalThis.DailyTasks=dailyTaskAPI;
 else module.exports=dailyTaskAPI;
 })();

@@ -22,9 +22,9 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas4">
 <link rel="preload" as="script" href="./economy-core.js?v=supply3">
-<link rel="preload" as="script" href="./daily-task-core.js?v=reset6am1">
+<link rel="preload" as="script" href="./daily-task-core.js?v=tiers1">
 <link rel="preload" as="script" href="./daily-task-session.js">
-<link rel="preload" as="style" href="./page-shell.css?v=reset6am1">
+<link rel="preload" as="style" href="./page-shell.css?v=tiers1">
 <style>
 /* Legacy renderer styles isolated; new design is in pocket-ui.css. */
 @layer legacy {
@@ -2868,7 +2868,7 @@ body,button,input,select,textarea{font-family:'VT323',monospace}
 #mgPanel .wheel-content > *{flex-shrink:0;max-width:100%}
 #mgPanel .mg-page-foot{flex:none;height:env(safe-area-inset-bottom,0px);background:var(--wheel-face)}
 </style>
-<link rel="stylesheet" href="./page-shell.css?v=reset6am1">
+<link rel="stylesheet" href="./page-shell.css?v=tiers1">
 <style>
 .city-exchange-room { position:fixed; inset:0; box-sizing:border-box; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); overflow:hidden; background:#171b28; }
 .city-exchange-room[data-room=shop] { background:#102b20; }
@@ -8774,7 +8774,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=reset6am1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=supply3"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=reset6am1"></script>
+<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=tiers1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=supply3"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=tiers1"></script>
 <script>
 (async () => {
 'use strict';
@@ -8806,6 +8806,7 @@ function labAccrue(to=now(),offline=false){
   const result=Core.settle(S,D.list,end,ECON,businessRates,{offline,school:D.schoolMultiplier||1});
   total+=result.coins;
   if(!offline&&!document.hidden&&result.coins>0)dailyAction('activeSales',result.coins,null,end-1);
+  if(!offline&&!document.hidden&&end>from&&allBusinessesSelling(end))dailyAction('fullStock',(end-from)/60000,null,end-1);
   if(result.minutes>0){Core.operation(S,result.minutes,result.onlineCoins,end-1,D.servicesOK);}
   const ticks=Math.floor(end/interval)-Math.floor(from/interval);
   const arrivals=Math.min(room,ticks*3);
@@ -8814,6 +8815,11 @@ function labAccrue(to=now(),offline=false){
   }
  }
  S.cash+=total;return total;
+}
+// Every connected business still has stock on its shelves.
+function allBusinessesSelling(at){
+ const open=D.list.filter(b=>ECON[b.t.id]&&b.ok&&b.pow&&b.wat);
+ return open.length>0&&open.every(b=>(b.t.pr?.[0]?.s||0)>=at);
 }
 function labTouch(kind){
  if(!S)return;labAccrue(now(),document.hidden);const e=labState();
@@ -8836,8 +8842,14 @@ function dailyCityProfile(){
   if(remainingDosh<cost)break;
   remainingDosh-=cost;affordableRushes++;
  }
+ const freeSpin=(S.wheelT||0)+WHEEL_CD<Daily.nextLocalReset(now());
  return {level:S.level||1,businesses:businesses.length,cpm,affordableRushes,
-  freeSpinAvailable:(S.wheelT||0)+WHEEL_CD<Daily.nextLocalReset(now()),
+  freeSpinAvailable:freeSpin,spinsAvailable:(S.tickets||0)+(freeSpin?1:0),
+  // The cheapest crate costs 2 vouchers.
+  crateOpens:Math.floor(((window.BBProjectedCrateWallet?.(S)??S).crateVouchers||0)/2),
+  sellingBusinesses:businesses.filter(b=>b.ok&&b.pow&&b.wat).length,
+  stops:D.list.filter(b=>b.d.type==='transport').length,
+  loginAvailable:loginRewardState().available,
   stored:(S.storedBuildings||[]).length+Object.values(S.shopItems||{}).reduce((n,v)=>n+(Number(v)||0),0),
   upgradable:D.list.filter(b=>canUp(b.d)&&(b.t.lvl||1)<5).length};
 }
@@ -8870,6 +8882,15 @@ function labDailyClaim(key){
  S.restockVouchers=(S.restockVouchers||0)+(reward.restockVouchers||0);
  S.tickets=(S.tickets||0)+(reward.wheelTickets||0);
  labAward(reward.xp);
+ changed();save();renderSheet(true);
+}
+function labDailyBonus(){
+ labSyncTasks();
+ const reward=Daily.claimBonus(S.dailyGenerated,now());
+ if(!reward)return;
+ S.crateVouchers=(S.crateVouchers||0)+reward.crateVouchers;
+ S.stars=(S.stars||0)+reward.dosh;
+ snd('rare');toast('All 10 cleared! '+reward.crateVouchers+' crate vouchers + '+reward.dosh+' Dosh');
  changed();save();renderSheet(true);
 }
 function migrateSizeCatalogue(){
@@ -12156,6 +12177,7 @@ function serviceBuses(dt){
     if(elapsed>=stopInterval){
       const visits=Math.floor(elapsed/stopInterval);
       elapsed%=stopInterval;t.visits=(t.visits||0)+visits;
+      if(!document.hidden)dailyAction('busVisit',visits);
       for(let visit=0;visit<visits;visit++){
       }
       dropPassengers(stop);changed();
@@ -13849,7 +13871,7 @@ function menuNotifications(city, context) {
   state.snapshot=current;
   return {
     wheel:!!state.wheel,crates:!!state.crates,bag:false,
-    tasks:context.loginAvailable||(city.dailyGenerated?.tasks||[]).some(t=>!t.claimed&&(t.archived||t.progress>=t.target)),
+    tasks:context.loginAvailable||globalThis.DailyTasks?.bonusReady?.(city.dailyGenerated)||(city.dailyGenerated?.tasks||[]).some(t=>!t.claimed&&(t.archived||t.progress>=t.target)),
     shop:!!context.freeShopAvailable
   };
 }
@@ -14604,6 +14626,7 @@ function claimLoginReward(){
   if(!available)return;
   const rewards=LOGIN_REWARDS[index].map(grant);
   S.loginRewards={day,next:(index+1)%LOGIN_REWARDS.length};
+  dailyAction('loginReward');
   changed();save();renderSheet(true);
   snd(index===LOGIN_REWARDS.length-1?'rare':'coins');
   toast(rewards.join(' + '));
@@ -14662,7 +14685,10 @@ function tasksHTML() {
   const title=t=>String(t.text||'City task').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
   // Ready tasks rise to the top; collected ones sink to the bottom as a thin line.
   const stage=t=>t.claimed?2:t.progress>=t.target?0:1;
-  const ordered=tasks.map((t,i)=>({t,i})).sort((a,b)=>stage(a.t)-stage(b.t)||a.i-b.i).map(x=>x.t);
+  // Within each stage, Easy tasks come first and Hard tasks last.
+  const ordered=tasks.map((t,i)=>({t,i})).sort((a,b)=>stage(a.t)-stage(b.t)||(a.t.rank|0)-(b.t.rank|0)||a.i-b.i).map(x=>x.t);
+  const tierTag=t=>{const r=Math.max(0,Math.min(2,t.rank|0));return `<span class="task-tier tier-${r}">${Daily.TIER_NAMES[r]}</span>`;};
+  const count=(t,n)=>t.unit==='min'?Math.floor(n)+' min':fmt(n);
   const icon=(kind,label,n)=>`<span class="mission-reward" title="${label}"><canvas data-icon="${kind}" width="28" height="28" role="img" aria-label="${label}"></canvas>${n}</span>`;
   const rows=ordered.map(t=>{
     const ready=!t.claimed&&t.progress>=t.target;
@@ -14673,7 +14699,7 @@ function tasksHTML() {
     </article>`;
     return `
     <article class="mission-row${ready?' is-ready':''}" data-task="${t.key}">
-      <div class="mission-objective"><b>${title(t)}</b><small>${ready?'Ready to collect':fmt(t.progress)+' / '+fmt(t.target)}</small>${dailyTaskProgress({p:t.progress,n:t.target})}</div>
+      <div class="mission-objective">${tierTag(t)}<b>${title(t)}</b><small>${ready?'Ready to collect':count(t,t.progress)+' / '+count(t,t.target)}</small>${dailyTaskProgress({p:t.progress,n:t.target})}</div>
       <div class="mission-payout">
         <div class="mission-rewards">
           ${icon('crateVoucher','Crate vouchers',t.reward.crateVouchers)}
@@ -14684,7 +14710,12 @@ function tasksHTML() {
         ${ready?collectButton('dclaim',true,false,t.key):''}
       </div>
     </article>`;}).join('');
-  return `<div class="mission-board">${loginRewardsHTML(resetTime)}<div class="mission-summary"><div>${complete}/${tasks.length} claimed<small>${new Date(daily.day+'T12:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'})} · Resets at ${resetTime}</small></div></div>
+  const bonusReward=Daily.CLEAR_BONUS;
+  const bonus=daily.version===Daily.LIVE_VERSION&&tasks.length===10?`<section class="task-bonus${daily.bonusClaimed?' is-collected':Daily.bonusReady(daily)?' is-ready':''}">
+    <div><b>Clear all 10 bonus</b><small>${daily.bonusClaimed?'Collected':Daily.bonusReady(daily)?'Ready to collect':complete+' / 10 claimed'}</small></div>
+    <div class="mission-rewards">${icon('crateVoucher','Crate vouchers',bonusReward.crateVouchers)}${icon('dosh','Dosh',bonusReward.dosh)}</div>
+    ${daily.bonusClaimed||Daily.bonusReady(daily)?collectButton('dbonus',true,!!daily.bonusClaimed):''}</section>`:'';
+  return `<div class="mission-board">${loginRewardsHTML(resetTime)}<div class="mission-summary"><div>${complete}/${tasks.length} claimed<small>${new Date(daily.day+'T12:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'})} · Resets at ${resetTime}</small></div></div>${bonus}
     <div class="mission-list">${rows||'<p>No tasks available.</p>'}</div>${previousRewards}</div>`;
 }
 const FPS_DISPLAY_SETTING="bit-burbs:show-fps";
@@ -14861,6 +14892,7 @@ sheetEl.addEventListener('click', e => {
     snd('toggle');renderSheet(true);return;
   }
   else if (a === 'loginReward') claimLoginReward();
+  else if (a === 'dbonus') labDailyBonus();
   else if (a === 'loginSave') saveLoginStreak();
   else if (a === 'dclaim') {
     const key=b.dataset.k;
@@ -14993,6 +15025,7 @@ async function requestRoom(session,action,command){
       if(receipt?.baseRevision===baseRevision&&receipt.revision&&roomCityFields.every(key=>Object.hasOwn(receipt.fields||{},key))){
         applyRoomSettlement(receipt.fields,receipt.revision);
       }else await reconcileRoomCity(signal);
+      if(command.action==='open'){dailyAction('openCrate',Math.max(1,Math.floor(Number(command.count))||1));changed();}
     }
     if(session===cityRoom&&session.visit===visit)recordRoomReply(action,data);
     return roomReply(data);
@@ -15533,6 +15566,7 @@ function spin() {
   else if (at - S.wheelT >= WHEEL_CD) { S.wheelT = at; dailyAction('freeSpin'); }
   else if (S.tickets > 0) S.tickets--;
   else { snd('error'); toast('Your next free spin is available after the cooldown.'); return; }
+  dailyAction('spinWheel');
   const prize = drawWheelPrize(Math.random(), pool);
   const from = ((S.wheelAng || 0) % TAU + TAU) % TAU;
   // Leave enough room on either side for the pointer's settling motion.
@@ -16030,7 +16064,7 @@ const INFO = {
   crates: ['Banksia Exchange', ['Spend crate vouchers on Silver, Gold, Emerald, Ruby or Diamond crates.', 'Purchased crates go into storage. Open one or three of the same tier for one reward per crate.', 'Diamond crates have a 2% chance of a 1,000 Dosh jackpot.', 'The Exchange saves each reward before the reel starts. You can skip the reel or return after a reload.']],
   get market() { return ['Dosh Shop', [`Four offers refresh daily at ${localDailyResetTime()}.`, 'Each offer can be claimed once per day.', 'Rewards go straight to your city.']]; },
   build: ['Building', ['Everything needs a road next to it.', 'Most buildings need power and water too: build a Wind Turbine and a Water Tower.', 'Shops need workers, so build homes to bring people in.', 'Tap any building to upgrade it. Levels 4 and 5 need Deeds.']],
-  get tasks() { return ['Tasks', [`Targets match your city when assigned and stay fixed for the day. New tasks refresh at ${cityClockFormat.format(Daily.nextLocalReset(now()))}.`, 'Each task pays 3 crate vouchers, 4 Dosh and XP. Two tasks also award a wheel ticket.', 'Claim a login reward each day to keep your streak.']]; },
+  get tasks() { return ['Tasks', [`Targets match your city when assigned and stay fixed for the day. New tasks refresh at ${cityClockFormat.format(Daily.nextLocalReset(now()))}.`, 'Every day brings 4 Easy, 4 Medium and 2 Hard tasks. Harder tasks pay more, and Hard tasks also give a wheel ticket.', 'Claim all 10 for a bonus of 14 crate vouchers and 5 Dosh.', 'Claim a login reward each day to keep your streak.']]; },
   hall: ['Town Hall', ['Expand your land here once you reach the right level.', 'Expanding costs Coins and Deeds.', 'Power and water demand are shown as a percentage of supply. At 100%, every unit of supply is needed.', 'Workers come from homes, and businesses need them to run.']]
 };
 function showFoundingPrompt() {

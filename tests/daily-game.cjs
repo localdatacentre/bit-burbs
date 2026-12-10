@@ -22,6 +22,7 @@ const now=()=>time, labState=()=>S.economyLab, username='fixture';
 const WHEEL_CD=43200000, BUILD_TABS=[], cityDecorationIds=new Set();
 const nextDailyReset=at=>Date.parse(Core.cycle(at)+'T08:00:00Z')+86400000;
 const bizCpm=()=>10;
+const loginRewardState=()=>({available:true});
 const canUp=()=>false, modelReady=()=>false, costOf=()=>1, isStop=()=>false; DEFS.hall={lvl:1};
 
 const labAward=n=>Core.award(S,n),changed=()=>{},renderSheet=()=>{};
@@ -29,7 +30,7 @@ const save=()=>{saved=JSON.stringify(S)};
 `+html.slice(html.indexOf('const Daily = window.DailyTasks;'),html.indexOf('function economyMigrate')),context);
 const run = code => vm.runInContext(code,context);
 run('labSyncTasks()');
-assert.equal(run('S.dailyGenerated.version'),9);
+assert.equal(run('S.dailyGenerated.version'),10);
 assert.equal(run('S.dailyGenerated.tasks.length'),10);
 assert(run("S.dailyGenerated.tasks.every(t=>t.id.startsWith('city-')&&!t.ids.length)"));
 const keys = run('JSON.stringify(S.dailyGenerated.tasks.map(t=>t.key))');
@@ -50,9 +51,10 @@ run("dailyAction('freeSpin')");
 assert(run("S.dailyGenerated.tasks.filter(t=>t.metric==='freeSpin').every(t=>t.progress===1)"));
 const completed=run('S.dailyGenerated.tasks.filter(t=>t.progress>=t.target).length');
 if(!completed)run('dailyAction(S.dailyGenerated.tasks[0].metric,S.dailyGenerated.tasks[0].target)');
-const claimable=run('S.dailyGenerated.tasks.filter(t=>t.progress>=t.target).length');
+const claimable=run('S.dailyGenerated.tasks.filter(t=>t.progress>=t.target).reduce((n,t)=>n+t.reward.crateVouchers,0)');
+assert(claimable>0);
 run('for(const task of S.dailyGenerated.tasks)labDailyClaim(task.key)');
-assert.equal(run('S.crateVouchers'),3*claimable);
+assert.equal(run('S.crateVouchers'),claimable);
 const before = context.saved;
 run('S=JSON.parse(saved);labDailyClaim(S.dailyGenerated.tasks.find(t=>t.claimed).key)');
 assert.equal(context.saved,before);
@@ -66,7 +68,18 @@ assert(Daily.LIVE_TEMPLATES.length>=36);
 assert.equal(new Set(Daily.LIVE_TEMPLATES.map(t=>t.id)).size,Daily.LIVE_TEMPLATES.length);
 const fresh=Daily.liveBoard(null,at,'fixture');
 assert.equal(fresh.tasks.reduce((sum,t)=>sum+(t.reward.wheelTickets||0),0),2);
-assert(fresh.tasks.every(t=>t.reward.crateVouchers===3&&t.reward.dosh===4));
+// Four Easy, four Medium and two Hard tasks, each paid by its tier.
+assert.deepEqual([0,1,2].map(rank=>fresh.tasks.filter(t=>t.rank===rank).length),Daily.TIER_QUOTA);
+assert(fresh.tasks.every(t=>JSON.stringify(t.reward)===JSON.stringify(Daily.TIER_REWARDS[t.rank])&&t.tier===Daily.TIER_NAMES[t.rank]));
+assert(fresh.tasks.filter(t=>Daily.BUILD_FAMILIES.includes(t.family)).length<=4);
+// Clearing all ten unlocks the bonus once.
+const cleared=structuredClone(fresh);
+assert.equal(Daily.bonusReady(cleared),false);
+for(const t of cleared.tasks){t.progress=t.target;t.claimed=true;}
+assert.equal(Daily.bonusReady(cleared),true);
+assert.deepEqual(Daily.claimBonus(cleared,at),Daily.CLEAR_BONUS);
+assert.equal(Daily.claimBonus(cleared,at),null);
+assert.equal(Daily.bonusReady(cleared),false);
 const active=board=>board.tasks.filter(t=>!t.archived);
 assert.equal(active(fresh).length,10);
 assert.equal(new Set(active(fresh).map(t=>t.family)).size,10);
@@ -123,7 +136,7 @@ assert.equal(board.tasks[0].progress,2);
 console.log('PASS: active objectives, ten unique families, saved-board migration and distinct buildings');
 
 const trading = profile=>Daily.adaptiveTemplates(profile).filter(t=>t.metric==='activeSales');
-assert.deepEqual(trading({cpm:6000}).map(t=>t.target),[60000,90000,120000]);
+assert.deepEqual(trading({cpm:6000}).map(t=>t.target),[60000,120000,180000]);
 assert.equal(trading({cpm:0}).length,0);
 assert.deepEqual(Daily.adaptiveTemplates({affordableRushes:1}).filter(t=>t.metric==='rushDelivery').map(t=>t.target),[1]);
 
@@ -151,3 +164,27 @@ assert.equal(run('S.dailyGenerated.tasks[1].progress'),0);
 run('rushDelivery(tile,tile.pr[0],0,now());rushDelivery(tile,tile.pr[0],0,now())');
 assert.equal(run('S.dailyGenerated.tasks[1].progress'),1);
 console.log('PASS: city-scaled sales, foreground-only credit, and distinct paid rushes');
+
+// New task types only appear when the city can finish them today.
+const metricsFor=profile=>new Set(Daily.adaptiveTemplates(profile).map(t=>t.metric));
+const landFree=['spinWheel','openCrate','fullStock','busVisit','loginReward'];
+const bare=metricsFor({level:30});
+assert(landFree.every(metric=>!bare.has(metric)));
+const able=metricsFor({level:30,spinsAvailable:5,crateOpens:5,sellingBusinesses:1,stops:1,loginAvailable:true});
+assert(landFree.every(metric=>able.has(metric)));
+assert.deepEqual(Daily.adaptiveTemplates({spinsAvailable:3}).filter(t=>t.metric==='spinWheel').map(t=>t.target),[3]);
+assert.deepEqual(Daily.adaptiveTemplates({crateOpens:1}).filter(t=>t.metric==='openCrate').map(t=>t.target),[1]);
+// Keeping every business selling only counts in the foreground, and stops when shelves empty.
+run(`S.dailyGenerated.tasks=[{metric:'fullStock',target:5,progress:0,assignedAt:now()}];
+tile.pr[0]={s:now()+10*60000,o:0};S.economyLab.settled=now();S.economyLab.lastAction=now();`);
+context.time+=60000;
+run('labAccrue(now(),false)');
+assert(Math.abs(run('S.dailyGenerated.tasks[0].progress')-1)<1e-9);
+context.time+=60000;
+run('S.economyLab.lastAction=now();labAccrue(now(),true)');
+assert(Math.abs(run('S.dailyGenerated.tasks[0].progress')-1)<1e-9);
+run('tile.pr[0]={s:now()-1,o:0};S.economyLab.lastAction=now()');
+context.time+=60000;
+run('labAccrue(now(),false)');
+assert(Math.abs(run('S.dailyGenerated.tasks[0].progress')-1)<1e-9);
+console.log('PASS: land-free task gating and foreground full-stock minutes');

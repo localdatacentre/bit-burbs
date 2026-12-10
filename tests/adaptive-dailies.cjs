@@ -28,11 +28,11 @@ for(const profile of profiles)for(let player=0;player<20;player++){
   if(old)assert.notDeepEqual(board.tasks.map(t=>t.id),old.tasks.map(t=>t.id));
  }
 }
-// Check the actual, rounded 10/15/20-minute active-sales targets for each city.
+// Check the actual, rounded 10/20/30-minute active-sales targets for each city.
 const salesTargets=profile=>Daily.adaptiveTemplates(profile).filter(t=>t.metric==='activeSales').map(t=>t.target);
 assert.deepEqual(salesTargets(profiles[0]),[]);
-assert.deepEqual(salesTargets(profiles[1]),[125,175,250]);
-assert.deepEqual(salesTargets(profiles[2]),[95000,142500,190000]);
+assert.deepEqual(salesTargets(profiles[1]),[125,250,350]);
+assert.deepEqual(salesTargets(profiles[2]),[95000,190000,285000]);
 const salesBoard=Daily.liveBoard(null,reset,'player-0',profiles[2]);
 const sale=salesBoard.tasks.find(t=>t.metric==='activeSales');
 assert(sale,'fixture includes an active-sales task');
