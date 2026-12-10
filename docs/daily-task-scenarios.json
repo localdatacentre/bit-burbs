@@ -3,50 +3,40 @@
   "profiles": {
     "oneBusiness": {
       "status": "blocked",
-      "count": 3,
+      "count": 2,
       "upperBound": 8,
-      "candidates": 66,
+      "candidates": 42,
       "searchExhausted": false,
       "tasks": [
         {
-          "template": "29",
-          "difficulty": "challenging",
-          "metric": "suppliedHomeMinutes",
+          "template": "31",
+          "difficulty": "standard",
+          "metric": "waterMinutes",
           "scope": [
-            "home-1"
+            "bakery-0"
           ],
-          "target": 90,
-          "estimatedMinutes": 90
+          "target": 35,
+          "estimatedMinutes": 35
         },
         {
-          "template": "25",
-          "difficulty": "challenging",
+          "template": "26",
+          "difficulty": "standard",
           "metric": "staffedMinutes",
           "scope": [
             "bakery-0"
           ],
-          "target": 90,
-          "estimatedMinutes": 90
-        },
-        {
-          "template": "07",
-          "difficulty": "challenging",
-          "metric": "sellingMinutes",
-          "scope": [
-            "bakery-0"
-          ],
-          "target": 90,
-          "estimatedMinutes": 93
+          "target": 35,
+          "estimatedMinutes": 35
         }
       ],
       "simulation": {
         "taskCount": 4,
         "completeAtMinute": 90,
-        "coinsAfterSession": 102830,
+        "coinsAfterSession": 102057,
         "dailyRewards": {
           "crateVouchers": 4,
           "dosh": 4,
-          "xp": 80
+          "xp": 60
         }
       }
     },
@@ -63,92 +53,61 @@
       "status": "ready",
       "count": 10,
       "upperBound": 10,
-      "candidates": 171,
+      "candidates": 125,
       "searchExhausted": false,
       "tasks": [
         {
-          "template": "08",
+          "template": "29",
           "difficulty": "challenging",
-          "metric": "sellingMinutes",
+          "metric": "suppliedHomeMinutes",
           "scope": [
-            "workshop-2"
+            "home-1"
           ],
           "target": 90,
-          "estimatedMinutes": 95
+          "estimatedMinutes": 90
         },
         {
-          "template": "08",
+          "template": "26",
           "difficulty": "challenging",
-          "metric": "sellingMinutes",
-          "scope": [
-            "bakery-0"
-          ],
-          "target": 90,
-          "estimatedMinutes": 93
-        },
-        {
-          "template": "30",
-          "difficulty": "challenging",
-          "metric": "powerMinutes",
+          "metric": "staffedMinutes",
           "scope": [
             "bakery-0",
-            "books-3",
             "coffee-1",
-            "grocery-4",
             "workshop-2"
           ],
           "target": 90,
           "estimatedMinutes": 90
         },
         {
-          "template": "20",
-          "difficulty": "standard",
-          "metric": "delivery",
-          "scope": [
-            "grocery-4"
-          ],
-          "target": 1,
-          "estimatedMinutes": 35
-        },
-        {
-          "template": "24",
-          "difficulty": "standard",
-          "metric": "sellingMinutes",
-          "scope": [
-            "grocery-4"
-          ],
-          "target": 35,
-          "estimatedMinutes": 40
-        },
-        {
-          "template": "36",
-          "difficulty": "straightforward",
+          "template": "33",
+          "difficulty": "challenging",
           "metric": "visits",
           "scope": [
             "stop-1"
           ],
-          "target": 2,
-          "estimatedMinutes": 20
+          "target": 6,
+          "estimatedMinutes": 60
         },
         {
           "template": "04",
-          "difficulty": "straightforward",
+          "difficulty": "standard",
           "metric": "sales",
+          "scope": [
+            "books-3",
+            "grocery-4"
+          ],
+          "target": 2996,
+          "estimatedMinutes": 59.00257025860307
+        },
+        {
+          "template": "19",
+          "difficulty": "standard",
+          "metric": "delivery",
           "scope": [
             "books-3"
           ],
-          "target": 862,
-          "estimatedMinutes": 19.996404358844988
-        },
-        {
-          "template": "12",
-          "difficulty": "straightforward",
-          "metric": "sellingMinutes",
-          "scope": [
-            "coffee-1"
-          ],
-          "target": 12,
-          "estimatedMinutes": 12
+          "target": 1,
+          "estimatedMinutes": 35
         },
         {
           "template": "16",
@@ -158,23 +117,53 @@
             "coffee-1"
           ],
           "target": 1,
-          "estimatedMinutes": 35
+          "estimatedMinutes": 28
         },
         {
-          "template": "16",
+          "template": "08",
           "difficulty": "standard",
+          "metric": "sellingMinutes",
+          "scope": [
+            "coffee-1"
+          ],
+          "target": 35,
+          "estimatedMinutes": 42
+        },
+        {
+          "template": "13",
+          "difficulty": "straightforward",
           "metric": "order",
           "scope": [
             "bakery-0"
           ],
           "target": 1,
-          "estimatedMinutes": 33
+          "estimatedMinutes": 20
+        },
+        {
+          "template": "19",
+          "difficulty": "straightforward",
+          "metric": "delivery",
+          "scope": [
+            "workshop-2"
+          ],
+          "target": 1,
+          "estimatedMinutes": 24
+        },
+        {
+          "template": "07",
+          "difficulty": "straightforward",
+          "metric": "sellingMinutes",
+          "scope": [
+            "workshop-2"
+          ],
+          "target": 15,
+          "estimatedMinutes": 15
         }
       ],
       "simulation": {
         "taskCount": 10,
         "completeAtMinute": 90,
-        "coinsAfterSession": 122045,
+        "coinsAfterSession": 113161,
         "dailyRewards": {
           "crateVouchers": 10,
           "dosh": 10,
@@ -183,110 +172,10 @@
       }
     },
     "fullyStockedLate": {
-      "status": "blocked",
-      "count": 8,
-      "upperBound": 8,
-      "candidates": 367,
-      "searchExhausted": false,
-      "tasks": [
-        {
-          "template": "24",
-          "difficulty": "challenging",
-          "metric": "sellingMinutes",
-          "scope": [
-            "school-13"
-          ],
-          "target": 90,
-          "estimatedMinutes": 90
-        },
-        {
-          "template": "08",
-          "difficulty": "challenging",
-          "metric": "sellingMinutes",
-          "scope": [
-            "warehouse-15"
-          ],
-          "target": 90,
-          "estimatedMinutes": 90
-        },
-        {
-          "template": "24",
-          "difficulty": "challenging",
-          "metric": "sellingMinutes",
-          "scope": [
-            "fishchips-21"
-          ],
-          "target": 90,
-          "estimatedMinutes": 90
-        },
-        {
-          "template": "08",
-          "difficulty": "standard",
-          "metric": "sellingMinutes",
-          "scope": [
-            "record-19"
-          ],
-          "target": 35,
-          "estimatedMinutes": 35
-        },
-        {
-          "template": "04",
-          "difficulty": "standard",
-          "metric": "sales",
-          "scope": [
-            "coffee-2"
-          ],
-          "target": 1521,
-          "estimatedMinutes": 39.988169180715765
-        },
-        {
-          "template": "10",
-          "difficulty": "standard",
-          "metric": "sellingMinutes",
-          "scope": [
-            "bakery-1",
-            "red-ibis-0"
-          ],
-          "target": 36,
-          "estimatedMinutes": 36
-        },
-        {
-          "template": "35",
-          "difficulty": "standard",
-          "metric": "visits",
-          "scope": [
-            "stop-1"
-          ],
-          "target": 4,
-          "estimatedMinutes": 40
-        },
-        {
-          "template": "12",
-          "difficulty": "straightforward",
-          "metric": "sellingMinutes",
-          "scope": [
-            "police-10"
-          ],
-          "target": 12,
-          "estimatedMinutes": 12
-        }
-      ],
-      "simulation": {
-        "taskCount": 8,
-        "completeAtMinute": 90,
-        "coinsAfterSession": 609183,
-        "dailyRewards": {
-          "crateVouchers": 8,
-          "dosh": 8,
-          "xp": 160
-        }
-      }
-    },
-    "withoutBinLink": {
       "status": "ready",
       "count": 10,
       "upperBound": 10,
-      "candidates": 162,
+      "candidates": 427,
       "searchExhausted": false,
       "tasks": [
         {
@@ -294,114 +183,151 @@
           "difficulty": "challenging",
           "metric": "sellingMinutes",
           "scope": [
-            "workshop-2"
+            "warehouse-14"
           ],
           "target": 90,
-          "estimatedMinutes": 95
+          "estimatedMinutes": 108
         },
         {
           "template": "08",
           "difficulty": "challenging",
           "metric": "sellingMinutes",
           "scope": [
-            "bakery-0"
+            "factory-9"
           ],
           "target": 90,
-          "estimatedMinutes": 93
+          "estimatedMinutes": 106
         },
         {
-          "template": "30",
+          "template": "04",
           "difficulty": "challenging",
-          "metric": "powerMinutes",
+          "metric": "sales",
           "scope": [
-            "bakery-0",
-            "books-3",
-            "coffee-1",
-            "grocery-4",
-            "workshop-2"
+            "hardware-6"
           ],
-          "target": 90,
-          "estimatedMinutes": 90
+          "target": 16200,
+          "estimatedMinutes": 74
         },
         {
           "template": "20",
           "difficulty": "standard",
           "metric": "delivery",
           "scope": [
-            "grocery-4"
+            "gas-13"
           ],
           "target": 1,
-          "estimatedMinutes": 35
+          "estimatedMinutes": 57
         },
         {
           "template": "24",
           "difficulty": "standard",
           "metric": "sellingMinutes",
           "scope": [
-            "grocery-4"
+            "grocery-3"
           ],
           "target": 35,
-          "estimatedMinutes": 40
+          "estimatedMinutes": 45
         },
         {
-          "template": "04",
-          "difficulty": "straightforward",
-          "metric": "sales",
+          "template": "20",
+          "difficulty": "standard",
+          "metric": "delivery",
           "scope": [
-            "books-3"
+            "space-21"
           ],
-          "target": 862,
-          "estimatedMinutes": 19.996404358844988
+          "target": 1,
+          "estimatedMinutes": 80
+        },
+        {
+          "template": "24",
+          "difficulty": "standard",
+          "metric": "sellingMinutes",
+          "scope": [
+            "gas-13"
+          ],
+          "target": 35,
+          "estimatedMinutes": 35
+        },
+        {
+          "template": "16",
+          "difficulty": "straightforward",
+          "metric": "order",
+          "scope": [
+            "red-ibis-0"
+          ],
+          "target": 1,
+          "estimatedMinutes": 51
+        },
+        {
+          "template": "16",
+          "difficulty": "straightforward",
+          "metric": "order",
+          "scope": [
+            "skyscraper-15"
+          ],
+          "target": 1,
+          "estimatedMinutes": 79
         },
         {
           "template": "12",
           "difficulty": "straightforward",
           "metric": "sellingMinutes",
           "scope": [
-            "coffee-1"
+            "sundrop-17"
           ],
-          "target": 12,
-          "estimatedMinutes": 12
-        },
-        {
-          "template": "16",
-          "difficulty": "straightforward",
-          "metric": "order",
-          "scope": [
-            "coffee-1"
-          ],
-          "target": 1,
-          "estimatedMinutes": 35
-        },
-        {
-          "template": "16",
-          "difficulty": "standard",
-          "metric": "order",
-          "scope": [
-            "bakery-0"
-          ],
-          "target": 1,
-          "estimatedMinutes": 33
-        },
-        {
-          "template": "19",
-          "difficulty": "standard",
-          "metric": "delivery",
-          "scope": [
-            "workshop-2"
-          ],
-          "target": 1,
-          "estimatedMinutes": 35
+          "target": 4.4,
+          "estimatedMinutes": 4.4
         }
       ],
       "simulation": {
         "taskCount": 10,
-        "completeAtMinute": 95,
-        "coinsAfterSession": 122045,
+        "completeAtMinute": 90,
+        "coinsAfterSession": 465824,
         "dailyRewards": {
           "crateVouchers": 10,
           "dosh": 10,
           "xp": 200
+        }
+      }
+    },
+    "withoutBinLink": {
+      "status": "blocked",
+      "count": 2,
+      "upperBound": 10,
+      "candidates": 116,
+      "searchExhausted": false,
+      "tasks": [
+        {
+          "template": "29",
+          "difficulty": "challenging",
+          "metric": "suppliedHomeMinutes",
+          "scope": [
+            "home-1"
+          ],
+          "target": 90,
+          "estimatedMinutes": 90
+        },
+        {
+          "template": "26",
+          "difficulty": "challenging",
+          "metric": "staffedMinutes",
+          "scope": [
+            "bakery-0",
+            "coffee-1",
+            "workshop-2"
+          ],
+          "target": 90,
+          "estimatedMinutes": 90
+        }
+      ],
+      "simulation": {
+        "taskCount": 9,
+        "completeAtMinute": 90,
+        "coinsAfterSession": 113161,
+        "dailyRewards": {
+          "crateVouchers": 9,
+          "dosh": 9,
+          "xp": 170
         }
       }
     }
@@ -554,7 +480,7 @@
       "remaining": 76,
       "cash": 1000,
       "stops": false,
-      "count": 3,
+      "count": 4,
       "finishMinute": 90
     },
     {
@@ -564,7 +490,7 @@
       "remaining": 76,
       "cash": 1000,
       "stops": true,
-      "count": 4,
+      "count": 5,
       "finishMinute": 90
     },
     {
@@ -594,7 +520,7 @@
       "remaining": 240,
       "cash": 1000,
       "stops": false,
-      "count": 3,
+      "count": 4,
       "finishMinute": 90
     },
     {
@@ -604,7 +530,7 @@
       "remaining": 240,
       "cash": 1000,
       "stops": true,
-      "count": 4,
+      "count": 5,
       "finishMinute": 90
     },
     {
@@ -637,7 +563,7 @@
       "remaining": 0,
       "cash": 1000,
       "stops": false,
-      "count": 6,
+      "count": 5,
       "finishMinute": 90
     },
     {
@@ -648,39 +574,6 @@
       "remaining": 0,
       "cash": 1000,
       "stops": true,
-      "count": 7,
-      "finishMinute": 90
-    },
-    {
-      "ids": [
-        "bakery",
-        "bakery"
-      ],
-      "remaining": 30,
-      "cash": 0,
-      "stops": false,
-      "count": 4,
-      "finishMinute": 90
-    },
-    {
-      "ids": [
-        "bakery",
-        "bakery"
-      ],
-      "remaining": 30,
-      "cash": 0,
-      "stops": true,
-      "count": 5,
-      "finishMinute": 90
-    },
-    {
-      "ids": [
-        "bakery",
-        "bakery"
-      ],
-      "remaining": 30,
-      "cash": 1000,
-      "stops": false,
       "count": 6,
       "finishMinute": 90
     },
@@ -690,17 +583,6 @@
         "bakery"
       ],
       "remaining": 30,
-      "cash": 1000,
-      "stops": true,
-      "count": 7,
-      "finishMinute": 90
-    },
-    {
-      "ids": [
-        "bakery",
-        "bakery"
-      ],
-      "remaining": 75,
       "cash": 0,
       "stops": false,
       "count": 4,
@@ -711,7 +593,7 @@
         "bakery",
         "bakery"
       ],
-      "remaining": 75,
+      "remaining": 30,
       "cash": 0,
       "stops": true,
       "count": 5,
@@ -722,9 +604,20 @@
         "bakery",
         "bakery"
       ],
-      "remaining": 75,
+      "remaining": 30,
       "cash": 1000,
       "stops": false,
+      "count": 5,
+      "finishMinute": 90
+    },
+    {
+      "ids": [
+        "bakery",
+        "bakery"
+      ],
+      "remaining": 30,
+      "cash": 1000,
+      "stops": true,
       "count": 6,
       "finishMinute": 90
     },
@@ -734,9 +627,42 @@
         "bakery"
       ],
       "remaining": 75,
+      "cash": 0,
+      "stops": false,
+      "count": 4,
+      "finishMinute": 90
+    },
+    {
+      "ids": [
+        "bakery",
+        "bakery"
+      ],
+      "remaining": 75,
+      "cash": 0,
+      "stops": true,
+      "count": 5,
+      "finishMinute": 90
+    },
+    {
+      "ids": [
+        "bakery",
+        "bakery"
+      ],
+      "remaining": 75,
+      "cash": 1000,
+      "stops": false,
+      "count": 5,
+      "finishMinute": 90
+    },
+    {
+      "ids": [
+        "bakery",
+        "bakery"
+      ],
+      "remaining": 75,
       "cash": 1000,
       "stops": true,
-      "count": 7,
+      "count": 6,
       "finishMinute": 90
     },
     {
@@ -769,7 +695,7 @@
       "remaining": 76,
       "cash": 1000,
       "stops": false,
-      "count": 4,
+      "count": 5,
       "finishMinute": 90
     },
     {
@@ -780,7 +706,7 @@
       "remaining": 76,
       "cash": 1000,
       "stops": true,
-      "count": 5,
+      "count": 6,
       "finishMinute": 90
     },
     {
@@ -813,7 +739,7 @@
       "remaining": 240,
       "cash": 1000,
       "stops": false,
-      "count": 4,
+      "count": 5,
       "finishMinute": 90
     },
     {
@@ -824,7 +750,7 @@
       "remaining": 240,
       "cash": 1000,
       "stops": true,
-      "count": 5,
+      "count": 6,
       "finishMinute": 90
     },
     {
@@ -857,7 +783,7 @@
       "remaining": 0,
       "cash": 1000,
       "stops": false,
-      "count": 6,
+      "count": 5,
       "finishMinute": 90
     },
     {
@@ -868,7 +794,7 @@
       "remaining": 0,
       "cash": 1000,
       "stops": true,
-      "count": 7,
+      "count": 6,
       "finishMinute": 90
     },
     {
@@ -989,7 +915,7 @@
       "remaining": 76,
       "cash": 1000,
       "stops": false,
-      "count": 4,
+      "count": 6,
       "finishMinute": 90
     },
     {
@@ -1000,7 +926,7 @@
       "remaining": 76,
       "cash": 1000,
       "stops": true,
-      "count": 5,
+      "count": 7,
       "finishMinute": 90
     },
     {
@@ -1033,7 +959,7 @@
       "remaining": 240,
       "cash": 1000,
       "stops": false,
-      "count": 4,
+      "count": 6,
       "finishMinute": 90
     },
     {
@@ -1044,7 +970,7 @@
       "remaining": 240,
       "cash": 1000,
       "stops": true,
-      "count": 5,
+      "count": 7,
       "finishMinute": 90
     },
     {
@@ -1080,8 +1006,8 @@
       "remaining": 0,
       "cash": 1000,
       "stops": false,
-      "count": 8,
-      "finishMinute": 95
+      "count": 5,
+      "finishMinute": 90
     },
     {
       "ids": [
@@ -1092,8 +1018,8 @@
       "remaining": 0,
       "cash": 1000,
       "stops": true,
-      "count": 9,
-      "finishMinute": 95
+      "count": 6,
+      "finishMinute": 90
     },
     {
       "ids": [
@@ -1129,7 +1055,7 @@
       "cash": 1000,
       "stops": false,
       "count": 8,
-      "finishMinute": 95
+      "finishMinute": 90
     },
     {
       "ids": [
@@ -1140,8 +1066,8 @@
       "remaining": 30,
       "cash": 1000,
       "stops": true,
-      "count": 9,
-      "finishMinute": 95
+      "count": 8,
+      "finishMinute": 90
     },
     {
       "ids": [
@@ -1188,7 +1114,7 @@
       "remaining": 75,
       "cash": 1000,
       "stops": true,
-      "count": 9,
+      "count": 8,
       "finishMinute": 90
     },
     {
@@ -1224,7 +1150,7 @@
       "remaining": 76,
       "cash": 1000,
       "stops": false,
-      "count": 5,
+      "count": 8,
       "finishMinute": 90
     },
     {
@@ -1236,7 +1162,7 @@
       "remaining": 76,
       "cash": 1000,
       "stops": true,
-      "count": 6,
+      "count": 8,
       "finishMinute": 90
     },
     {
@@ -1272,7 +1198,7 @@
       "remaining": 240,
       "cash": 1000,
       "stops": false,
-      "count": 5,
+      "count": 8,
       "finishMinute": 90
     },
     {
@@ -1284,7 +1210,7 @@
       "remaining": 240,
       "cash": 1000,
       "stops": true,
-      "count": 6,
+      "count": 8,
       "finishMinute": 90
     }
   ],
@@ -1298,7 +1224,7 @@
         90,
         90,
         90,
-        93,
+        90,
         90
       ],
       "assumption": "fixed owned portfolio, two active hours daily, overnight stock expires; seven consecutive Brisbane reset periods"
@@ -1319,15 +1245,15 @@
     },
     "growing": {
       "completedDays": 7,
-      "taskVouchers": 63,
+      "taskVouchers": 49,
       "completionMinutes": [
-        93,
-        95,
         90,
         90,
-        95,
         90,
-        95
+        90,
+        90,
+        90,
+        90
       ],
       "assumption": "fixed owned portfolio, two active hours daily, overnight stock expires; seven consecutive Brisbane reset periods"
     },
@@ -1335,27 +1261,27 @@
       "completedDays": 7,
       "taskVouchers": 68,
       "completionMinutes": [
+        110,
         90,
-        102,
-        95,
-        110,
-        110,
-        95,
-        102
+        90,
+        90,
+        90,
+        90,
+        90
       ],
       "assumption": "fixed owned portfolio, two active hours daily, overnight stock expires; seven consecutive Brisbane reset periods"
     },
     "withoutBinLink": {
       "completedDays": 7,
-      "taskVouchers": 57,
+      "taskVouchers": 44,
       "completionMinutes": [
-        93,
-        95,
-        95,
         90,
-        95,
         90,
-        95
+        90,
+        90,
+        90,
+        90,
+        90
       ],
       "assumption": "fixed owned portfolio, two active hours daily, overnight stock expires; seven consecutive Brisbane reset periods"
     }

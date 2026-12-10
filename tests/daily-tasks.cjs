@@ -97,8 +97,10 @@ for(const [name,s] of Object.entries(profiles)) {
 assert.equal(capacityResults.brandNew,0);
 assert(capacityResults.oneBusiness>0 && capacityResults.oneBusiness<=5);
 assert.equal(capacityResults.growing,10);
-assert.equal(capacityResults.withoutBinLink,10);
-assert(capacityResults.fullyStockedLate>5 && capacityResults.fullyStockedLate<10);
+// Short batches (15m-1h) rule out an hour of non-stop sales from a small shop, so
+// one goal can drop out; a stocked city also runs low sooner, opening more goals.
+assert(capacityResults.withoutBinLink>=9 && capacityResults.withoutBinLink<=10);
+assert(capacityResults.fullyStockedLate>5 && capacityResults.fullyStockedLate<=10);
 assert.deepEqual(T.sessionGoals(profiles.growing,at,[]),[]);
 console.log('Verified session capacity',capacityResults);
 
@@ -115,7 +117,7 @@ for(const ids of [['bakery'],['bakery','bakery'],['bakery','coffee'],['bakery','
     const orders=events.filter(event=>event.type==='order');
     if(!cash&&!remaining)assert.equal(orders.length,0);
     if(!stops)assert(!goals.some(goal=>goal.transport));
-    if(remaining>75)assert(!goals.some(goal=>goal.orderIds));
+    if(Math.min(remaining,...ids.map(id=>config[id].stock))>75)assert(!goals.some(goal=>goal.orderIds));
     let replay={status:'ready',day:C.cycle(at),assignedAt:at,
       tasks:goals.map(goal=>({...goal,assignedAt:at,progress:0}))};
     let finishMinute=null;

@@ -13,7 +13,7 @@ const current = Core.PARCEL_CATALOGUE_VERSION;
 assert.equal(current, 11);
 const definition = defs.warehouse;
 const profile = config.warehouse;
-const parcel = (lvl, hired) => ({id:'warehouse', lvl, hired, pr:[{s:at + 120 * minute, o:0}]});
+const parcel = (lvl, hired) => ({id:'warehouse', lvl, hired, pr:[{s:at + config.warehouse.stock * minute, o:0}]});
 const gross = (t, p) => Core.gross(definition, t, t.hired, p, rates);
 const oldProfile = Core.configFor({economyLab:{sizeCatalogueVersion:10,balanceVersion:2}},config).warehouse;
 
@@ -36,8 +36,9 @@ function payback(id, p) {
   const net = (rate * p.stock - fee) / (p.stock + p.delivery);
   return +(quotes[id].first / net / 60).toFixed(2);
 }
-// Supply ladder (10 Dec 2026): longer batches, faster Parcel Prime deliveries and the 8.5% restock share.
-assert.deepEqual([payback('warehouse',oldProfile),payback('warehouse',profile),payback('space',config.space)], [42.97,39.66,36.92]);
+// Short supply ladder (10 Dec 2026 evening): batches of 53m/1h with 18-20 min deliveries.
+// Payback counts delivery downtime with no Rush, which is what a Rush (1 Dosh) skips.
+assert.deepEqual([payback('warehouse',oldProfile),payback('warehouse',profile),payback('space',config.space)], [54.66,50.45,46.63]);
 
 // V6 used the earlier global multiplier. V7–10 kept the 25% cut.
 // A pre-workforce town still falls back to its original rate calculation.

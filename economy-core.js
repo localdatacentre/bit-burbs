@@ -7,7 +7,7 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function cycle(ms){return new Date(ms+10*3600000-18*3600000).toISOString().slice(0,10);}
 function week(ms){const d=new Date(ms+10*3600000-18*3600000);d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10);}
 function ensure(city,ms){
- const e=city.economyLab||(city.economyLab={version:VERSION,settled:city.saved||ms,lastAction:0,nextId:0,claims:{},weekKey:week(ms),weekMinutes:0,weekServiceMinutes:0,weekDays:[],weeklyClaimed:false});
+ const e=city.economyLab||(city.economyLab={version:VERSION,supplyVersion:SUPPLY_VERSION,settled:city.saved||ms,lastAction:0,nextId:0,claims:{},weekKey:week(ms),weekMinutes:0,weekServiceMinutes:0,weekDays:[],weeklyClaimed:false});
  if(!e.claims)e.claims={};if(!e.weekDays)e.weekDays=[];
  const key=cycle(ms);if(e.day!==key){e.day=key;e.minutes=0;e.serviceMinutes=0;e.development=0;e.restockAwards=0;e.restocks=0;e.onlineCoins=0;e.reviews=[];e.dailyClaimed=[];e.voucherClaimed=false;}
  if(e.weekKey!==week(ms)){e.weekKey=week(ms);e.weekMinutes=0;e.weekServiceMinutes=0;e.weekDays=[];e.weeklyClaimed=false;}
@@ -18,7 +18,7 @@ function migrate(city,defs,config,ms){
  const before={coins:city.cash,dosh:city.stars,pop:city.pop,level:city.level,buildings:0,released:0};
  const l=Math.max(1,Number(city.level)||1),oldXP=Math.max(0,Number(city.xp)||0);
  city.xp=l>=100?Math.min(oldXP,need(l)-1):Math.floor(clamp(oldXP/legacyNeed(l),0,.999999)*need(l));
- city.economyLab={version:VERSION,settled:Math.min(city.saved||ms,ms),lastAction:0,nextId:0,claims:{},weekKey:week(ms),weekMinutes:0,weekServiceMinutes:0,weekDays:[],weeklyClaimed:false,migration:before};
+ city.economyLab={version:VERSION,supplyVersion:SUPPLY_VERSION,settled:Math.min(city.saved||ms,ms),lastAction:0,nextId:0,claims:{},weekKey:week(ms),weekMinutes:0,weekServiceMinutes:0,weekDays:[],weeklyClaimed:false,migration:before};
  const e=ensure(city,ms),at=city.saved||ms;
  const visit=t=>{if(!t||t.id==='_occ')return;before.buildings++;if(!t.labId)t.labId='existing-'+(++e.nextId);e.claims['build:'+t.id]=true;for(let n=2;n<=(t.lvl||1);n++)e.claims['upgrade:'+t.labId+':'+n]=true;
   const p=config[t.id];if(!p)return;const old=Number.isSafeInteger(t.hired)?Math.max(0,t.hired):0;before.released+=Math.max(0,old-p.jobs);t.hired=Math.min(old,p.jobs);
@@ -32,25 +32,70 @@ function baseGross(d,t,employees,p,rates){const full=Number.isFinite(p.baseGross
 const EARNINGS_CATALOGUE_VERSION=7, POWER_CATALOGUE_VERSION=8, UTILITY_CATALOGUE_VERSION=9, WATER_CATALOGUE_VERSION=10, PARCEL_CATALOGUE_VERSION=11;
 const PREVIOUS_EARNINGS_MULTIPLIER=1.2075;
 const BUSINESS_EARNINGS_MULTIPLIER=PREVIOUS_EARNINGS_MULTIPLIER*.75;
-// A restock costs 8.5% of what the batch earns (was 12% before the supply ladder made
-// batches last longer), so a full Restock all costs about what it did before.
+// A restock costs 8.5% of what the batch earns, so restocking costs the same per
+// minute of selling however long a batch lasts: shorter batches cost less each.
 const RESTOCK_SHARE=.085;
-// Supply ladder (10 Dec 2026), the rule for every business, current and future:
-// stock time and delivery time rise smoothly with the business's price, so a
-// pricier business never holds stock for less time than a cheaper one.
-// Stock runs 1h 30m (price 1,700) to 6h (price 2,302,720), in 5-minute steps and
-// strictly rising; delivery runs 3 to 20 minutes, in whole minutes, never falling.
-const SUPPLY_LADDER={minPrice:1700,maxPrice:2302720,stock:[90,360],delivery:[3,20]};
-function supplyLadder(config){
- const lo=Math.log(SUPPLY_LADDER.minPrice),span=Math.log(SUPPLY_LADDER.maxPrice)-lo;
- const at=(price,[a,b],step)=>Math.max(step,Math.round((a+(b-a)*(Math.log(price)-lo)/span)/step)*step);
- let stock=0,delivery=0;
- for(const p of Object.values(config).filter(p=>p&&p.price>0).sort((x,y)=>x.price-y.price)){
-  stock=Math.max(at(p.price,SUPPLY_LADDER.stock,5),stock+5);delivery=Math.max(at(p.price,SUPPLY_LADDER.delivery,1),delivery);
-  p.stock=stock;p.delivery=delivery;if('baseStock' in p)p.baseStock=stock;if('baseDelivery' in p)p.baseDelivery=delivery;
+// Supply ladder, the rule for every business, current and future: stock time and
+// delivery time rise smoothly with the business's price, so a pricier business never
+// holds stock for less time or delivers faster than a cheaper one.
+// 10 Dec 2026 (evening): no business sells for hours unattended any more. Stock runs
+// 15 minutes (price 1,700) to 1 hour (the dearest business), in whole minutes and
+// strictly rising; delivery runs 5 to 20 minutes, in whole minutes, never falling, so
+// a Rush is still worth it while a business sits empty. A full Rush costs 1 Dosh
+// (cheapest business) to 10 Dosh (dearest), never falling; a part-done delivery
+// costs that share of it, rounded up, at least 1 Dosh.
+// Prices above the dearest business still cap at 1 hour (cheaper ones step down).
+const SUPPLY_LADDER={minPrice:1700,maxPrice:2302720,stock:[15,60],stockStep:1,delivery:[5,20],deliveryStep:1,rush:[1,10],rushStep:1};
+// The morning's ladder (1h 30m to 6h, 3 to 20 min), kept to shorten batches already
+// running when a save first loads under the new ladder.
+const PREVIOUS_SUPPLY_LADDER={minPrice:1700,maxPrice:2302720,stock:[90,360],stockStep:5,delivery:[3,20],deliveryStep:1};
+const SUPPLY_VERSION=2;
+function ladderValues(config,ladder=SUPPLY_LADDER){
+ const lo=Math.log(ladder.minPrice),span=Math.log(ladder.maxPrice)-lo;
+ const at=(price,[a,b],step)=>Math.max(step,Math.round((a+(b-a)*clamp((Math.log(price)-lo)/span,0,1))/step)*step);
+ const list=Object.entries(config).filter(([,p])=>p&&p.price>0).sort(([,x],[,y])=>x.price-y.price);
+ const out={};let stock=0,delivery=0,rush=0;
+ for(const [id,p] of list){
+  stock=Math.max(at(p.price,ladder.stock,ladder.stockStep),stock+ladder.stockStep);
+  delivery=Math.max(at(p.price,ladder.delivery,ladder.deliveryStep),delivery);
+  if(ladder.rush)rush=Math.max(at(p.price,ladder.rush,ladder.rushStep),rush);
+  out[id]=ladder.rush?{stock,delivery,rush}:{stock,delivery};
+ }
+ // Keep the dearest business at the top of the range: step crowded ones back down.
+ let cap=ladder.stock[1];
+ for(let i=list.length-1;i>=0;i--){const v=out[list[i][0]];v.stock=Math.min(v.stock,cap);cap=v.stock-ladder.stockStep;}
+ return out;
+}
+function supplyLadder(config,ladder=SUPPLY_LADDER){
+ const values=ladderValues(config,ladder);
+ for(const [id,{stock,delivery,rush}] of Object.entries(values)){
+  const p=config[id];p.stock=stock;p.delivery=delivery;if(rush)p.rush=rush;if('baseStock' in p)p.baseStock=stock;if('baseDelivery' in p)p.baseDelivery=delivery;
  }
  return config;
 }
+// A save from before the short ladder may have a batch or delivery timed on the old
+// ladder. Keep the same fraction of it left, on the new ladder, from the settled time
+// (so earnings up to then were already paid on the old timing). Never lengthens.
+function resupply(city,config,at=city.economyLab?.settled){
+ const e=city.economyLab;if(!e||e.supplyVersion>=SUPPLY_VERSION)return false;
+ // Older saves are converted straight onto the current ladder by rebalance().
+ if(!(e.balanceVersion>=BALANCE_VERSION))return false;
+ if(!Number.isFinite(at))throw Error('Supply migration requires a settled timestamp');
+ const old=ladderValues(config,PREVIOUS_SUPPLY_LADDER);let adjusted=0;
+ const visit=t=>{
+  const p=config[t?.id],o=old[t?.id];if(!p||!o||!t.pr?.length)return;
+  for(const product of t.pr){
+   if(product.s>at){const s=Math.min(product.s,at+clamp((product.s-at)/(o.stock*60000),0,1)*p.stock*60000);if(s!==product.s){product.s=s;adjusted++;}}
+   if(product.o>at){const v=Math.min(product.o,at+clamp((product.o-at)/(o.delivery*60000),0,1)*p.delivery*60000);if(v!==product.o){product.o=v;adjusted++;}}
+  }
+ };
+ for(const t of city.tiles||[])visit(t);for(const entry of city.storedBuildings||[])visit(entry.building||entry);
+ e.supplyVersion=SUPPLY_VERSION;e.supplyMigration={version:SUPPLY_VERSION,at,adjusted};
+ return true;
+}
+// Dosh to finish a delivery now: the business's full Rush price for the share of the
+// delivery still to go, rounded up, never below 1 while it is still on its way.
+function rushPrice(p,left){if(!(left>0))return 0;const full=Math.max(1,p?.rush||1),time=Math.max(1,(p?.delivery||1)*60000);return Math.max(1,Math.min(full,Math.ceil(full*left/time)));}
 function gross(d,t,employees,p,rates,multiplier=BUSINESS_EARNINGS_MULTIPLIER){
  return baseGross(d,t,employees,p,rates)*multiplier;
 }
@@ -83,7 +128,7 @@ function rebalance(city,config,at=city.economyLab?.settled){
   }
  };
  for(const t of city.tiles||[])visit(t);for(const entry of city.storedBuildings||[])visit(entry.building||entry);
- e.balanceVersion=BALANCE_VERSION;e.balanceMigration={version:BALANCE_VERSION,at,adjusted};
+ e.balanceVersion=BALANCE_VERSION;e.supplyVersion=SUPPLY_VERSION;e.balanceMigration={version:BALANCE_VERSION,at,adjusted};
  return true;
 }
 function intervals(p,duration,from,to){const ranges=[];const add=(start,end)=>{const lo=Math.max(start,from),hi=Math.min(end,to);if(hi>lo)ranges.push([lo,hi]);};add(p.s-duration,p.s);if(p.o&&p.o<=to){const start=Math.max(p.s,p.o);p.s=start+duration;p.o=0;add(start,p.s);}return ranges;}
@@ -107,7 +152,7 @@ function settle(city,list,to,config,rates,{offline=false,school=1}={}){
 function award(city,n){n=Math.max(0,Number(n)||0);if(!n)return [];if(city.level>=100){city.xp=Math.min(city.xp||0,need(100)-1);return [];}city.xp=(city.xp||0)+n;const gained=[];while(city.level<100&&city.xp>=need(city.level)){city.xp-=need(city.level);city.level++;if(API.onLevel)API.onLevel(city,city.level);city.stars=(city.stars||0)+2;if(city.level%5===0){city.deeds=(city.deeds||0)+1;city.tickets=(city.tickets||0)+1;}gained.push(city.level);}city.xp=Math.round(city.xp*1000)/1000;return gained;}
 function development(city,key,n,ms){const e=ensure(city,ms);if(e.claims[key])return 0;e.claims[key]=true;const paid=Math.max(0,Math.min(n,100-e.development));e.development+=paid;award(city,paid);return paid;}
 function operation(city,minutes,onlineCoins,ms,services=true){const e=ensure(city,ms),before=e.minutes,after=before+minutes;const first=Math.max(0,Math.min(120,after)-Math.min(120,before));const extra=Math.max(0,Math.min(240,after)-Math.max(120,before));e.minutes=after;e.weekMinutes+=minutes;if(services){e.serviceMinutes=(e.serviceMinutes||0)+minutes;e.weekServiceMinutes=(e.weekServiceMinutes||0)+minutes;}e.onlineCoins+=onlineCoins;const xp=first*6+extra;award(city,xp);return xp;}
-const API={SUPPLY_LADDER,supplyLadder,RESTOCK_SHARE,VERSION,POWER_CATALOGUE_VERSION,UTILITY_CATALOGUE_VERSION,WATER_CATALOGUE_VERSION,PARCEL_CATALOGUE_VERSION,BALANCE_VERSION,AWAY_RATE,need,legacyNeed,cycle,week,ensure,migrate,originalGross,gross,fee,configFor,rebalance,intervals,unionMs,settle,award,development,operation};root.LabCore=API;if(typeof module!=='undefined')module.exports=API;
+const API={SUPPLY_LADDER,PREVIOUS_SUPPLY_LADDER,SUPPLY_VERSION,ladderValues,supplyLadder,resupply,rushPrice,RESTOCK_SHARE,VERSION,POWER_CATALOGUE_VERSION,UTILITY_CATALOGUE_VERSION,WATER_CATALOGUE_VERSION,PARCEL_CATALOGUE_VERSION,BALANCE_VERSION,AWAY_RATE,need,legacyNeed,cycle,week,ensure,migrate,originalGross,gross,fee,configFor,rebalance,intervals,unionMs,settle,award,development,operation};root.LabCore=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof globalThis!=='undefined'?globalThis:this);
 
 

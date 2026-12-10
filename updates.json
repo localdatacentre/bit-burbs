@@ -3,6 +3,25 @@
   "updates": [
     {
       "date": "2026-12-10",
+      "live": "2026-12-10T18:30:00+10:00",
+      "title": "Shorter stock, busier city",
+      "items": [
+        {
+          "tag": "balance",
+          "text": "Businesses now sell out faster: from 15 minutes at Grumbies up to 1 hour at the Space Ex Rocket Facility. Coins per minute haven't changed."
+        },
+        {
+          "tag": "balance",
+          "text": "Deliveries take 5 to 20 minutes, bigger businesses taking longer. Rushing now costs more for bigger businesses: from 1 Dosh at Grumbies up to 10 Dosh at the Space Ex Rocket Facility, less if the delivery is already part way."
+        },
+        {
+          "tag": "balance",
+          "text": "Each restock costs less to match, so restocking costs the same per minute of selling. Stock already on the shelves keeps the same share left."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-10",
       "live": "2026-12-10T06:10:00+10:00",
       "title": "Stock and deliveries rebalanced",
       "items": [
@@ -63,8 +82,14 @@
       "live": "2026-12-09T09:49:00+10:00",
       "title": "Restock and deliveries",
       "items": [
-        {"tag": "new", "text": "The green Restock button shows businesses needing stock, deliveries on the way and stocked businesses. Use the blue Rush button to finish a delivery early."},
-        {"tag": "new", "text": "Use vouchers first on the most expensive orders, or pay for each business with coins or a voucher."}
+        {
+          "tag": "new",
+          "text": "The green Restock button shows businesses needing stock, deliveries on the way and stocked businesses. Use the blue Rush button to finish a delivery early."
+        },
+        {
+          "tag": "new",
+          "text": "Use vouchers first on the most expensive orders, or pay for each business with coins or a voucher."
+        }
       ]
     },
     {
