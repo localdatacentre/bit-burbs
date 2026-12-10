@@ -21,12 +21,12 @@ assert.equal(ordered[0][1].delivery,5);assert.equal(ordered.at(-1)[1].delivery,2
 for(const [id,p] of ordered){assert(p.stock<=60,`${id} never sells for more than an hour unattended`);assert(Number.isInteger(p.delivery)&&p.delivery<=20,`${id} delivery is whole minutes, at most 20`);}
 
 // Rush prices scale from 1 Dosh (cheapest) to 5 Dosh (dearest), never falling.
-assert.equal(ordered[0][1].rush,1);assert.equal(ordered.at(-1)[1].rush,5);
+assert.equal(ordered[0][1].rush,1);assert.equal(ordered.at(-1)[1].rush,3);
 for(let i=1;i<ordered.length;i++)assert(ordered[i][1].rush>=ordered[i-1][1].rush,`${ordered[i][0]} never rushes cheaper than ${ordered[i-1][0]}`);
 for(const [id,p] of Object.entries(table))assert.equal(p.rush,laddered[id].rush,`${id} rush price matches the ladder`);
 const sp=laddered.space,M=60000;
-assert.equal(C.rushPrice(sp,sp.delivery*M),5,'a full Space Ex delivery costs 5 Dosh');
-assert.equal(C.rushPrice(sp,sp.delivery*M/2),3,'half way costs half, rounded up');
+assert.equal(C.rushPrice(sp,sp.delivery*M),3,'a full Space Ex delivery costs 3 Dosh');
+assert.equal(C.rushPrice(sp,sp.delivery*M/2),2,'half way costs half, rounded up');
 assert.equal(C.rushPrice(sp,1000),1,'the last moments still cost 1 Dosh');
 assert.equal(C.rushPrice(sp,0),0,'nothing to rush once delivered');
 assert.equal(C.rushPrice(laddered.bakery,laddered.bakery.delivery*M),1,'Grumbies costs 1 Dosh');
@@ -54,7 +54,7 @@ assert(withNew.future.stock>neighbours[i-1].stock&&withNew.future.stock<neighbou
 
 // Restocking costs the same per minute of selling, whatever the batch length.
 assert.equal(C.RESTOCK_SHARE,.085);
-console.log('PASS: stock 15m-1h, delivery 5-20 min and Rush 1-5 Dosh rise with price for every business, including new ones');
+console.log('PASS: stock 15m-1h, delivery 5-20 min and Rush 1-3 Dosh rise with price for every business, including new ones');
 
 // The top Rush button opens the rush menu (Delivering tab) and never shows a price.
 assert(html.includes("$('#rushAll').addEventListener('click',openRushMenu);"));

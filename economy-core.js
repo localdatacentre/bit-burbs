@@ -42,10 +42,10 @@ const RESTOCK_SHARE=.085;
 // 15 minutes (price 1,700) to 1 hour (the dearest business), in whole minutes and
 // strictly rising; delivery runs 5 to 20 minutes, in whole minutes, never falling, so
 // a Rush is still worth it while a business sits empty. A full Rush costs 1 Dosh
-// (cheapest business) to 5 Dosh (dearest), never falling; a part-done delivery
+// (cheapest business) to 3 Dosh (dearest), never falling; a part-done delivery
 // costs that share of it, rounded up, at least 1 Dosh.
 // Prices above the dearest business still cap at 1 hour (cheaper ones step down).
-const SUPPLY_LADDER={minPrice:1700,maxPrice:2302720,stock:[15,60],stockStep:1,delivery:[5,20],deliveryStep:1,rush:[1,5],rushStep:1};
+const SUPPLY_LADDER={minPrice:1700,maxPrice:2302720,stock:[15,60],stockStep:1,delivery:[5,20],deliveryStep:1,rush:[1,3],rushStep:1};
 // The morning's ladder (1h 30m to 6h, 3 to 20 min), kept to shorten batches already
 // running when a save first loads under the new ladder.
 const PREVIOUS_SUPPLY_LADDER={minPrice:1700,maxPrice:2302720,stock:[90,360],stockStep:5,delivery:[3,20],deliveryStep:1};

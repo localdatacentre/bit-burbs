@@ -4,6 +4,21 @@
     {
       "date": "2026-12-10",
       "live": "2026-12-10T22:30:00+10:00",
+      "title": "Cheaper Rushes again",
+      "items": [
+        {
+          "tag": "balance",
+          "text": "Rushing a business now costs 1 to 3 Dosh: 1 at the small shops, 2 for most businesses and 3 for the Warehouse, Skyscraper and Space Ex. Part-done deliveries cost less, and Rush all still saves 25%."
+        },
+        {
+          "tag": "fix",
+          "text": "The Updates list always shows the latest notes when you open the menu."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-10",
+      "live": "2026-12-10T22:30:00+10:00",
       "title": "Easy, Medium and Hard daily tasks",
       "items": [
         {
