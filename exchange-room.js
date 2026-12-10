@@ -1401,6 +1401,12 @@ body :is(#sheet, #mg, #modal, #card) button.pixel-btn:is(.secondary, [data-act="
 body :is(#sheet, #mg, #modal, #card, #hud) button.pixel-btn:disabled:not(.collect-btn):not(#none) {
   --bb-face:#5f6875 !important; --bb-top:#78818e !important; --bb-bottom:#4b535e !important; --bb-edge:#333942 !important; color:#d3d8df !important; opacity:1 !important; filter:none !important;
 }
+/* Restock and Rush at the top: one matching, more faded grey when there's nothing to do,
+   full green (Restock) or blue (Rush for N Dosh) with white text when there is. */
+body #hud .stock-actions button.pixel-btn:is(#rsAll, #rushAll):disabled:not(#none) {
+  --bb-face:#4a525d !important; --bb-top:#58616d !important; --bb-bottom:#3b424b !important; --bb-edge:#272c33 !important;
+  --button-fill:var(--bb-face) !important; color:#959ea9 !important; text-shadow:none !important; opacity:1 !important; filter:none !important;
+}
 
 /* Sizes: medium 32px for everyday buttons, large 38px for the one main action. */
 body :is(#sheet #sheetBody, #card, #modal) button.pixel-btn.pb:not(.sq):not(.sm):not(.bcard):not(.crate-slot):not(.collect-btn):not(.login-save-btn) {
