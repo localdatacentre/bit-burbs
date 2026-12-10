@@ -3,6 +3,25 @@
   "updates": [
     {
       "date": "2026-12-10",
+      "live": "2026-12-10T19:32:00+10:00",
+      "title": "Cheaper Rushes and a Rush menu",
+      "items": [
+        {
+          "tag": "balance",
+          "text": "Rushing costs half as much: from 1 Dosh at Grumbies up to 5 Dosh at the Space Ex Rocket Facility, less if a delivery is already part way. Rush all still saves 25%."
+        },
+        {
+          "tag": "new",
+          "text": "The Rush button now opens the Rush menu, where you can Rush all or rush one business at a time."
+        },
+        {
+          "tag": "fix",
+          "text": "Restock and Rush stay tappable when they're grey, so you can always check your orders."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-10",
       "live": "2026-12-10T19:30:00+10:00",
       "title": "Real weather in your city",
       "items": [

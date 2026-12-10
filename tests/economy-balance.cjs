@@ -50,7 +50,7 @@ assert(html.includes('Core.rebalance(S,ECON,S.economyLab.settled)'));assert(html
 assert(html.includes('const base=cityRevision,requestedSnapshot=raw'));
 assert(html.includes('let city=JSON.parse(raw)'));
 assert(html.includes("cityApi({action:'save',name:username,code:cityCode,revision:base,progress,city},signal)"));
-assert(html.includes('./economy-core.js?v=supply2'));assert(fs.readFileSync(require('node:path').join(__dirname,'../service-worker.js'),'utf8').includes('./economy-core.js?v=supply2'));
+assert(html.includes('./economy-core.js?v=supply3'));assert(fs.readFileSync(require('node:path').join(__dirname,'../service-worker.js'),'utf8').includes('./economy-core.js?v=supply3'));
 console.log('PASS: 115 business levels, proportional staffing, full visible idle pay, active-only XP, 50% offline capped by stock, boost/delivery timing, blockers, legacy settlement, fraction-preserving idempotent migration, no balance/XP reset, replay resistance, Brisbane reset, PWA version pairing, script syntax and 10% refunds');
 module.exports={C,config,defs:ctx.defs,quotes:ctx.quotes,rates};
 
