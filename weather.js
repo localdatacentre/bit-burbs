@@ -396,9 +396,68 @@
   }
 
   // View: W, H (CSS pixels), PX (one art pixel), z, cx, cy (camera), dark, top.
+  /* ---------- time-of-day atmosphere ---------- */
+  // Cosy, warm light through the day: pink dawn, golden morning, a soft warm
+  // midday, golden hour, a coral sunset, lilac dusk, then the usual night.
+  // [hour, light colour (multiplied in), sun glow colour, glow strength]
+  const ATMOSPHERE = [
+    [0, '#E8EAF6', [120, 140, 255], 0],
+    [4.8, '#E8EAF6', [120, 140, 255], 0],
+    [5.5, '#EBCBD8', [255, 150, 140], .22],
+    [6.3, '#FFE1C0', [255, 190, 120], .3],
+    [8, '#FFF1DD', [255, 215, 160], .12],
+    [10, '#FFF8EF', [255, 230, 190], .05],
+    [15, '#FFF8EF', [255, 230, 190], .05],
+    [16.3, '#FFE7C4', [255, 190, 110], .2],
+    [17.2, '#FFCD9C', [255, 160, 80], .34],
+    [17.75, '#F4AA96', [255, 125, 110], .3],
+    [18.3, '#BCA9D4', [190, 120, 200], .16],
+    [19.3, '#E8EAF6', [120, 140, 255], 0],
+    [24, '#E8EAF6', [120, 140, 255], 0]
+  ];
+  function lerpHex(a, b, f) {
+    const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16);
+    return '#' + [16, 8, 0].map(sh => Math.round(((A >> sh) & 255) * (1 - f) + ((B >> sh) & 255) * f).toString(16).padStart(2, '0')).join('');
+  }
+  function atmosphereAt(hour) {
+    hour = ((hour % 24) + 24) % 24;
+    let k = 0;
+    while (k < ATMOSPHERE.length - 2 && hour > ATMOSPHERE[k + 1][0]) k++;
+    const a = ATMOSPHERE[k], b = ATMOSPHERE[k + 1], f = (hour - a[0]) / Math.max(.001, b[0] - a[0]);
+    return { light: lerpHex(a[1], b[1], f), glow: a[2].map((v, i) => Math.round(v + (b[2][i] - v) * f)), strength: a[3] + (b[3] - a[3]) * f, east: hour < 12 };
+  }
+  function drawAtmosphere(c, v) {
+    if (!isFinite(v.hour)) return;
+    const at = atmosphereAt(v.hour), clear = 1 - Math.min(1, amt.gloom * .9 + amt.fog * .5);
+    if (clear <= .02) return;
+    // Warm light colour over the whole city, softened when it's overcast.
+    c.globalCompositeOperation = 'multiply';
+    c.fillStyle = lerpHex('#FFFFFF', at.light, clear);
+    c.fillRect(0, 0, v.W, v.H);
+    // Low sun glow from the east in the morning, the west in the evening.
+    const g = at.strength * clear;
+    if (g > .01) {
+      c.globalCompositeOperation = 'screen';
+      const x0 = at.east ? 0 : v.W, x1 = at.east ? v.W * .75 : v.W * .25;
+      const grad = c.createLinearGradient(x0, 0, x1, v.H * .6);
+      grad.addColorStop(0, 'rgba(' + at.glow.join(',') + ',' + g.toFixed(3) + ')');
+      grad.addColorStop(1, 'rgba(' + at.glow.join(',') + ',0)');
+      c.fillStyle = grad; c.fillRect(0, 0, v.W, v.H);
+    }
+    c.globalCompositeOperation = 'source-over';
+  }
+
   // A moody grade: multiply keeps the city's contrast instead of washing it
   // grey, then the edges fall away into the storm.
   function drawGrade(c, v) {
+    // Rain drains the colour out of the city: sad, washed-out and grey-blue.
+    const drain = Math.min(.6, amt.gloom * .55 + amt.fog * .2);
+    if (drain > .01) {
+      c.globalCompositeOperation = 'saturation';
+      c.fillStyle = 'rgba(128,128,128,' + drain.toFixed(3) + ')';
+      c.fillRect(0, 0, v.W, v.H);
+      c.globalCompositeOperation = 'source-over';
+    }
     const dim = amt.dim * (1 - v.dark * .5);
     if (dim > .005) {
       c.globalCompositeOperation = 'multiply';
@@ -418,6 +477,7 @@
     const t = performance.now() / 1000;
     c.save();
     c.imageSmoothingEnabled = false;
+    drawAtmosphere(c, v);
     drawGrade(c, v);
     drawFog(c, v, t);
     drawRainbow(c, v);
@@ -429,7 +489,7 @@
 
   const api = {
     MODES, start, refresh, setMode, tick, draw, drawUmbrella, summary, iconKind, stormLights, walkPace,
-    wmo, brollyFrame, targets, brollySprite, STYLES, get style() { return style; }, labels: LABELS, amounts: amt,
+    wmo, brollyFrame, targets, atmosphereAt, brollySprite, STYLES, get style() { return style; }, labels: LABELS, amounts: amt,
     get mode() { return mode; }, get live() { return live; }, current,
     onThunder: null, onChange: null
   };

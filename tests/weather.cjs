@@ -52,10 +52,10 @@ W.setMode('live');
 
 // The game hooks stay optional, so a missing weather file never stops the city.
 const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
-assert.ok(html.includes('<script src="./weather.js?v=1"></script>'));
+assert.ok(html.includes('<script src="./weather.js?v=2"></script>'));
 for (const hook of ['window.BBWeather?.tick(dt,walkers)', 'window.BBWeather?.stormLights()', 'BBWeather.drawUmbrella(', 'function drawWeather(']) {
   assert.ok(html.includes(hook), hook);
 }
 const sw = fs.readFileSync(path.join(__dirname, '../service-worker.js'), 'utf8');
-assert.ok(sw.includes("'./weather.js?v=1'"), 'weather is cached for offline play');
+assert.ok(sw.includes("'./weather.js?v=2'"), 'weather is cached for offline play');
 console.log('weather ok');

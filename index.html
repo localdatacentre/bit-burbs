@@ -3143,7 +3143,7 @@ function cityFailed(message){
 <script src="./studio-presence.js?v=3"></script>
 <script src="./owner-gift.js?v=1"></script>
 <script src="./player-account.js?v=codes2"></script>
-<script src="./weather.js?v=1"></script>
+<script src="./weather.js?v=2"></script>
 <canvas id="game" aria-label="Your city. Drag to move around, pinch to zoom, tap buildings to manage them."></canvas>
 <canvas id="gameOverlay" aria-hidden="true"></canvas>
 
@@ -13216,7 +13216,7 @@ function render() {
 // Rain, storms, clouds, fog and snow over the city, in the same whole pixels as the world.
 function drawWeather(){
   if(!window.BBWeather)return;
-  try{BBWeather.draw(V.ctx,{W,H,PX,z:V.z,cx:V.cx,cy:V.cy,dark:DARK,top:hudBottom});}catch(e){/* weather is decoration */}
+  try{BBWeather.draw(V.ctx,{W,H,PX,z:V.z,cx:V.cx,cy:V.cy,dark:DARK,top:hudBottom,hour:SK.hour});}catch(e){/* weather is decoration */}
 }
 
 /* ================= input ================= */
