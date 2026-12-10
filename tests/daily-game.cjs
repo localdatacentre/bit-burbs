@@ -73,7 +73,7 @@ assert.equal(new Set(active(fresh).map(t=>t.family)).size,10);
 assert.equal(Daily.liveBoard(fresh,at+3600000,'fixture'),fresh);
 assert.deepEqual(Daily.liveBoard(null,at,'fixture'),fresh);
 const reset=Daily.nextLocalReset(at);
-assert.equal(new Date(reset).getHours(),18);
+assert.equal(new Date(reset).getHours(),Daily.RESET_HOUR);
 assert.equal(Daily.localDay(reset-1),'2026-11-17');
 assert.equal(Daily.localDay(reset),'2026-11-18');
 assert.notDeepEqual(active(Daily.liveBoard(fresh,reset,'fixture')).map(t=>t.id),active(fresh).map(t=>t.id));

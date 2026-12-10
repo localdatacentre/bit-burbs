@@ -397,8 +397,8 @@ body #sheet #sheetBody .login-strip .login-tile.done :is(b, small) { color: #c3c
 body #sheet #sheetBody .login-strip .login-tile.done canvas { opacity: .7; }
 body #sheet #sheetBody .login-strip .login-tile.ready { background: #ffd83d; border: 2px solid #fff08f; box-shadow: 0 0 0 1px #7d5c00; color: #3a2c00 !important; }
 body #sheet #sheetBody .login-strip .login-tile.ready :is(b, small) { color: #3a2c00 !important; }
-body #sheet #sheetBody .login-strip .login-tile.jackpot { grid-column: span 2; background: #6b4d0a; border: 2px solid #ffd83d; box-shadow: inset 0 2px #8d6a17; }
-body #sheet #sheetBody .login-strip .login-tile.jackpot :is(b, small) { color: #ffe58a !important; }
+/* Day 7 looks like every other day until it's ready to collect. */
+body #sheet #sheetBody .login-strip .login-tile.jackpot { grid-column: span 2; }
 body #sheet #sheetBody .login-strip .login-tile.jackpot.done { background: #4f5865; border-color: #6b7584 !important; box-shadow: none; }
 body #sheet #sheetBody .login-strip .login-tile.jackpot.done :is(b, small) { color: #c3cad3 !important; }
 body #sheet #sheetBody .login-strip .login-tile.jackpot.ready { background: #ffd83d; border-color: #fff08f !important; }

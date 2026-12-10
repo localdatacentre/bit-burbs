@@ -3,6 +3,29 @@
   "updates": [
     {
       "date": "2026-12-10",
+      "live": "2026-12-10T19:45:00+10:00",
+      "title": "Daily reset moves to 6 am",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Daily tasks and login rewards now refresh at 6 am instead of 6 pm, so a new day starts when you wake up."
+        },
+        {
+          "tag": "new",
+          "text": "Sorry for the shuffle: every city gets Day 5 of the login rewards ready to collect. If you're already on Day 6 or 7, you keep your place."
+        },
+        {
+          "tag": "fix",
+          "text": "The Day 7 jackpot stays dimmed like the other days until it's ready to collect."
+        },
+        {
+          "tag": "fix",
+          "text": "You won't get a power or water task alongside the combined power-and-water task any more."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-10",
       "live": "2026-12-10T19:32:00+10:00",
       "title": "Cheaper Rushes and a Rush menu",
       "items": [

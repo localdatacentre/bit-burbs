@@ -264,14 +264,16 @@ function sessionGoals(snapshot,at,events,player='',previous=[]) {
 }
 // Daily tasks use local wall time. Economy and shop cycles keep their own clock.
 const LIVE_VERSION=9;
+// Daily tasks and login rewards roll over at 6 am local time.
+const RESET_HOUR=6;
 function localDay(at){
   const day=new Date(at);
-  if(day.getHours()<18)day.setDate(day.getDate()-1);
+  if(day.getHours()<RESET_HOUR)day.setDate(day.getDate()-1);
   return [day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join('-');
 }
 function nextLocalReset(at){
   const reset=new Date(at);
-  reset.setHours(18,0,0,0);
+  reset.setHours(RESET_HOUR,0,0,0);
   if(reset.getTime()<=at)reset.setDate(reset.getDate()+1);
   return reset.getTime();
 }
@@ -297,6 +299,10 @@ const LIVE_TEMPLATES=liveGroups.flatMap(([family,metric,targets,label])=>targets
   return {id:'city-'+metric+'-'+target,family,metric,target,text:label(target),rank,ids:[],
     difficulty:DIFFICULTIES[rank],reward:{crateVouchers:1,dosh:1,xp:XP[rank]}};
 }));
+
+// Families that read as the same job never share a board.
+const FAMILY_CONFLICTS={utilities:['power','water'],power:['utilities'],water:['utilities']};
+const clashes=(family,families)=>(FAMILY_CONFLICTS[family]||[]).some(f=>families.has(f));
 
 function applyLivePayouts(board){
   let slot=0;
@@ -370,7 +376,7 @@ function liveBoard(saved,at,player,profile){
   const ranked=alternatives.map(t=>({t,score:rng()})).sort((a,b)=>a.score-b.score);
   const picked=[...carried],families=new Set();
   for(const {t} of ranked){
-    if(families.has(t.family))continue;
+    if(families.has(t.family)||clashes(t.family,families))continue;
     families.add(t.family);
     picked.push({...clone(t),key:day+':fixed:'+t.family,assignedAt:at,progress:0,claimed:false});
     if(families.size===10)break;
@@ -399,7 +405,7 @@ function liveProgress(board,type,at,amount=1,subject=null){
     board.revision++;
   }
 }
-const dailyTaskAPI={LIVE_VERSION,LIVE_TEMPLATES,adaptiveTemplates,localDay,nextLocalReset,liveBoard,liveProgress,sessionGoals,TEMPLATES,DIFFICULTIES,QUOTAS,snapshot,candidates,compatible,select,assign,progress,claim};
+const dailyTaskAPI={LIVE_VERSION,RESET_HOUR,LIVE_TEMPLATES,adaptiveTemplates,localDay,nextLocalReset,liveBoard,liveProgress,sessionGoals,TEMPLATES,DIFFICULTIES,QUOTAS,snapshot,candidates,compatible,select,assign,progress,claim};
 if(typeof module==='undefined')globalThis.DailyTasks=dailyTaskAPI;
 else module.exports=dailyTaskAPI;
 })();

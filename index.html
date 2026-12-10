@@ -22,9 +22,9 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <link rel="preload" as="font" type="font/woff2" href="./fonts/silkscreen-400.woff2" crossorigin>
 <link rel="preload" as="script" href="./residential-cats.js?v=atlas4">
 <link rel="preload" as="script" href="./economy-core.js?v=supply3">
-<link rel="preload" as="script" href="./daily-task-core.js?v=no-small-tasks1">
+<link rel="preload" as="script" href="./daily-task-core.js?v=reset6am1">
 <link rel="preload" as="script" href="./daily-task-session.js">
-<link rel="preload" as="style" href="./page-shell.css?v=rush-menu1">
+<link rel="preload" as="style" href="./page-shell.css?v=reset6am1">
 <style>
 /* Legacy renderer styles isolated; new design is in pocket-ui.css. */
 @layer legacy {
@@ -2868,7 +2868,7 @@ body,button,input,select,textarea{font-family:'VT323',monospace}
 #mgPanel .wheel-content > *{flex-shrink:0;max-width:100%}
 #mgPanel .mg-page-foot{flex:none;height:env(safe-area-inset-bottom,0px);background:var(--wheel-face)}
 </style>
-<link rel="stylesheet" href="./page-shell.css?v=rush-menu1">
+<link rel="stylesheet" href="./page-shell.css?v=reset6am1">
 <style>
 .city-exchange-room { position:fixed; inset:0; box-sizing:border-box; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); overflow:hidden; background:#171b28; }
 .city-exchange-room[data-room=shop] { background:#102b20; }
@@ -8774,7 +8774,7 @@ return {render,nativeSprite};})();
 
 </script>
 
-<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=rush-menu1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=supply3"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=no-small-tasks1"></script>
+<script src="./city-sprites.js?v=2"></script><script src="./dosh-shop-schedule.js?v=notices1"></script><script src="./exchange-room.js?v=reset6am1"></script><script src="./residential-cats.js?v=atlas4"></script><script src="./city-reward-core.js?v=parcel11"></script><script src="./economy-core.js?v=supply3"></script><script src="./grid-display.js?v=1"></script><script src="./legacy-water-repair.js?v=1"></script><script src="./daily-task-core.js?v=reset6am1"></script>
 <script>
 (async () => {
 'use strict';
@@ -14588,10 +14588,11 @@ const LOGIN_REWARDS=[
 ];
 // A broken streak can be kept for Dosh if the player missed a few days.
 const LOGIN_SAVE_DOSH_PER_DAY=15,LOGIN_SAVE_MAX_DAYS=3;
+// Login rewards share the daily task clock: a new day starts at 6 am local time.
 function loginRewardState(){
-  const at=now(),day=Core.cycle(at);
+  const at=now(),day=Daily.localDay(at);
   const saved=S.loginRewards;
-  const continuing=saved?.day===day||saved?.day===Core.cycle(at-86400000);
+  const continuing=saved?.day===day||saved?.day===Daily.localDay(at-86400000);
   const available=!saved?.day||saved.day<day;
   const missed=saved?.day&&!continuing?Math.round((Date.parse(day)-Date.parse(saved.day))/86400000)-1:0;
   const rescue=available&&saved?.next>0&&missed>=1&&missed<=LOGIN_SAVE_MAX_DAYS
@@ -14613,7 +14614,7 @@ function saveLoginStreak(){
   if((S.stars||0)<rescue.cost){snd('error');toast('You need '+rescue.cost+' Dosh to keep your streak.');return;}
   S.stars-=rescue.cost;
   // Treat yesterday as claimed so today carries on from the saved day.
-  S.loginRewards={day:Core.cycle(now()-86400000),next:S.loginRewards.next};
+  S.loginRewards={day:Daily.localDay(now()-86400000),next:S.loginRewards.next};
   changed();save();renderSheet(true);
   snd('coins');
   toast('Streak kept. Day '+rescue.streakDay+' is ready to collect.');
@@ -14683,7 +14684,7 @@ function tasksHTML() {
         ${ready?collectButton('dclaim',true,false,t.key):''}
       </div>
     </article>`;}).join('');
-  return `<div class="mission-board">${loginRewardsHTML(localDailyResetTime())}<div class="mission-summary"><div>${complete}/${tasks.length} claimed<small>${new Date(daily.day+'T12:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'})} · Resets at ${resetTime}</small></div></div>
+  return `<div class="mission-board">${loginRewardsHTML(resetTime)}<div class="mission-summary"><div>${complete}/${tasks.length} claimed<small>${new Date(daily.day+'T12:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'})} · Resets at ${resetTime}</small></div></div>
     <div class="mission-list">${rows||'<p>No tasks available.</p>'}</div>${previousRewards}</div>`;
 }
 const FPS_DISPLAY_SETTING="bit-burbs:show-fps";
@@ -16885,6 +16886,18 @@ try{localStorage.removeItem('bit-burbs-task-collapsed');}catch{}
 if(!S.loginBoostDay6&&new Date(now()+36e6).toISOString().slice(0,10)==='2026-12-09'){
   S.loginRewards={day:Core.cycle(now()-86400000),next:5};
   S.loginBoostDay6=true;
+}
+// Sorry gift for moving the daily reset to 6 am (10-13 Dec 2026, Brisbane time):
+// every city gets Day 5 of the login rewards ready to collect, once per city.
+// Cities already on Day 6 or 7 keep their place.
+{
+  const giftDay=new Date(now()+36e6).toISOString().slice(0,10);
+  if(!S.loginBoostDay5&&giftDay>='2026-12-10'&&giftDay<='2026-12-13'){
+    const {index,available}=loginRewardState();
+    const further=available?index>=5:index>=6;
+    if(!further)S.loginRewards={day:Daily.localDay(now()-86400000),next:4};
+    S.loginBoostDay5=true;
+  }
 }
 // Reindex saved towns before footprint reconciliation reads their anchors.
 if (S.tiles.length !== N * N) {

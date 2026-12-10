@@ -1,8 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict');
 const Daily=require('../daily-task-core.js');
-const before=new Date(2026,11,2,17,59,59).getTime();
-const reset=new Date(2026,11,2,18).getTime();
+const before=new Date(2026,11,2,5,59,59).getTime();
+const reset=new Date(2026,11,2,6).getTime();
 const profiles=[
  {level:1,population:0,homes:0,businesses:0,cpm:0,housingRoom:0,openJobs:0,stored:0,upgradable:0},
  {level:5,population:8,homes:2,businesses:1,cpm:12,housingRoom:2,openJobs:1,stored:0,upgradable:3},
@@ -52,4 +52,4 @@ assert.equal(Daily.liveBoard(fresh,reset+3*86400000,'fixture',profiles[1]).day,'
 assert.equal(Daily.localDay(reset-1),'2026-12-01');
 assert.equal(Daily.nextLocalReset(reset-1),reset);
 assert.equal(Daily.nextLocalReset(reset),reset+86400000);
-console.log('PASS 640 daily boards: empty/small/large/full cities, varied daily lists, stable targets, claims, 6pm and missed-day rollover');
+console.log('PASS 640 daily boards: empty/small/large/full cities, varied daily lists, stable targets, claims, 6am and missed-day rollover');
