@@ -163,8 +163,8 @@
     const w = current(), t = targets(w.kind, w.intensity);
     const k = Math.min(1, dt / 2.5);
     for (const key in t) amt[key] += (t[key] - amt[key]) * k;
-    let slant = w.kind === 'storm' ? .8 : .3;
-    if (isFinite(w.wind)) slant = Math.min(1, .15 + w.wind / 40) * (Math.sin((w.windDir || 0) * Math.PI / 180) > 0 ? -1 : 1);
+    let slant = w.kind === 'storm' ? .9 : .45;
+    if (isFinite(w.wind)) slant = Math.min(1, .3 + w.wind / 30) * (Math.sin((w.windDir || 0) * Math.PI / 180) > 0 ? -1 : 1);
     amt.slant += (slant - amt.slant) * k;
     // Lights stay on through a storm, with some slack so they never flicker.
     if (!lights && amt.storm > .55) lights = true; else if (lights && amt.storm < .35) lights = false;
@@ -205,37 +205,49 @@
     ['#E5484D'], ['#F5B83D'], ['#38B6A8'], ['#F07AB0'], ['#4F86E8'], ['#9A68EE'], ['#FF8B3D'], ['#7CCB52'], ['#2F3D63'], ['#F1EBDD'],
     ['#E5484D', '#F5B83D', '#4F86E8'], ['#F07AB0', '#FFF4F8', '#F07AB0'], ['#38B6A8', '#F6FBF7', '#38B6A8'], ['#2F3D63', '#F5B83D', '#2F3D63']
   ];
-  // 13 columns: walker columns -2 to 10. 14 rows: walker rows -7 to 6.
-  const SHAFT = '.......K.....';
-  const FRAMES = [
-    ['.............', '.............', '.......K.....', '.......A.....', '......aA.....', '......aA.....', '......aA.....', '.......a.....', SHAFT, SHAFT, SHAFT, SHAFT, SHAFT, SHAFT],
-    ['.............', '......K......', '.....AAA.....', '....AAAAA....', '....aaaaa....', '....a..Ka....', SHAFT, SHAFT, SHAFT, SHAFT, SHAFT, SHAFT, SHAFT, SHAFT],
-    ['.............', '......K......', '...AAAAAAA...', 'AAAAaAAAaAAAA', 'aaaaaaaaaaaaa', 'a...a..Ka...a', SHAFT, SHAFT, SHAFT, SHAFT, SHAFT, SHAFT, SHAFT, SHAFT],
-    ['......K......', '....AAAAA....', '..AAaAAAaAA..', '.AAAaAAAaAAA.', '.aaaaaaaaaaa.', '.a..a..Ka..a.', SHAFT, SHAFT, SHAFT, SHAFT, SHAFT, SHAFT, SHAFT, SHAFT]
+  // 13 columns: walker columns -2 to 10. 17 rows: walker rows -7 to 9.
+  // K shaft, A canopy, a canopy shade, h highlight. The handle hooks below the hand.
+  const SHAFT = '.......K.....', HOOK = '........K....';
+  const STEM = (rows) => Array.from({ length: rows }, () => SHAFT);
+  const MOVING = [
+    ['.............', '.............', '.......K.....', '.......A.....', '......aA.....', '......aA.....', '......aA.....', '.......a.....', ...STEM(8), HOOK],
+    ['.............', '......K......', '.....AAA.....', '....AhAAA....', '....aaaaa....', '....a..Ka....', ...STEM(10), HOOK],
+    ['.............', '......K......', '...AAAAAAA...', 'AAhAaAAAaAAAA', 'aaaaaaaaaaaaa', 'a...a..Ka...a', ...STEM(10), HOOK]
   ];
-  function shadeHex(hex, f) {
-    const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, t = [27, 22, 38];
+  // The open canopy for each style, ending where the plain shaft takes over.
+  const STYLES = {
+    classic: { drip: [1, 11], rows: ['......K......', '....AAAAA....', '..AhaAAAaAA..', '.AhAaAAAaAAA.', '.aaaaaaaaaaa.', '.a..a..Ka..a.'] },
+    dome: { drip: [2, 10], rows: ['......K......', '.....AAA.....', '....hAAAA....', '...hAAaAAA...', '..AAAAaAAAA..', '..aaaaaaaaa..', '..a.a.aKa.a..'] },
+    bold: { drip: [0, 12], stripes: true, rows: ['......K......', '....AAAAA....', '..AAAAAAAAA..', 'AAAAAAAAAAAAA', 'aaaaaaaaaaaaa', 'a...a..Ka...a'] }
+  };
+  let style = 'dome';
+  try { const v = localStorage.getItem('bit-burbs:brolly-style'); if (STYLES[v]) style = v; } catch (e) { /* ignore */ }
+  function openFrame(name) { const r = STYLES[name].rows; return [...r, ...STEM(16 - r.length), HOOK]; }
+  function shadeHex(hex, f, toward) {
+    const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, t = toward || [27, 22, 38];
     return '#' + [r, g, b].map((v, i) => Math.round(v + (t[i] - v) * f).toString(16).padStart(2, '0')).join('');
   }
   const brollyCache = new Map();
-  function brollySprite(colour, frame, flip, q, tint) {
-    const key = colour + '|' + frame + '|' + flip + '|' + q;
+  function brollySprite(colour, frame, flip, q, tint, name) {
+    name = name || style;
+    const key = name + '|' + colour + '|' + frame + '|' + flip + '|' + q;
     let s = brollyCache.get(key);
     if (s) return s;
-    const panels = BROLLIES[colour % BROLLIES.length];
-    const c = document.createElement('canvas'); c.width = 13; c.height = 14;
+    const panels = BROLLIES[colour % BROLLIES.length], spec = STYLES[name];
+    const rows = frame === 3 ? openFrame(name) : MOVING[frame];
+    const c = document.createElement('canvas'); c.width = 13; c.height = 17;
     const g = c.getContext('2d');
-    FRAMES[frame].forEach((row, y) => {
+    rows.forEach((row, y) => {
       for (let x = 0; x < 13; x++) {
-        const ch = row[flip ? 12 - x : x];
+        const col = flip ? 12 - x : x, ch = row[col];
         if (ch === '.') continue;
-        const col = flip ? 12 - x : x;
-        const base = panels[panels.length === 1 ? 0 : col <= 4 ? 0 : col <= 7 ? 1 : 2];
-        const hex = ch === 'K' ? '#3B3340' : ch === 'a' ? shadeHex(base, .32) : base;
+        let base = panels[panels.length === 1 ? 0 : col <= 4 ? 0 : col <= 7 ? 1 : 2];
+        if (spec.stripes && frame === 3 && panels.length === 1 && col % 4 >= 2) base = '#FFF6EA';
+        const hex = ch === 'K' ? '#3B3340' : ch === 'a' ? shadeHex(base, .34) : ch === 'h' ? shadeHex(base, .45, [255, 255, 255]) : base;
         g.fillStyle = tint ? tint(hex) : hex; g.fillRect(x, y, 1, 1);
       }
     });
-    if (brollyCache.size > 600) brollyCache.clear();
+    if (brollyCache.size > 800) brollyCache.clear();
     brollyCache.set(key, c);
     return c;
   }
@@ -244,107 +256,133 @@
     const frame = brollyFrame(p.brolly || 0, p.brollyDir || 1);
     if (frame < 0) return;
     const ox = flip ? -4 : -2;
-    c.drawImage(brollySprite(p.brollyColour || 0, frame, flip, q, tint), x + ox * px, y - 7 * px, 13 * px, 14 * px);
-    // Drips off the canopy edges in heavier rain.
+    c.drawImage(brollySprite(p.brollyColour || 0, frame, flip, q, tint), x + ox * px, y - 7 * px, 13 * px, 17 * px);
+    // Drips run off the canopy edges in heavier rain.
     if (frame === 3 && amt.rain > .3) {
-      const seed = (p.brollyColour || 0) * 7 + (p.skin || 0);
+      const seed = (p.brollyColour || 0) * 7 + (p.skin || 0), bottom = STYLES[style].rows.length - 7;
       c.fillStyle = 'rgba(205,225,255,.85)';
-      for (const edge of [1, 11]) {
+      for (const edge of STYLES[style].drip) {
         const run = (clock * 4 + seed * .37 + edge * .21) % 3;
         if (run > 2) continue;
         const col = flip ? 12 - edge : edge;
-        c.fillRect(x + (ox + col) * px, y + (-1 + Math.floor(run * 2)) * px, px, px);
+        c.fillRect(x + (ox + col) * px, y + (bottom + Math.floor(run * 2)) * px, px, px);
       }
     }
   }
 
   /* ---------- clouds ---------- */
+  // Puffy pixel clouds: finer pixels, a lit rim, a shaded belly and
+  // dithered edges, so they read as soft without any blur.
   let cloudArt = null;
   function makeClouds() {
     const arts = [];
     for (let n = 0; n < 6; n++) {
-      const cw = 30 + Math.floor(rnd(n, 1) * 16), ch = 13 + Math.floor(rnd(n, 2) * 4);
-      const blobs = [], count = 4 + Math.floor(rnd(n, 3) * 3);
+      const cw = 64 + Math.floor(rnd(n, 1) * 30), ch = 26 + Math.floor(rnd(n, 2) * 8);
+      const blobs = [], count = 5 + Math.floor(rnd(n, 3) * 3);
       for (let b = 0; b < count; b++) {
-        const r = 3.5 + rnd(n, b, 4) * 3.5;
-        blobs.push({ x: r + (cw - 2 * r) * (b / (count - 1)), y: ch - 2 - r * (.55 + .45 * rnd(n, b, 5)), r });
+        const mid = 1 - Math.abs(b / (count - 1) - .5) * 2;
+        const r = 7 + mid * 6 + rnd(n, b, 4) * 4;
+        blobs.push({ x: r + (cw - 2 * r) * (b / (count - 1)) + (rnd(n, b, 6) - .5) * 4, y: ch - 3 - r * (.5 + .4 * rnd(n, b, 5)), r });
       }
-      const mask = (x, y) => x >= 0 && y >= 0 && x < cw && y < ch - 1 && blobs.some(b => (x + .5 - b.x) ** 2 + (y + .5 - b.y) ** 2 <= b.r * b.r);
+      // Signed depth inside the cloud, in cells.
+      const depth = (x, y) => {
+        if (y > ch - 3) return -1;
+        let d = -1;
+        for (const b of blobs) d = Math.max(d, b.r - Math.hypot(x + .5 - b.x, y + .5 - b.y));
+        return Math.min(d, ch - 3 - y + .6);
+      };
       const paint = (tones) => {
         const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const g = cv.getContext('2d');
         for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
-          if (!mask(x, y)) continue;
-          const tone = !mask(x, y - 1) || !mask(x, y - 2) ? 0 : !mask(x, y + 1) || !mask(x, y + 2) ? 2 : 1;
+          const d = depth(x, y);
+          if (d < 0) continue;
+          if (d < .9 && (x + y) % 2) continue; // dithered edge
+          const above = depth(x, y - 2), below = depth(x, y + 3);
+          const tone = above < 0 ? 0 : below < 0 ? 3 : depth(x, y + 6) < 0 ? 2 : 1;
           g.fillStyle = tones[tone]; g.fillRect(x, y, 1, 1);
         }
         return cv;
       };
-      arts.push({ w: cw, h: ch, white: paint(['#FFFFFF', '#EEF2F7', '#C9D3DF']), grey: paint(['#9EA8B7', '#838D9D', '#666F7F']), shadow: paint(['#1D2A33', '#1D2A33', '#1D2A33']) });
+      arts.push({ w: cw, h: ch,
+        white: paint(['#FFFFFF', '#F1F4F8', '#D9E0EA', '#B9C4D3']),
+        grey: paint(['#9AA5B8', '#7D889C', '#646F84', '#4A5468']),
+        night: paint(['#4E5870', '#3E475D', '#323A4E', '#262D3E']),
+        shadow: paint(['#16212B', '#16212B', '#16212B', '#16212B']) });
     }
     return arts;
   }
-  const PERIOD_X = 1300, PERIOD_Y = 800, SLOTS = 14;
-  function drawClouds(c, v, t) {
+  const PERIOD_X = 1400, PERIOD_Y = 860, SLOTS = 12;
+  // Calls back with every cloud on screen: art, position, ground position.
+  function eachCloud(v, t, fn) {
     const count = Math.round(amt.cloud * SLOTS);
     if (!count) return;
     cloudArt = cloudArt || makeClouds();
-    const z = v.z, cell = Math.max(v.PX, Math.round(4 * z / v.PX) * v.PX);
-    const lift = 150 * z, vx0 = -v.cx / z, vx1 = (v.W - v.cx) / z, vy0 = -v.cy / z, vy1 = (v.H - v.cy) / z;
-    const gloom = Math.min(1, Math.max(amt.gloom, v.dark * .75));
-    const speed = 7 + 9 * Math.abs(amt.slant);
-    // Zoomed right in, you're under the clouds: they thin out.
-    const near = Math.max(.2, Math.min(1, 2.1 - z));
-    for (let pass = 0; pass < 2; pass++) for (let k = 0; k < count; k++) {
-      const art = cloudArt[k % cloudArt.length];
-      const w = art.w * cell, h = art.h * cell;
-      const bx = rnd(k, 21) * PERIOD_X + t * speed * (.8 + .4 * rnd(k, 22)) * (amt.slant < 0 ? -1 : 1);
-      const by = rnd(k, 23) * PERIOD_Y;
-      const ww = w / z, hh = (h + lift) / z;
-      const nx0 = Math.ceil((vx0 - ww - bx) / PERIOD_X), nx1 = Math.floor((vx1 + ww - bx) / PERIOD_X);
-      const ny0 = Math.ceil((vy0 - h / z - by) / PERIOD_Y), ny1 = Math.floor((vy1 + hh - by) / PERIOD_Y);
+    const z = v.z, cell = Math.max(v.PX, Math.round(2 * z / v.PX) * v.PX);
+    const lift = Math.round(150 * z / v.PX) * v.PX, vx0 = -v.cx / z, vx1 = (v.W - v.cx) / z, vy0 = -v.cy / z, vy1 = (v.H - v.cy) / z;
+    const speed = 6 + 10 * Math.abs(amt.slant);
+    for (let k = 0; k < count; k++) {
+      const art = cloudArt[k % cloudArt.length], w = art.w * cell, h = art.h * cell;
+      const bx = rnd(k, 21) * PERIOD_X + t * speed * (.8 + .4 * rnd(k, 22)) * (amt.slant < 0 ? -1 : 1), by = rnd(k, 23) * PERIOD_Y;
+      const nx0 = Math.ceil((vx0 - w / z - bx) / PERIOD_X), nx1 = Math.floor((vx1 + w / z - bx) / PERIOD_X);
+      const ny0 = Math.ceil((vy0 - h / z - by) / PERIOD_Y), ny1 = Math.floor((vy1 + (h + lift) / z - by) / PERIOD_Y);
       for (let nx = nx0; nx <= nx1; nx++) for (let ny = ny0; ny <= ny1; ny++) {
-        const sx = Math.round((v.cx + (bx + nx * PERIOD_X) * z) / v.PX) * v.PX;
-        const sy = Math.round((v.cy + (by + ny * PERIOD_Y) * z) / v.PX) * v.PX;
-        if (pass === 0) {
-          // Shadows on the ground first, under every cloud.
-          c.globalAlpha = (.1 + .06 * gloom) * near;
-          c.drawImage(art.shadow, sx + Math.round(lift * .25 / v.PX) * v.PX, sy, w, h);
-        } else {
-          const y = sy - Math.round(lift / v.PX) * v.PX;
-          const a = (.58 + .25 * gloom) * near;
-          if (gloom < .98) { c.globalAlpha = a * (1 - gloom); c.drawImage(art.white, sx, y, w, h); }
-          if (gloom > .02) { c.globalAlpha = a * gloom; c.drawImage(art.grey, sx, y, w, h); }
-        }
+        const sx = Math.round((v.cx + (bx + nx * PERIOD_X) * z) / v.PX) * v.PX, sy = Math.round((v.cy + (by + ny * PERIOD_Y) * z) / v.PX) * v.PX;
+        fn(art, sx, sy - lift, sx + Math.round(lift * .3 / v.PX) * v.PX, sy, w, h);
       }
     }
+  }
+  // Zoomed right in, you're under the clouds: they thin out.
+  function cloudNear(z) { return Math.max(.15, Math.min(1, 2 - z)); }
+  function drawCloudShadows(c, v, t) {
+    const a = (.12 + .1 * amt.gloom) * cloudNear(v.z);
+    eachCloud(v, t, (art, x, y, gx, gy, w, h) => { c.globalAlpha = a; c.drawImage(art.shadow, gx, gy, w, h); });
+    c.globalAlpha = 1;
+  }
+  function drawClouds(c, v, t) {
+    const gloom = Math.min(1, Math.max(amt.gloom, v.dark * .75)), a = .9 * cloudNear(v.z);
+    eachCloud(v, t, (art, x, y, gx, gy, w, h) => {
+      if (gloom < .98) { c.globalAlpha = a * (1 - gloom); c.drawImage(art.white, x, y, w, h); }
+      if (gloom > .02) { c.globalAlpha = a * gloom; c.drawImage(art.grey, x, y, w, h); }
+      if (v.dark > .02) { c.globalAlpha = a * Math.min(1, v.dark * 1.1); c.drawImage(art.night, x, y, w, h); }
+    });
     c.globalAlpha = 1;
   }
 
   /* ---------- rain, snow, fog, lightning ---------- */
+  // Long slanted streaks in two layers, each a pixel staircase, with a bright
+  // head on the near drops and splashes where they land.
   function drawRain(c, v, t) {
     const u = v.PX, W = v.W, H = v.H;
-    const max = Math.max(160, Math.min(800, W * H / 520));
+    const max = Math.max(200, Math.min(700, W * H / 420));
     const n = Math.round(amt.rain * max);
     if (!n) return;
-    const slant = amt.slant, step = Math.abs(slant) > .35 ? Math.sign(slant) * u : 0;
-    const spanX = W + 240, spanY = H + 80;
+    const slope = amt.slant * .55, spanX = W + 300, spanY = H + 120;
+    const heads = [];
     for (let layer = 0; layer < 2; layer++) {
-      const near = layer === 1, count = near ? Math.round(n * .55) : n - Math.round(n * .55);
+      const near = layer === 1, count = near ? Math.round(n * .45) : n - Math.round(n * .45);
       c.beginPath();
       for (let k = 0; k < count; k++) {
-        const id = k * 2 + layer, speed = (near ? 560 : 380) * (.85 + .3 * rnd(id, 31));
-        const y = (rnd(id, 32) * spanY + t * speed) % spanY - 40;
-        const xr = rnd(id, 33) * spanX + slant * (y * .45 + t * speed * .45);
-        const x = ((xr % spanX) + spanX) % spanX - 120;
-        const px = Math.round(x / u) * u, py = Math.round(y / u) * u, len = near ? 3 : 2;
-        c.rect(px, py, u, len * u);
-        c.rect(px + step, py + len * u, u, (len + 1) * u);
+        const id = k * 2 + layer, speed = (near ? 760 : 520) * (.85 + .3 * rnd(id, 31));
+        const len = near ? 8 + Math.floor(rnd(id, 34) * 4) : 4 + Math.floor(rnd(id, 34) * 3);
+        const y = (rnd(id, 32) * spanY + t * speed) % spanY - 60;
+        const x = (((rnd(id, 33) * spanX + slope * (y + t * speed * .2)) % spanX) + spanX) % spanX - 150;
+        const x0 = Math.round(x / u), y0 = Math.round(y / u);
+        let runStart = 0, runX = x0;
+        for (let r = 1; r <= len; r++) {
+          const rx = r < len ? Math.round(x0 + r * slope) : null;
+          if (rx !== runX) { c.rect(runX * u, (y0 + runStart) * u, u, (r - runStart) * u); runStart = r; runX = rx; }
+        }
+        if (near) heads.push(Math.round(x0 + (len - 1) * slope) * u, (y0 + len - 1) * u);
       }
-      c.fillStyle = near ? (v.dark > .5 ? 'rgba(190,210,245,.8)' : 'rgba(225,238,255,.85)') : (v.dark > .5 ? 'rgba(160,180,220,.5)' : 'rgba(205,220,245,.55)');
+      c.fillStyle = near ? (v.dark > .5 ? 'rgba(175,195,230,.5)' : 'rgba(205,220,245,.55)') : (v.dark > .5 ? 'rgba(140,160,200,.28)' : 'rgba(180,198,228,.32)');
       c.fill();
     }
-    // Little splashes where drops land.
-    const splashes = Math.round(n * .3);
+    c.beginPath();
+    for (let k = 0; k < heads.length; k += 2) c.rect(heads[k], heads[k + 1], u, u);
+    c.fillStyle = v.dark > .5 ? 'rgba(210,225,255,.75)' : 'rgba(240,247,255,.85)';
+    c.fill();
+    // Splashes where drops land.
+    const splashes = Math.round(n * .25);
     c.beginPath();
     for (let k = 0; k < splashes; k++) {
       const period = .45 + rnd(k, 41) * .35, off = rnd(k, 42) * period;
@@ -356,7 +394,7 @@
       else if (f === 1) { c.rect(x - u, y - u, u, u); c.rect(x + u, y - u, u, u); }
       else { c.rect(x - 2 * u, y, u, u); c.rect(x + 2 * u, y, u, u); c.rect(x - u, y - 2 * u, u, u); c.rect(x + u, y - 2 * u, u, u); }
     }
-    c.fillStyle = v.dark > .5 ? 'rgba(190,210,245,.75)' : 'rgba(235,244,255,.85)';
+    c.fillStyle = v.dark > .5 ? 'rgba(190,210,245,.7)' : 'rgba(235,244,255,.8)';
     c.fill();
   }
   function hudPad(v) { return Math.min(v.H * .3, v.top || 0); }
@@ -440,24 +478,42 @@
   }
 
   // View: W, H (CSS pixels), PX (one art pixel), z, cx, cy (camera), dark, top.
+  // A moody grade: multiply keeps the city's contrast instead of washing it
+  // grey, then the edges fall away into the storm.
+  function drawGrade(c, v) {
+    const dim = amt.dim * (1 - v.dark * .5);
+    if (dim > .005) {
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = shadeHex('#FFFFFF', Math.min(1, dim * 1.8), [84, 100, 140]);
+      c.fillRect(0, 0, v.W, v.H);
+      c.globalCompositeOperation = 'source-over';
+    }
+    if (amt.gloom > .05) {
+      const r = Math.max(v.W, v.H), g = c.createRadialGradient(v.W / 2, v.H * .55, r * .2, v.W / 2, v.H * .55, r * .8);
+      g.addColorStop(0, 'rgba(8,12,30,0)'); g.addColorStop(1, 'rgba(8,12,30,' + (.5 * amt.gloom).toFixed(3) + ')');
+      c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
+    }
+  }
+
+  // View: W, H (CSS pixels), PX (one art pixel), z, cx, cy (camera), dark, top.
   function draw(c, v) {
     const t = performance.now() / 1000;
     c.save();
     c.imageSmoothingEnabled = false;
-    drawClouds(c, v, t);
-    const dim = amt.dim * (1 - v.dark * .55);
-    if (dim > .005) { c.fillStyle = 'rgba(52,64,88,' + dim.toFixed(3) + ')'; c.fillRect(0, 0, v.W, v.H); }
+    drawCloudShadows(c, v, t);
+    drawGrade(c, v);
     drawFog(c, v, t);
     drawRainbow(c, v);
     drawRain(c, v, t);
     drawSnow(c, v, t);
+    drawClouds(c, v, t);
     drawLightning(c, v);
     c.restore();
   }
 
   const api = {
     MODES, start, refresh, setMode, tick, draw, drawUmbrella, summary, iconKind, stormLights, walkPace,
-    wmo, brollyFrame, targets, labels: LABELS, amounts: amt,
+    wmo, brollyFrame, targets, brollySprite, STYLES, get style() { return style; }, labels: LABELS, amounts: amt,
     get mode() { return mode; }, get live() { return live; }, current,
     onThunder: null, onChange: null
   };
