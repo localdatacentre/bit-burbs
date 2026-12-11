@@ -379,8 +379,9 @@ def check_embedded_room_layout(page, panel, room, viewport, insets):
     width, height = viewport
     top, side, bottom = insets
     frame = page.locator('.city-exchange-room[open] iframe').bounding_box()
-    expected = {'x': side, 'y': top, 'width': width - 2 * side,
-                'height': height - top - bottom}
+    # The room paints the whole display. Its own header, content and footer
+    # apply the cutout insets, so check those controls separately below.
+    expected = {'x': 0, 'y': 0, 'width': width, 'height': height}
     assert all(abs(frame[key] - value) <= 1 for key, value in expected.items()), (frame, expected)
 
     def check_control(element):
