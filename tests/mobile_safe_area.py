@@ -13,6 +13,12 @@ from playwright.sync_api import sync_playwright
 from mobile_placement import check_placement
 
 
+MOBILE_VIEWPORTS = (
+    (428, 926, 47, 0, 34), (393, 852, 59, 0, 34),
+    (852, 393, 0, 59, 21), (390, 844, 0, 0, 0), (320, 568, 20, 0, 0),
+)
+
+
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -352,15 +358,59 @@ def check_layout(page, base, viewport, insets):
             page.locator('#sheet [data-act="closeSheet"]').tap()
         check_home_menu(page, True)
 
-    for menu in ["Crates", "Dosh Shop"]:
-        page.get_by_role("button", name=menu, exact=True).tap()
-        check_home_menu(page, False)
-        if menu == "Dosh Shop":
-            page.locator('#mgPanel [data-act="buyDaily"][data-id="wheel"]').tap()
-            check_toast("#mgPanel .mg-screen-head")
-            assert "wheel spin" in page.locator("#toast").inner_text().lower()
-        page.locator("#mgPanel .mgx").tap()
-        check_home_menu(page, True)
+    # The full-city demo has no signed-in account. Crates now opens the real
+    # Exchange only for named cities; exercise that room below after sign-in.
+    page.get_by_role("button", name="Crates", exact=True).tap()
+    check_home_menu(page, True)
+    assert not page.locator('.city-exchange-room[open], #mg.show').count()
+    check_toast("#hud")
+    assert page.locator("#toast").inner_text() == "Sign into your city to open the Exchange."
+
+    page.get_by_role("button", name="Dosh Shop", exact=True).tap()
+    check_home_menu(page, False)
+    page.locator('#mgPanel [data-act="buyDaily"][data-id="wheel"]').tap()
+    check_toast("#mgPanel .mg-screen-head")
+    assert "wheel spin" in page.locator("#toast").inner_text().lower()
+    page.locator("#mgPanel .mgx").tap()
+    check_home_menu(page, True)
+
+
+def check_embedded_room_layout(page, panel, room, viewport, insets):
+    width, height = viewport
+    top, side, bottom = insets
+    frame = page.locator('.city-exchange-room[open] iframe').bounding_box()
+    expected = {'x': side, 'y': top, 'width': width - 2 * side,
+                'height': height - top - bottom}
+    assert all(abs(frame[key] - value) <= 1 for key, value in expected.items()), (frame, expected)
+
+    def check_control(element):
+        box = element.bounding_box()
+        assert box and box['width'] > 0 and box['height'] > 0
+        assert box['x'] >= side - 1 and box['y'] >= top - 1, (room, box, insets)
+        assert box['x'] + box['width'] <= width - side + 1, (room, box, insets)
+        assert box['y'] + box['height'] <= height - bottom + 1, (room, box, insets)
+        return box
+
+    controls = [check_control(panel.locator(selector)) for selector in (
+        '.exchange header h1', '#wallet', '.city-close')]
+    for a, b in combinations(controls, 2):
+        overlap_x = min(a['x'] + a['width'], b['x'] + b['width']) - max(a['x'], b['x'])
+        overlap_y = min(a['y'] + a['height'], b['y'] + b['height']) - max(a['y'], b['y'])
+        assert min(overlap_x, overlap_y) <= 1, (room, a, b)
+    assert panel.locator('html').evaluate('el => el.scrollWidth <= innerWidth')
+
+    pinned = ['.exchange > header'] + ([] if room == 'shop' else ['#pageNav'])
+    before = [panel.locator(selector).bounding_box()['y'] for selector in pinned]
+    panel.locator('#screen').evaluate('el => { el.scrollTop = el.scrollHeight }')
+    for selector, previous in zip(pinned, before):
+        current = panel.locator(selector).bounding_box()['y']
+        assert abs(current - previous) <= 1, (room, selector, previous, current)
+    if room == 'shop':
+        check_control(panel.locator('[data-offer]').last)
+    else:
+        for button in panel.locator('#pageNav button').all():
+            check_control(button)
+    panel.locator('#screen').evaluate('el => { el.scrollTop = 0 }')
 
 
 def check_single_taps(page, session, base):
@@ -504,13 +554,19 @@ def check_single_taps(page, session, base):
             room_downloads.append(request.url)
 
     page.on('request', record_request)
-    for attempt in range(2):
+    # Check the actual signed-in iframe on every phone/cutout configuration,
+    # including reopens and browser Back, rather than the anonymous demo gate.
+    for attempt, (width, height, top, side, bottom) in enumerate(MOBILE_VIEWPORTS):
+        page.set_viewport_size({'width': width, 'height': height})
+        session.send('Emulation.setSafeAreaInsetsOverride', {'insets': {
+            'top': top, 'left': side, 'right': side, 'bottom': bottom}})
         for dock, room in [('Crates', 'vault'), ('Dosh Shop', 'shop')]:
             page.get_by_role('button', name=dock, exact=True).tap()
             # Each dock button must work with a single real touch.
             panel = page.frame_locator('.city-exchange-room[open] iframe')
             panel.locator(f'body[data-screen="{room}"] #wallet .currency').wait_for(state='visible')
             check_home_menu(page, False)
+            check_embedded_room_layout(page, panel, room, (width, height), (top, side, bottom))
             if room == 'vault':
                 purchase = panel.locator('[data-action="buy-crate"]')
                 assert purchase.is_enabled()
@@ -538,6 +594,7 @@ def check_single_taps(page, session, base):
             check_home_menu(page, True)
             assert page.evaluate("window.preExchangeCanvas === document.querySelector('#game')")
             assert page.url == base + '/'
+        print(f'Passed signed-in Exchange {width} × {height} with top inset {top}', flush=True)
     assert not room_downloads, room_downloads
     assert all(action not in ('releaseShop', 'releaseExchange') for action in requests), requests
     page.remove_listener('request', record_request)
@@ -969,10 +1026,7 @@ def main():
                      ? [{id:'fixture-copy', owner:'you', model:'statue', state:'inventory'}] : []});
         """))
         session = context.new_cdp_session(page)
-        for width, height, top, side, bottom in [
-            (428, 926, 47, 0, 34), (393, 852, 59, 0, 34),
-            (852, 393, 0, 59, 21), (390, 844, 0, 0, 0), (320, 568, 20, 0, 0)
-        ]:
+        for width, height, top, side, bottom in MOBILE_VIEWPORTS:
             page.set_viewport_size({"width": width, "height": height})
             session.send("Emulation.setSafeAreaInsetsOverride", {"insets": {
                 "top": top, "left": side, "right": side, "bottom": bottom}})
