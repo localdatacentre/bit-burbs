@@ -300,13 +300,32 @@ def check_layout(page, base, viewport, insets):
                     assert tab.get_attribute("aria-pressed") == "true"
                     check_home_menu(page, False)
             if menu == "Tasks":
-                page.locator(".login-strip").get_by_role("button", name="Collect", exact=True).tap()
-                assert page.locator(".login-strip").get_by_role("button", name="Reward collected").is_disabled()
+                login = page.locator("#sheet .login-strip")
+                schedule = login.locator(".login-tiles")
+                assert schedule.is_visible()
+                tiles = schedule.locator(".login-tile")
+                assert tiles.locator("b").all_text_contents() == [f"Day {day}" for day in range(1, 8)]
+                ready = schedule.locator(".login-tile.ready")
+                assert ready.count() == 1
+                # The fixture may receive a dated welcome-back gift; follow its
+                # ready day instead of assuming every run starts on Day 1.
+                ready_day = int(ready.locator("b").inner_text().split()[-1])
+                login.get_by_role("button", name="Collect", exact=True).tap()
+                assert login.get_by_role("button", name="Reward collected").is_disabled()
                 check_toast("#sheet .shead")
                 assert "voucher" in page.locator("#toast").inner_text().lower()
-                schedule = page.locator('#sheet details[data-login-schedule]')
-                schedule.locator("summary").tap()
-                assert schedule.evaluate("(el) => el.open")
+                assert schedule.locator(".login-tile.ready").count() == 0
+                claimed = tiles.nth(ready_day - 1)
+                assert "done" in claimed.get_attribute("class").split()
+                assert claimed.locator("small").inner_text() == "Collected"
+                assert "jackpot" in tiles.last.get_attribute("class").split()
+                # The seven-day schedule is always expanded. Every tile must
+                # remain readable and reachable within the simulated cutouts.
+                for day in range(1, 8):
+                    selector = f"#sheet .login-tiles > .login-tile:nth-child({day})"
+                    page.locator(selector).scroll_into_view_if_needed()
+                    check(selector, True)
+                    assert page.locator(selector).evaluate("el => el.scrollWidth <= el.clientWidth + 1")
                 check_home_menu(page, False)
             sheet = check("#sheet")
             assert abs(sheet["y"] + sheet["height"] - height) <= 1, (menu, sheet)
