@@ -317,7 +317,9 @@ def check_layout(page, base, viewport, insets):
                 assert schedule.locator(".login-tile.ready").count() == 0
                 claimed = tiles.nth(ready_day - 1)
                 assert "done" in claimed.get_attribute("class").split()
-                assert claimed.locator("small").inner_text() == "Collected"
+                # The label is painted uppercase by CSS; check its semantic
+                # text independently of that presentation transform.
+                assert claimed.locator("small").text_content().strip() == "Collected"
                 assert "jackpot" in tiles.last.get_attribute("class").split()
                 # The seven-day schedule is always expanded. Every tile must
                 # remain readable and reachable within the simulated cutouts.
