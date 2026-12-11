@@ -1,7 +1,7 @@
 // Player accounts are separate from the owner administration site.
 (() => {
   'use strict';
-  const apiUrl='https://bit-burbs-banksia-playtest.enchantingdish1.chatgpt.site/api/player-account';
+  const apiUrl='https://bb-backend.jaredcraig-collins.workers.dev/api/player-account';
   function accountLink(fragment) {
     const hash=new URLSearchParams(fragment.slice(1));
     if(hash.has('verifyEmail'))return {action:'verify',token:hash.get('verifyEmail')};
