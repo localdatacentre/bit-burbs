@@ -613,11 +613,11 @@ def check_single_taps(page, session, base):
 
 
 def check_local_reset_labels(browser, base):
-    # New York switches to daylight saving at 07:00 UTC on this date. Both
-    # resets still fall on the previous local calendar day in Honolulu.
-    for zone, login_time, shop_time in [
-        ("America/New_York", "4:00 am", "4:15 am"),
-        ("Pacific/Honolulu", "10:00 pm", "10:15 pm"),
+    # New York switches to daylight saving at 07:00 UTC on this date. The shop
+    # reset is an absolute timestamp; tasks and login rewards reset at 6 am local.
+    for zone, shop_time in [
+        ("America/New_York", "4:15 am"),
+        ("Pacific/Honolulu", "10:15 pm"),
     ]:
         context = browser.new_context(timezone_id=zone, locale="en-US", service_workers="block")
         page = context.new_page()
@@ -642,12 +642,12 @@ def check_local_reset_labels(browser, base):
         page.add_locator_handler(page.locator("#modal.show #bagLater"), lambda button: button.click())
         page.add_locator_handler(page.locator("#modal.show #repairDone"), lambda button: button.click())
         page.get_by_role("button", name="Tasks", exact=True).click()
-        check_time("#sheet .mission-summary small", "6:00 pm")
+        check_time("#sheet .mission-summary small", "6:00 am")
         rows = page.locator(".mission-row")
         assert len(set(rows.evaluate_all("(rows) => rows.map(row => row.dataset.task)"))) == 10
         assert page.get_by_role("button", name="Next tasks").count() == 0
         page.locator(".login-strip").get_by_role("button", name="Collect", exact=True).click()
-        check_time("#sheet .login-strip > div p:last-child", login_time)
+        check_time("#sheet .login-strip > div p:last-child", "6:00 am")
         context.close()
 
 
