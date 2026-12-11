@@ -688,12 +688,15 @@ def check_crate_start(browser, base):
 
 
 def check_email_link_entry(browser, base):
-    # Use only local, mocked account responses. Opening mail must show the
-    # password form; only submitting the form can verify or reset an account.
-    for action, fragment, heading, field in [
-        ("verify", "verifyEmail", "Verify your email", "Password"),
-        ("reset", "resetPassword", "Choose a new password", "New password"),
-        ("verifyCode", None, "Enter verification code", "Password"),
+    # Use only local, mocked account responses. Legacy verification links open
+    # the code form; reset links work only before password codes are enabled.
+    # Navigation alone must never verify/reset an account or open its city.
+    for action, fragment, password_codes in [
+        ("verifyCode", "verifyEmail", True),
+        ("verifyCode", None, True),
+        ("reset", "resetPassword", False),
+        ("resetCode", "resetPassword", True),
+        ("resetCode", None, True),
     ]:
         mobile = fragment is not None
         with browser.new_context(viewport={"width": 390 if mobile else 1366, "height": 844}, is_mobile=mobile,
@@ -701,9 +704,10 @@ def check_email_link_entry(browser, base):
             page = context.new_page()
             page.set_default_timeout(5000)
             token = "ab" * 32
-            code = "cd" * 16
+            session_code = "cd" * 16
             password = "test-email-link-password"
             calls = []
+            payloads = []
             city_opens = []
             cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type",
                     "Access-Control-Allow-Methods": "POST, OPTIONS"}
@@ -718,18 +722,29 @@ def check_email_link_entry(browser, base):
                 status = 200
                 if route.request.url.endswith("/player-account"):
                     calls.append(request)
+                    payloads.append(body)
                     if request == "capabilities":
-                        data = {"emailAccounts": True, "signIn": True, "verificationCodes": True}
+                        data = {"emailAccounts": True, "signIn": True, "verificationCodes": True,
+                                "passwordCodes": password_codes}
+                    elif request == "forgotCode":
+                        assert action == "resetCode"
+                        assert body == {"action": "forgotCode", "login": "mailfixture"}
+                        data, status = {"ok": True, "message": "A code will arrive if the account can be recovered."}, 202
                     else:
                         assert request == action
                         if action == "verifyCode":
+                            assert set(body) == {"action", "name", "code", "password"}
                             assert body["name"] == "mailfixture" and body["code"] == "012345"
+                        elif action == "resetCode":
+                            assert set(body) == {"action", "login", "code", "password"}
+                            assert body["login"] == "mailfixture" and body["code"] == "012345"
                         else:
+                            assert set(body) == {"action", "token", "password"}
                             assert body["token"] == token
                         if body["password"] == password:
-                            data = {"name": "mailfixture", "code": code, "expires": int(time() * 1000) + 3600000}
+                            data = {"name": "mailfixture", "code": session_code, "expires": int(time() * 1000) + 3600000}
                         else:
-                            data, status = {"error": "Link or password is incorrect."}, 400
+                            data, status = {"error": "Code or password is incorrect."}, 400
                 elif request == "username":
                     city_opens.append((body["name"], body["code"]))
                     data = {"name": "mailfixture", "emailLinked": True, "verified": True}
@@ -740,25 +755,59 @@ def check_email_link_entry(browser, base):
             page.route("**/api/live-city", respond)
             page.goto(base + ("/#" + fragment + "=" + token if fragment else "/"), wait_until="domcontentloaded")
             dialog = page.locator("dialog[open]")
-            if action == "verifyCode":
+            if fragment is None:
                 page.get_by_role("button", name="Play", exact=True).click()
-                dialog.get_by_role("button", name="Enter verification code", exact=True).click()
-                dialog.get_by_label("Username", exact=True).fill("MailFixture")
-                dialog.get_by_label("Six-digit verification code").fill("012345")
+                dialog.get_by_role("button", name="Enter verification code" if action == "verifyCode" else "Forgot password?", exact=True).click()
+            heading = {"verifyCode": "Enter your code", "reset": "Choose a new password",
+                       "resetCode": "Reset your password"}[action]
             dialog.get_by_role("heading", name=heading, exact=True).wait_for()
-            assert action not in calls and not city_opens
+            assert calls == ["capabilities"] and not city_opens
             assert not page.locator("body.city-ready").count()
-            if action == "verify":
-                dialog.get_by_label(field).fill("incorrect-fixture-password")
-                dialog.locator("button[type=submit]").tap()
-                page.wait_for_function("""document.querySelector('dialog[open] [role=status]').textContent.includes('Link or password is incorrect.')""")
+            assert page.evaluate("localStorage.getItem('bit-burbs:roster2:mailfixture:cloud-key')") is None
+            if fragment:
+                assert page.evaluate("location.hash") == ""
+            if action == "verifyCode":
+                if fragment:
+                    assert "Verification now uses codes" in dialog.locator("[role=status]").inner_text()
+                dialog.get_by_label("Username", exact=True).fill("MailFixture")
+            elif action == "resetCode":
+                if fragment:
+                    assert "Password resets now use codes" in dialog.locator("[role=status]").inner_text()
+                assert not dialog.get_by_label("Six-digit code", exact=True).count()
+                dialog.get_by_label("Username or email", exact=True).fill("mailfixture")
+                dialog.get_by_role("button", name="Email me a code", exact=True).click()
+                dialog.get_by_role("heading", name="Choose a new password", exact=True).wait_for()
+                assert calls == ["capabilities", "forgotCode"] and not city_opens
+                assert dialog.get_by_label("Username or email", exact=True).input_value() == "mailfixture"
+                assert not page.locator("body.city-ready").count()
+            if action in ("verifyCode", "resetCode"):
+                code_field = dialog.get_by_label("Six-digit code", exact=True)
+                assert code_field.get_attribute("autocomplete") == "one-time-code"
+                assert code_field.get_attribute("inputmode") == "numeric"
+                assert code_field.get_attribute("pattern") == "[0-9]{6}"
+                code_field.fill("012345")
+            field = "Password" if action == "verifyCode" else "New password"
+            if action == "verifyCode":
+                dialog.get_by_label(field, exact=True).fill("incorrect-fixture-password")
+                if mobile:
+                    dialog.locator("button[type=submit]").tap()
+                else:
+                    dialog.locator("button[type=submit]").click()
+                page.wait_for_function("""document.querySelector('dialog[open] [role=status]').textContent.includes('Code or password is incorrect.')""")
                 assert not city_opens and not page.locator("body.city-ready").count()
+                assert dialog.get_by_label("Username", exact=True).input_value() == "MailFixture"
+                assert dialog.get_by_label("Six-digit code", exact=True).input_value() == "012345"
+                assert page.evaluate("localStorage.getItem('bit-burbs:roster2:mailfixture:cloud-key')") is None
             dialog.get_by_label(field).fill(password)
             dialog.locator("button[type=submit]").click()
             page.locator("body.city-ready").wait_for(state="attached")
-            assert city_opens == [("mailfixture", code)]
-            assert calls.count(action) == (2 if action == "verify" else 1)
-    print("Email links on mobile and a code typed on a laptop open the verified city", flush=True)
+            assert city_opens == [("mailfixture", session_code)]
+            expected = ["verifyCode", "verifyCode"] if action == "verifyCode" else ["forgotCode", "resetCode"] if action == "resetCode" else ["reset"]
+            assert [call for call in calls if call != "capabilities"] == expected
+            assert page.evaluate("localStorage.getItem('bit-burbs:roster2:mailfixture:cloud-key')") == session_code
+            if action != "reset":
+                assert all("token" not in payload for payload in payloads)
+    print("Verification codes, legacy mail-link redirects, password retry, and capability-gated reset flows passed on phone and desktop", flush=True)
 
 
 def check_beta_account_entry(browser, base):
@@ -770,12 +819,26 @@ def check_beta_account_entry(browser, base):
                                           service_workers="block")
             page = context.new_page()
             page.route("https://**/*", lambda route: route.abort())
+            account_calls = []
             if availability != "offline":
-                page.route("**/api/player-account", lambda route: route.fulfill(
-                    json={"signIn": True, "emailAccounts": availability == "working"},
-                    headers={"Access-Control-Allow-Origin": "*",
-                             "Access-Control-Allow-Headers": "Content-Type",
-                             "Access-Control-Allow-Methods": "POST, OPTIONS"}))
+                def account_response(route):
+                    headers = {"Access-Control-Allow-Origin": "*",
+                               "Access-Control-Allow-Headers": "Content-Type",
+                               "Access-Control-Allow-Methods": "POST, OPTIONS"}
+                    if route.request.method == "OPTIONS":
+                        route.fulfill(status=204, headers=headers)
+                        return
+                    body = route.request.post_data_json
+                    account_calls.append(body["action"])
+                    if body["action"] == "capabilities":
+                        route.fulfill(json={"signIn": True, "emailAccounts": availability == "working",
+                                            "verificationCodes": True, "passwordCodes": True}, headers=headers)
+                    else:
+                        assert availability == "working"
+                        assert body == {"action": "signup", "name": "tester", "email": "tester@example.invalid",
+                                        "password": "testing-verification"}
+                        route.fulfill(status=202, json={"ok": True, "message": "Check your email."}, headers=headers)
+                page.route("**/api/player-account", account_response)
             if availability == "offline":
                 # A device which played as a guest must remain at the account gate
                 # during an outage, without modifying its original city.
@@ -802,13 +865,21 @@ def check_beta_account_entry(browser, base):
                 assert dialog.get_by_role("button", name="Sign in", exact=True).is_visible()
             if availability == "working":
                 create.click()
+                dialog.get_by_role("heading", name="Create player account", exact=True).wait_for()
                 assert dialog.get_by_label("Email", exact=True).is_visible()
                 check_locked()
                 dialog.get_by_label("Username", exact=True).fill("tester")
                 dialog.get_by_label("Email", exact=True).fill("tester@example.invalid")
                 dialog.get_by_label("Password").fill("testing-verification")
-                dialog.get_by_role("button", name="Send verification email").click()
+                dialog.get_by_role("button", name="Email me a code", exact=True).click()
                 dialog.get_by_role("heading", name="Check your email").wait_for()
+                check_locked()
+                dialog.get_by_role("button", name="Enter verification code", exact=True).click()
+                dialog.get_by_role("heading", name="Enter your code", exact=True).wait_for()
+                assert dialog.get_by_label("Username", exact=True).input_value() == "tester"
+                assert dialog.get_by_label("Six-digit code", exact=True).input_value() == ""
+                assert dialog.get_by_label("Password", exact=True).input_value() == ""
+                assert account_calls == ["capabilities", "signup"]
                 check_locked()
             else:
                 assert not create.count()
@@ -840,8 +911,10 @@ def check_beta_account_entry(browser, base):
         page.get_by_role("button", name="Play", exact=True).click()
         dialog = page.locator("dialog[open]")
         dialog.wait_for()
+        dialog.get_by_role("heading", name="Link your city", exact=True).wait_for()
         assert dialog.get_by_label("Email", exact=True).is_visible()
         assert dialog.get_by_label("Username", exact=True).input_value() == "returning"
+        assert dialog.get_by_role("button", name="Email me a code", exact=True).is_visible()
         assert not dialog.get_by_role("button", name=bypass).count()
         page.keyboard.press("Escape")
         assert dialog.is_visible() and not page.locator("body.city-ready").count()
