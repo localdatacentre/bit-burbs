@@ -56,7 +56,7 @@ assert.equal(config.space.price, 2302720);
 const econ = vm.createContext({ECON: config});
 vm.runInContext(html.slice(html.indexOf('const DEFS ='), html.indexOf('const SVC_NAMES =')) + ';this.quotes=BUILDING_QUOTES;', econ);
 assert.equal(econ.quotes.space.first, 2160000);
-assert.equal(econ.quotes.space.purchases[1], 2916000);
+assert.equal(econ.quotes.space.purchases[1], 2484000); // +15% of the first price per copy
 assert.equal(econ.quotes.warehouse.first, 3024000);
 
 // The Exchange rooms' compact wallet truncates as well.

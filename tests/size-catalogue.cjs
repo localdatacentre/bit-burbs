@@ -16,10 +16,12 @@ for(const [kind,ids]of Object.entries(groups)){
  for(const id of ids){
   assert(quotes[id].first===values[id].coins);
   for(let level=1;level<5;level++)assert(quotes[id].upgrades[level]>0);
-  for(let copies=0;copies<25;copies++){
-   const at=ids.indexOf(id);if(at===ids.length-1)continue;
-   const price=Math.min(quotes[id].purchases[copies]??Infinity,quotes[id].ceiling??Infinity);
-   assert(price<quotes[ids[at+1]].first,'Repeat purchase must not invert size prices');
+  // Each copy costs 15% of the first price more than the last, with no ceiling.
+  assert.equal(quotes[id].ceiling,undefined,'Repeat prices have no ceiling');
+  for(const copies of [1,2,5,10,25,100]){
+   const want=quotes[id].first*(1+.15*copies);
+   assert(Math.abs(quotes[id].purchases[copies]-want)<=Math.max(10,want*.0001),id+' copy '+copies+' follows the 15% rule');
+   assert(quotes[id].purchases[copies]>quotes[id].purchases[copies-1],id+' always gets dearer');
   }
  }
 }
