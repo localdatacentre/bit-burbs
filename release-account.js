@@ -20,7 +20,7 @@ function releaseIdentity(){
 }
 function releaseRequest(body,signal){
  const leaving=body.action==='presence'&&body.visible===false;
- return fetch('https://bit-burbs-banksia-playtest.enchantingdish1.chatgpt.site/api/live-city',{
+ return fetch('https://bb-backend.jaredcraig-collins.workers.dev/api/live-city',{
   method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
   headers:{'Content-Type':leaving?'text/plain;charset=UTF-8':'application/json'},body:JSON.stringify({roster:'beta-roster-2',...body}),
   keepalive:leaving,signal

@@ -69,7 +69,7 @@ ctx.$('#wheelOdds').open = true;
 ctx.updateWheelUI();
 assert.match(ctx.$('#wheelPrizeOdds').innerHTML, /\+1 free spin<\/span><b>6\.25%/);
 ctx.spin(); // scheduled opportunity
-assert.deepEqual(daily, ['freeSpin']);
+assert.deepEqual(daily, ['freeSpin', 'spinWheel']);
 assert.equal(ctx.S.wheelT, reset - 10);
 assert.equal(ctx.S.tickets, 6);
 assert.equal(ctx.S.wheelBonus.won, 1);
@@ -77,6 +77,7 @@ assert.equal(ctx.S.wheelBonus.pending, true);
 const savedAward = snapshots[0];
 ctx.spin(); // repeat tap within the animation
 assert.equal(snapshots.length, 1);
+assert.deepEqual(daily, ['freeSpin', 'spinWheel'], 'repeat taps do not advance daily tasks');
 const finalAngle = ctx.wheelAngle(9000);
 const section = angle => Math.floor(((2*Math.PI-angle%(2*Math.PI))%(2*Math.PI)) / (2*Math.PI/6));
 assert.equal(section(finalAngle), 5, 'pointer lands on the bonus-spin wedge');
@@ -98,10 +99,10 @@ assert.equal(resumed.ctx.S.wheelBonus.pending, false);
 assert.equal(resumed.ctx.S.deeds, 3);
 assert.equal(resumed.ctx.S.tickets, 6);
 assert.equal(resumed.ctx.S.wheelT, reset - 10);
-assert.equal(resumed.daily.length, 0);
+assert.deepEqual(resumed.daily, ['spinWheel'], 'a bonus spin advances the spin task without consuming a scheduled free spin');
 resumed.ctx.finishWheelSpin();
 resumed.ctx.spin();
-assert.deepEqual(resumed.daily, ['freeSpin']);
+assert.deepEqual(resumed.daily, ['spinWheel', 'freeSpin', 'spinWheel']);
 assert.equal(resumed.ctx.S.wheelBonus.won, 1);
 
 function tap() { ctx.spin(); ctx.finishWheelSpin(); }
@@ -133,8 +134,10 @@ tap(); // 10th spin milestone applies equally to all sources
 assert.equal(ctx.S.wheelPips, 0);
 assert.equal(ctx.S.crateVouchers, 2);
 assert.equal(ctx.S.xp, 50);
+assert.deepEqual(daily, ['freeSpin', ...Array(10).fill('spinWheel')], 'each successful spin advances the task once across every source');
 const empty = game({...initial, tickets: 0, wheelT: reset}, reset);
 empty.ctx.spin();
 assert.equal(empty.snapshots.length, 0);
 assert.equal(empty.ctx.S.xp, 0);
+assert.deepEqual(empty.daily, [], 'an unavailable spin does not advance daily tasks');
 console.log('PASS: wheel odds, bonus provenance, reconnect, no chains, daily cap and Brisbane reset, smooth angle transitions, single reveal, and tenth-spin rewards');

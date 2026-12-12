@@ -21,15 +21,18 @@ for(const tile of tiles) {
   assert.equal(refund({id:tile.id}),0);
 }
 const stops=tiles.map(t=>({t,x:0,y:0,dx:1,dy:0}));
+const daily=[];
 const service=gameFunction('serviceBuses',{S,buses:[],streetMap:()=>({stops,buildings:[],roads:new Map()}),
-  stopInterval:600,dailyEvent:noop,now:()=>0,document:{hidden:false},labState:()=>({lastAction:0}),dropPassengers:noop,changed:noop,N:32});
+  stopInterval:600,dailyAction:(...event)=>daily.push(event),now:()=>0,document:{hidden:false},labState:()=>({lastAction:0}),dropPassengers:noop,changed:noop,N:32});
 service(599);
 assert.equal(tiles[0].visits,undefined);
+assert.deepEqual(daily,[]);
 service(1);
 service(1200);
 assert.equal(S.cash,0);
 assert.deepEqual(tiles.map(t=>t.visits),[3,3]);
 assert.deepEqual(tiles.map(t=>t.id),['hailStop','busShelter']);
+assert.deepEqual(daily,[['busVisit',1],['busVisit',1],['busVisit',2],['busVisit',2]]);
 assert(!html.includes('shelterUpgrade') && !html.includes('function upgradeStop('));
 const config=JSON.parse(html.match(/window.BB_ECONOMY=(\{.*?\});<\/script>/)[1]);
 const DEFS=Function('ECON',html.slice(html.indexOf('const DEFS ='),html.indexOf('const SVC_NAMES ='))+';return DEFS;')(config);
