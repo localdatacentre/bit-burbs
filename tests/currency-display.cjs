@@ -36,7 +36,7 @@ assert.equal(fmt(1234567890), '1.2B');
 // Shortfall messages name the exact total and the exact coins still needed.
 ctx.S.cash = 2155000.4;
 assert.equal(coinShortfall(2160000, 'Space Ex Rocket Facility'),
-  'Space Ex Rocket Facility costs 2,160,000 coins. You need 5,000 more.');
+  'Space Ex Rocket Facility costs 2,160,000 Council Funds. You need 5,000 more.');
 ctx.S.cash = 2159999.6;
 assert.match(coinShortfall(2160000, 'Space Ex Rocket Facility'), /You need 1 more\.$/);
 

@@ -3150,10 +3150,10 @@ function cityFailed(message){
   <div class="hrow">
     <div class="lvl" aria-label="City level"><span id="lvlNum">1</span></div>
     <div class="cname"><b class="wm">BIT-BURBS</b><small class="beta-label" style="display:block;color:#ffda85">BETA</small><div class="xp-row"><div class="xp" aria-hidden="true"><i id="xpFill"></i></div><span id="xpCount">0/60 XP</span></div></div>
-    <div class="clock-stack"><output id="fpsCounter" aria-live="off" aria-label="Rendered frames per second">— fps</output><button id="clock" type="button" aria-label="Local time and daylight hours" aria-describedby="clockT"><canvas id="clockIcon" width="28" height="28" style="width:14px;height:14px"></canvas><span id="clockT">--</span></button><div id="boost" hidden aria-label="Double coin earnings"><canvas class="coin-boost-icon" data-icon="cash" width="48" height="48" aria-hidden="true"></canvas><b>2×</b> <span id="boostT"></span></div></div>
+    <div class="clock-stack"><output id="fpsCounter" aria-live="off" aria-label="Rendered frames per second">— fps</output><button id="clock" type="button" aria-label="Local time and daylight hours" aria-describedby="clockT"><canvas id="clockIcon" width="28" height="28" style="width:14px;height:14px"></canvas><span id="clockT">--</span></button><div id="boost" hidden aria-label="Double Council Funds earnings"><canvas class="coin-boost-icon" data-icon="cash" width="48" height="48" aria-hidden="true"></canvas><b>2×</b> <span id="boostT"></span></div></div>
   </div>
   <div class="cpmbar">
-    <div class="coin-bank" role="group" aria-label="Coins"><canvas data-icon="cash" width="32" height="32" aria-hidden="true"></canvas><div class="coin-bank-text"><b id="cash" aria-live="off">0</b><span id="cashGain" aria-hidden="true"></span><span id="cpmLbl"><span class="stat-value">+<span id="cpmValue">0</span></span> <span class="stat-unit">coins/min</span></span></div></div>
+    <div class="coin-bank" role="group" aria-label="Council Funds"><canvas data-icon="cash" width="32" height="32" aria-hidden="true"></canvas><div class="coin-bank-text"><b id="cash" aria-live="off">0</b><span id="cashGain" aria-hidden="true"></span><span id="cpmLbl"><span class="stat-value">+<span id="cpmValue">0</span></span> <span class="stat-unit">/hr</span></span></div></div>
     <div class="stock-actions">
       <button class="pixel-btn rsall" id="rsAll" aria-label="Restock businesses">Restock</button>
       <button class="pixel-btn rush" id="rushAll" aria-label="Open the rush menu" data-idle="true">Rush</button>
@@ -8939,7 +8939,7 @@ function economyInstall(){
   if(cityHandedToExchange)return;
   backgroundSaved=false;
   derive();const got=labAccrue(now(),true);labSyncTasks();labState().lastAction=now();save();updateSky();
-  if(got>0)toast('Away income: +'+fmt(got)+' Coins');
+  if(got>0)toast('G’day Mayor. The locals paid +'+fmt(got)+' in rates while you were out.');
  },true);
  window.addEventListener('pagehide',saveOnBackground);
  window.addEventListener('pageshow',()=>{if(S?.economyLab){labSyncTasks();if(sheet==='tasks')renderSheet(true);}});
@@ -9429,7 +9429,7 @@ const BUILD_TABS = [
   ['util', 'Utilities', ['wind', 'wtower', 'pump', 'solar', 'solar2', 'nuclear']],
   ['services', 'City Services', ['hall', 'school']],
   ['transport', 'Roads & Transport', ['road', 'hailStop','busShelter','parkSmall','parkLarge','parkXL']],
-  ['parks', 'Parks & Greenery', parkAndGreeneryIds],
+  ['parks', 'Reserves & Greenery', parkAndGreeneryIds],
   ['landmarks', 'Landmarks', [...cityDecorationIds].filter(id=>!parkAndGreeneryIds.includes(id))]
 ];
 // Keep repeat purchases below the next model in the same build category.
@@ -9467,7 +9467,7 @@ const WHEEL_RARITIES = {
 const WHEEL_BONUS_CHANCE = 6.25;
 const WHEEL_BONUS_LIMIT = 3;
 const WHEEL_SECTIONS = [
-  { kind: 'cash', name: 'Coins', c: '#FFF29B', payouts: [[3000, 9.5], [8000, 4], [18000, 1.5]] },
+  { kind: 'cash', name: 'Council Funds', c: '#FFF29B', payouts: [[3000, 9.5], [8000, 4], [18000, 1.5]] },
   { kind: 'voucher', name: 'Restock', c: '#9FDBFF', payouts: [[1, 13], [2, 5], [3, 2]] },
   { kind: 'stars', name: 'Dosh', c: '#A3F0CB', payouts: [[10, 9.5], [20, 4], [45, 1.5]] },
   { kind: 'crateVoucher', name: 'Crate vouchers', c: '#D0ADFF', payouts: [[1, 20], [2, 15], [5, 8]] },
@@ -9512,7 +9512,7 @@ const DAILY_DEALS = {
   wheel:  { name: 'Lucky Wheel Spin', desc: 'One extra spin on the Lucky Wheel.', price: 16, icon: ['wheel'] },
   silver: { name: '2 Crate Vouchers', desc: 'Enough for a Silver crate.', price: 28, icon: ['crateVoucher'] },
   gold:   { name: '6 Crate Vouchers', desc: 'Enough for a Gold crate.', price: 58, icon: ['crateVoucher'] },
-  coins:  { name: 'Coin Bundle', desc: 'A handy bundle of 1,200 Coins.', price: 34, icon: ['cash'] }
+  coins:  { name: 'Council Funds Bundle', desc: 'A handy bundle of 1,200 Council Funds.', price: 34, icon: ['cash'] }
 };
 
 
@@ -9651,7 +9651,7 @@ function fmt(n) {
 // A purchase message gives the exact price and the exact coins still needed.
 function coinShortfall(cost, what) {
   const missing = Math.max(1, Math.ceil(cost - (S.cash || 0)));
-  return (what ? what + ' costs ' : 'This costs ') + fmtExact(cost) + ' coins. You need ' + fmtExact(missing) + ' more.';
+  return (what ? what + ' costs ' : 'This costs ') + fmtExact(cost) + ' Council Funds. You need ' + fmtExact(missing) + ' more.';
 }
 function mmss(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); const m = Math.floor(s / 60); const h = Math.floor(m / 60); if (h) return h + 'h ' + (m % 60) + 'm'; return m + ':' + String(s % 60).padStart(2, '0'); }
 const need = L => Core.need(L);
@@ -10141,7 +10141,7 @@ function upgrade(i, j) {
   if (typeof snd === 'function') snd(t.lvl >= UP_MAX ? 'maxup' : 'upgrade');
   changed();
 }
-function upBenefit(d) { return d.type === 'shop' || d.type === 'ind' ? 'Earnings ×' + UP_MULS[2] + ' → ×' + UP_MULS[5] + ' at max level' : d.type === 'home' ? 'More room for residents' : d.type === 'ind' ? '+35% production' : '+35% supply'; }
+function upBenefit(d) { return d.type === 'shop' || d.type === 'ind' ? 'Earnings ×' + UP_MULS[2] + ' → ×' + UP_MULS[5] + ' at max level' : d.type === 'home' ? 'More room for locals' : d.type === 'ind' ? '+35% production' : '+35% supply'; }
 
 /* ================= simulation ================= */
 let D = { list: [], homes: [], shops: [], ind: [], happy: 50, cap: 0, jobs: 0, availableJobs: 0, servicesOK: false, employed: 0, supP: 0, supW: 0, useP: 0, useW: 0, utilities: utilityNotices({list:[],supP:0,supW:0}), demand: [0, 0, 0], val: new Float32Array(N * N), svc: new Uint8Array(N * N), poll: new Float32Array(N * N) };
@@ -10472,7 +10472,7 @@ function resolveR(r) { if (r.k === 'crate') {
 function grant(r) {
   r = resolveR(r); const n = r.n || 1;
   switch (r.k) {
-    case 'cash': S.cash += r.n; return fmt(r.n) + ' Coins';
+    case 'cash': S.cash += r.n; return fmt(r.n) + ' Council Funds';
     case 'stars': S.stars += r.n; return r.n + ' Dosh';
     case 'deed': S.deeds = (S.deeds || 0) + n; return n + ' Deed' + (n > 1 ? 's' : '');
     case 'dice': S.tickets += r.n; return r.n + ' Wheel ticket' + (r.n > 1 ? 's' : '');
@@ -10487,7 +10487,7 @@ function grant(r) {
     case 'boost': {
       const tokens = S.coinBoostTokens ||= {};
       tokens[r.min] = (tokens[r.min] || 0) + 1;
-      return '2× coins · '+r.min+' min saved to My items';
+      return '2× Council Funds · '+r.min+' min saved to My items';
     }
     case 'item': return 'Cosmetic items are only available from the Dosh Shop';
   }
@@ -10499,7 +10499,7 @@ function rewLabel(r) {
   switch (r.k) {
     case 'crateVoucher': return n + ' crate voucher' + (n === 1 ? '' : 's');
     case 'voucher': return n + ' restock voucher' + (n === 1 ? '' : 's');
-    case 'cash': return fmt(r.n) + ' Coins';
+    case 'cash': return fmt(r.n) + ' Council Funds';
     case 'stars': return r.n + ' Dosh';
     case 'deed': return n + ' Deed' + (n > 1 ? 's' : '');
     case 'dice': return r.n + ' Wheel ticket' + (r.n > 1 ? 's' : '');
@@ -10517,7 +10517,7 @@ function track(type, amt) { if (S.tut) S.tut.ev[type] = 1; if (S.daily) S.daily.
 /* ================= city actions ================= */
 const popups = [];
 function popup(i, j, text, col) { const t = tileAt(i, j); const h = t && DEFS[t.id].h ? DEFS[t.id].h : 10; popups.push({ wx: i + .5, wy: j + .5, h, text, col: col || '#FFFFFF', t0: performance.now() }); }
-function whyNot(b) { if (!b.ok) return 'Connect it to a road first.'; if (!b.pow) return 'Not enough power. Check Power & water in the build menu.'; if (!b.wat) return 'Not enough water. Build a Water Tower or Pump.'; if (b.d.staff && !b.staffed) return 'Not enough residents to staff it. Build more homes.'; return ''; }
+function whyNot(b) { if (!b.ok) return 'Connect it to a road first.'; if (!b.pow) return 'Not enough power. Check Power & water in the build menu.'; if (!b.wat) return 'Not enough water. Build a Water Tower or Pump.'; if (b.d.staff && !b.staffed) return 'Not enough locals to staff it. Build more homes.'; return ''; }
 function restock(i, j) {
   const b = info(i, j); const d = b.d; const w = whyNot(b);
   if (w) { snd('error'); toast(w); return; }
@@ -10533,19 +10533,19 @@ if (S.deeds == null) S.deeds = 2;
 function collectShop(i, j) {
   if (S.tut) S.tut.ev.shopCollect = 1;
   const b = info(i, j); const amt = Math.round(b.d.earn * 1.35 * (b.mul || 1) * boostMul());
-  S.cash += amt; b.t.st = 'idle'; grindAdd(2); snd('coins'); track('collect', 1); addXP(amt / 20); popup(i, j, '+' + fmt(amt)); changed();
+  S.cash += amt; b.t.st = 'idle'; grindAdd(2); snd('coins'); track('collect', 1); addXP(amt / 20); popup(i, j, '+' + fmt(amt) + ' rates'); changed();
 }
 function collectRent(i, j) {
   const t = tileAt(i, j); const amt = Math.floor(t.rent || 0);
   if (amt < 1) { toast('No rent to collect yet.'); return; }
   S.cash += amt; t.rent = 0;
   if(!t.labId)t.labId='existing-'+(++labState().nextId);
-  grindAdd(1); snd('coins'); track('rent'); addXP(amt / 25); popup(i, j, '+' + fmt(amt)); changed();
+  grindAdd(1); snd('coins'); track('rent'); addXP(amt / 25); popup(i, j, '+' + fmt(amt) + ' rates'); changed();
 }
 function collectInd(i, j) {
   const t = tileAt(i, j); const amt = Math.floor(t.stock || 0);
   if (amt < 1) { toast('Nothing produced yet.'); return; }
-  S.cash += amt; t.stock = 0; grindAdd(1); snd('coins'); track('industry'); addXP(amt / 25); popup(i, j, '+' + fmt(amt)); changed();
+  S.cash += amt; t.stock = 0; grindAdd(1); snd('coins'); track('industry'); addXP(amt / 25); popup(i, j, '+' + fmt(amt) + ' rates'); changed();
 }
 function stopCount(id, includeStored=false) {
   const placed=S.tiles.reduce((total,t)=>total+Number(t?.id===id),0);
@@ -10640,7 +10640,7 @@ function placeAt(i, j, id, fromItem, turned=false, roadStyle='street') {
   if(parkAndGreeneryIds.includes(id))dailyAction('buildDecor');
   if (fromItem) { S.items[id] = Math.max(0, (S.items[id] || 0) - 1); S.shopItems[id] = Math.max(0, (S.shopItems[id] || 0) - 1); }
   if (id === 'hall' && S.foundingGrant) {
-    delete S.foundingGrant; S.cash += 8000; save(); toast('Town founded · 8,000 starter coins');
+    delete S.foundingGrant; S.cash += 8000; save(); toast('Town founded · 8,000 starter Council Funds');
   }
   if (isStop(id)) { snd('build'); changed(); save(); return true; }
   if (id === 'road') { track('road'); snd('road'); } else { snd('build'); track('build');labDevelopment('build:'+id,20); popup(i, j, d.name + '!', '#FFF3D6'); }
@@ -10674,7 +10674,7 @@ function demolish(i, j) {
     (S.storedBuildings ||= []).push({building:t,from:[i,j]});
     toast(d.name + ' stored in My items.');
   } else if (isStop(t.id)) toast(d.name + ' removed.');
-  else if (t.id !== 'road') { const back = demolitionRefund(t); S.cash += back; toast('Demolished. Refunded ' + fmtExact(back) + ' Coins.'); }
+  else if (t.id !== 'road') { const back = demolitionRefund(t); S.cash += back; toast('Demolished. Refunded ' + fmtExact(back) + ' Council Funds.'); }
   sel = null; changed();
 }
 function expand() {
@@ -10690,7 +10690,7 @@ function busArrive() {
   if (S.pop >= D.cap) return;
   S.pop += 1;
   track('rent', 1);
-  toast('A new resident moved in.');
+  toast('A new local moved in.');
 }
 
 /* ================= traffic removed ================= */
@@ -13641,14 +13641,14 @@ function txt(c, s, x, y, size, fill) {
 // Tap the coin chip for the exact balance; the HUD itself stays compact.
 const cashExact=document.createElement('div');
 cashExact.id='cashExact';cashExact.hidden=true;cashExact.setAttribute('role','status');
-cashExact.innerHTML='<small>Exact balance</small><b>0 coins</b>';
+cashExact.innerHTML='<small>Exact balance</small><b>0 Council Funds</b>';
 document.body.append(cashExact);
 let cashExactTimer=0;
 function hideCashExact(){clearTimeout(cashExactTimer);cashExact.hidden=true;$('#cashChip')?.setAttribute('aria-expanded','false');}
 function showCashExact(){
  const chip=$('#cashChip');if(!chip)return;
  if(!cashExact.hidden){hideCashExact();return;}
- cashExact.lastChild.textContent=fmtExact(S.cash)+' coins';cashExact.hidden=false;chip.setAttribute('aria-expanded','true');
+ cashExact.lastChild.textContent=fmtExact(S.cash)+' Council Funds';cashExact.hidden=false;chip.setAttribute('aria-expanded','true');
  const r=chip.getBoundingClientRect(),w=cashExact.offsetWidth;
  cashExact.style.left=Math.round(Math.max(6,Math.min(innerWidth-w-6,r.left+r.width/2-w/2)))+'px';
  cashExact.style.top=Math.round(r.bottom+6)+'px';
@@ -13660,7 +13660,7 @@ function setText(el, v) { v = String(v); if (el && el.textContent !== v) el.text
 let lastClockKind = '', lastFace = -1;
 function stockPriceLabel(action,cost) {
   const rush = action === 'Rush';
-  return `${action} for ${cost.toLocaleString('en-AU')} <canvas data-icon="${rush ? 'dosh' : 'cash'}" width="32" height="32" style="width:16px;height:16px;vertical-align:middle" role="img" aria-label="${rush ? 'dosh' : 'coins'}"></canvas>`;
+  return `${action} for ${cost.toLocaleString('en-AU')} <canvas data-icon="${rush ? 'dosh' : 'cash'}" width="32" height="32" style="width:16px;height:16px;vertical-align:middle" role="img" aria-label="${rush ? 'dosh' : 'Council Funds'}"></canvas>`;
 }
 function setHUDAttribute(el,name,value) {
   if(el.getAttribute(name)!==value)el.setAttribute(name,value);
@@ -13700,11 +13700,11 @@ function updateHUD() {
   const restockButton=$('#rsAll'),restockIdle=String(!D.list.some(b=>needsRestock(b,stockTime)));
   if(restockButton.dataset.idle!==restockIdle){restockButton.dataset.idle=restockIdle;setHUDAttribute(restockButton,'aria-label',restockIdle==='true'?'Open the restock menu, nothing to restock':'Restock businesses');}
   setText($('#voucherCount'), S.restockVouchers || 0);
-  setText(hud.lvl, S.level); setText($('#cpmValue'), fmtExact(D.cpm || 0));
+  setText(hud.lvl, S.level); setText($('#cpmValue'), fmt((D.cpm || 0) * 60));
   const targetXP = need(S.level);
   hud.xp.style.width = Math.min(100, S.xp / targetXP * 100) + '%';
   setText(hud.xpCount, Math.floor(S.xp) + '/' + targetXP + ' XP');
-  tickCashDisplay(); if (!cashExact.hidden) setText(cashExact.lastChild, fmtExact(S.cash) + ' coins'); setText(hud.stars, fmt(S.stars)); setText(hud.dice, S.dice);
+  tickCashDisplay(); if (!cashExact.hidden) setText(cashExact.lastChild, fmtExact(S.cash) + ' Council Funds'); setText(hud.stars, fmt(S.stars)); setText(hud.dice, S.dice);
   setText($('#deeds'), S.deeds || 0); setText(hud.tix, S.tickets);
   setText($('#crateVoucherCount'), fmt(S.crateVouchers || 0));
   const b = boostOn(); hud.boost.hidden = !b; if (b) setText(hud.boostT, mmss(S.boostUntil - now()));
@@ -14055,7 +14055,7 @@ function renderCard(force) {
       } else if (d.type === 'home') {
         html=homePanel(b);
       } else if (d.type === 'ind') {
-        html = head(d.name, `Level ${lvlOf(t)} · makes ${(d.rate * upMul(t) * 60).toFixed(0)} Coins a minute while staffed`) + statusTags(b) + `<p class="note" id="liveStock"></p><div class="row"><button class="pixel-btn pb" data-act="ind">Collect</button></div>` + upRow(t, d) + `<div class="row">${demoBtn()}</div>`;
+        html = head(d.name, `Level ${lvlOf(t)} · pays ${fmt(d.rate * upMul(t) * 3600)} in rates an hour while staffed`) + statusTags(b) + `<p class="note" id="liveStock"></p><div class="row"><button class="pixel-btn pb" data-act="ind">Collect</button></div>` + upRow(t, d) + `<div class="row">${demoBtn()}</div>`;
       } else if (d.type === 'util') {
         const output=resourceSupply(t,d);
         const supply=buildingSupplyText(output.power,output.water);
@@ -14065,7 +14065,7 @@ function renderCard(force) {
           +'<p class="note" id="stopTime"></p><div class="row">'+demoBtn()+'</div>';
       } else if (d.type === 'hall') {
         const e = EXPAND[expIdx()];
-        html = head('Town Hall', stage(S.level) + ' · Lv ' + S.level) + `<button class="pixel-btn pb purple sm" data-act="info" data-k="hall">How it works</button><div class="tags"><span class="tag">Residents ${S.pop}/${D.cap}</span><span class="tag">Jobs ${D.employed}/${D.jobs}</span></div>` + cityGridSummary(cityNeedsStats()) + (e ? `<div class="row"><button class="pixel-btn pb" data-act="expand" ${S.level >= e.lvl && S.cash >= e.cost && (S.deeds || 0) >= e.deeds ? '' : 'disabled'}>Expand land · ${fmt(e.cost)} + ${e.deeds} Deed${e.deeds > 1 ? 's' : ''}${S.level < e.lvl ? ' (Lv ' + e.lvl + ')' : ''}</button></div>` : '<p class="note">Your city has all the land there is!</p>');
+        html = head('Town Hall', stage(S.level) + ' · Lv ' + S.level) + `<button class="pixel-btn pb purple sm" data-act="info" data-k="hall">How it works</button><div class="tags"><span class="tag">Locals ${S.pop}/${D.cap}</span><span class="tag">Jobs ${D.employed}/${D.jobs}</span></div>` + cityGridSummary(cityNeedsStats()) + (e ? `<div class="row"><button class="pixel-btn pb" data-act="expand" ${S.level >= e.lvl && S.cash >= e.cost && (S.deeds || 0) >= e.deeds ? '' : 'disabled'}>Expand land · ${fmt(e.cost)} + ${e.deeds} Deed${e.deeds > 1 ? 's' : ''}${S.level < e.lvl ? ' (Lv ' + e.lvl + ')' : ''}</button></div>` : '<p class="note">Your city has all the land there is!</p>');
       } else if (d.type === 'decor') {
         html = head(d.name, 'Decoration that makes your city look great.') + (roadRequired(t.id)?statusTags(b):'') + `<div class="row">${demoBtn(null)}</div>`;
       }
@@ -14103,12 +14103,12 @@ function homePanel(b){
   const next=hcap({lvl:level+1},d);
   const rent=Math.floor(t.rent||0);
   return head(d.name,'Level '+level+' · '+buildingDemandText(b.powerDemand,b.waterDemand))+
-    '<div class="inset preview-row spread"><span class="micro">Residents</span><b class="strong">'+residents+' / '+capacity+'</b></div>'+
+    '<div class="inset preview-row spread"><span class="micro">Locals</span><b class="strong">'+residents+' / '+capacity+'</b></div>'+
     (issues.length?'<b class="strong">Needs '+issues.join(' and ')+'</b>':'')+
     (rent?'<button class="pixel-btn pb" data-act="rent">Collect rent · '+fmt(rent)+' '+icon('cash')+'</button>':'')+
     '<div class="preview-row"><button class="pixel-btn pb gold buy grow" data-act="upgrade" '+(max||!enough?'disabled':'')+'>'+price+'</button>'+
     '<button class="pixel-btn pb secondary" data-act="manageProperty">Manage</button></div>'+
-    (max?'':'<span class="micro">Level '+(level+1)+' · room for '+next+' residents (+'+(next-capacity)+')</span>');
+    (max?'':'<span class="micro">Level '+(level+1)+' · room for '+next+' locals (+'+(next-capacity)+')</span>');
 }
 function schoolPanel({t,d,ok,pow,wat,powerDemand,waterDemand}){
   if(managingProperty)return managePanel(d);
@@ -14132,7 +14132,7 @@ function businessPanel(b){
   const stockRatio=Math.max(0,Math.min(1,(order.s-tn)/stockDuration(t)));
   const state=order.o?'Arrives in '+mmss(Math.max(0,order.o-tn)):blocked||(filled?Math.ceil(stockRatio*100)+'% stock · '+mmss(Math.max(0,order.s-tn))+' left':'Out of stock');
   const cost=restockCost([b],tn);
-  const coin=n=>fmt(n)+' <canvas data-icon="cash" width="32" height="32" aria-label="coins"></canvas>';
+  const coin=n=>fmt(n)+' <canvas data-icon="cash" width="32" height="32" aria-label="Council Funds"></canvas>';
   const canRestock=missing&&!blocked;
   const buyLabel=canRestock?'Restock '+coin(cost):waiting?'In transit':blocked?'Restock':'Stocked';
   const voucherButton=canRestock&&S.restockVouchers>0
@@ -14141,7 +14141,7 @@ function businessPanel(b){
   const upgrade=upCost(d,L),max=L>=UP_MAX;
   const price=max?'Max level':'Upgrade '+coin(upgrade.coins)+(upgrade.deeds?' + '+upgrade.deeds+' <canvas data-icon="deed" width="32" height="32" aria-label="deeds"></canvas>':'');
   const pct=max?0:Math.round((UP_MULS[L+1]/UP_MULS[L]-1)*100);
-  return head(d.name,'Level '+L+' · '+productName(t.id)+(missing?' · '+mmss(orderTime(t))+' restock':''))+'<div class="micro">'+buildingDemandText(b.powerDemand,b.waterDemand)+'</div><div class="stat-pair"><div class="inset"><b>'+fmt(bizCpm(b))+' / min</b><small>Coin income</small></div>'+
+  return head(d.name,'Level '+L+' · '+productName(t.id)+(missing?' · '+mmss(orderTime(t))+' restock':''))+'<div class="micro">'+buildingDemandText(b.powerDemand,b.waterDemand)+'</div><div class="stat-pair"><div class="inset"><b>'+fmt(bizCpm(b)*60)+' / hr</b><small>Rates</small></div>'+
     '<div class="inset"><b>'+b.employees+' / '+b.jobCapacity+'</b><small>Workers</small></div></div>'+
     '<div class="preview-row"><div class="grow"><b class="strong">'+state+'</b>'+stockGauge(stockRatio)+'</div>'+
     (order.o?'<button class="pixel-btn pb rush grow" data-act="rush" data-k="0" data-cost="'+rush+'" '+(!rush||S.stars<rush?'disabled':'')+'>'+stockPriceLabel('Rush',rush)+'</button>':
@@ -14160,13 +14160,13 @@ function upRow(t, d) {
 function head(t, p) { return `<div class="chead"><div><h2>${t}</h2><p>${p}</p></div><button class="pixel-btn pb red sq x pixel-close" data-act="closeCard" aria-label="Close">✕</button></div>`; }
 function demoBtn(label) {
   if(sel && (tileAt(sel.i,sel.j)?.diamondCopyId||(cityDecorationIds.has(tileAt(sel.i,sel.j)?.id) && !tileAt(sel.i,sel.j)?.purchaseCoins)))return '<button class="pixel-btn pb secondary sm" data-act="demolish">'+(demoArm?'Confirm storage':'Store building')+'</button>';
-  const refund=sel?demolitionRefund(tileAt(sel.i,sel.j)):0; return `<button class="pixel-btn pb red sm" data-act="demolish">${demoArm ? 'Tap again to confirm'+(refund?' · '+fmtExact(refund)+' Coins refund':'') : (label || 'Demolish')}</button>`; }
+  const refund=sel?demolitionRefund(tileAt(sel.i,sel.j)):0; return `<button class="pixel-btn pb red sm" data-act="demolish">${demoArm ? 'Tap again to confirm'+(refund?' · '+fmtExact(refund)+' Council Funds refund':'') : (label || 'Demolish')}</button>`; }
 function liveCard() {
   if (!sel || placing) return; const t = tileAt(sel.i, sel.j); if (!t) return; const d = DEFS[t.id];
   if (d.type === 'shop' && t.st === 'sell') { const bar = $('#liveBar'), tm = $('#liveTime'); const el = now() - t.t; if (bar) bar.style.width = Math.min(100, el / stime(t, d) * 100) + '%'; if (tm) setText(tm, mmss(stime(t, d) - el) + ' left'); }
-  if (d.type === 'home') setText($('#liveRent'), 'Rent waiting: ' + fmt(t.rent || 0) + ' Coins');
+  if (d.type === 'home') setText($('#liveRent'), 'Rates waiting: ' + fmt(t.rent || 0));
   if(d.type==='transport')setText($('#stopTime'),stopKerb(sel.i,sel.j,t.stopDir)?'Next bus in '+mmss((stopInterval-(t.serviceElapsed||0))*1000)+' · '+(t.visits||0)+' visits':'Service paused · reconnect a straight road beside the stop.');
-  if (d.type === 'ind') setText($('#liveStock'), 'Ready to collect: ' + fmt(t.stock || 0) + ' Coins');
+  if (d.type === 'ind') setText($('#liveStock'), 'Rates ready: ' + fmt(t.stock || 0));
 }
 card.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act;
@@ -14300,7 +14300,7 @@ const sheetPages = {
   depot: ['Restock businesses', ['cash','stars','restockVouchers']]
 };
 const sheetCurrency = {
-  cash: ['cash','Coins'], deeds: ['deed','Deeds'], stars: ['dosh','Dosh'],
+  cash: ['cash','Council Funds'], deeds: ['deed','Deeds'], stars: ['dosh','Dosh'],
   restockVouchers: ['voucher','Restock vouchers'],
   crateVouchers: ['crateVoucher','Crate vouchers']
 };
@@ -14473,8 +14473,8 @@ function redeemVoucher(i,j) {
 function coinBoostHTML() {
   const count = S.coinBoostTokens?.[coinToken.min] || 0;
   const icon = '<canvas data-icon="boost" width="48" height="48" aria-hidden="true"></canvas>';
-  const use = count ? `<button class="pixel-btn pb" data-act="useCoinBoost" aria-label="Use ${coinToken.min} minute coin boost">Use</button>` : '';
-  return `<div class="bag-card">${icon}<b>2× coins · ${coinToken.min} min</b><small>Owned · ${count}</small>${use}</div>`;
+  const use = count ? `<button class="pixel-btn pb" data-act="useCoinBoost" aria-label="Use ${coinToken.min} minute Council Funds boost">Use</button>` : '';
+  return `<div class="bag-card">${icon}<b>2× Council Funds · ${coinToken.min} min</b><small>Owned · ${count}</small>${use}</div>`;
 }
 function useCoinBoost() {
   const min = coinToken.min;
@@ -14482,7 +14482,7 @@ function useCoinBoost() {
   if (--S.coinBoostTokens[min]===0) delete S.coinBoostTokens[min];
   S.boostUntil = Math.max(now(), S.boostUntil || 0) + min*60000;
   changed(); save(); updateHUD(); renderSheet(true); snd('confirm');
-  toast('2× coins · '+min+' minutes added');
+  toast('2× Council Funds · '+min+' minutes added');
 }
 function buildHTML(owned) {
   let h = (S.tut && tutStep() && tutStep().build ? `<div class="tut-build-tip">TUTORIAL ${S.tut.step+1}/${TUT.length} · ${tutStep().t} — follow the yellow highlight</div>` : '') + `<div class="tabs" role="group" aria-label="Building types">${BUILD_TABS.map(([k, l]) => `<button class="pixel-btn pb sm" data-act="tab" data-tab="${k}" aria-pressed="${buildTab === k}">${l}</button>`).join('')}</div>`;
@@ -14528,14 +14528,14 @@ function buildHTML(owned) {
     const cant = locked || !!limit || placedService || (item ? count < 1 : S.cash < cost);
     let sub = '';
     if(d.type==='transport') sub='Free · Unlimited stops';
-    else if (isBiz(d)) sub = `${d.type==='svc'?SVC_NAMES[d.svc]+' · ':''}Up to ${fmt(catalogueIncome(d))} coins/min`;
-    else if (d.type === 'home') sub=d.cap+' residents';
+    else if (isBiz(d)) sub = `${d.type==='svc'?SVC_NAMES[d.svc]+' · ':''}Up to ${fmt(catalogueIncome(d)*60)} / hr`;
+    else if (d.type === 'home') sub=d.cap+' locals';
     else if (d.type === 'util') {
       const supply=resourceSupply({id,lvl:1},d);
       sub=buildingSupplyText(supply.power,supply.water);
     }
     else if(parkSizes[id])sub=d.fx+'×'+d.fy+' · '+parkSlots(parkSpec(id)).length+' bays · one per city';
-    else if (d.type === 'decor') sub = buildTab==='parks'?'Parks & Greenery':'Landmark';
+    else if (d.type === 'decor') sub = buildTab==='parks'?'Reserves & Greenery':'Landmark';
     else if (d.type === 'hall') sub = 'Your city centre, free';
     else sub = 'Connects everything';
     if (id==='school') sub = 'Citywide business income +1% per level (up to +5%) with road access, power and water · one per city';
@@ -14762,7 +14762,7 @@ function matchFPSCounterSize(){
 new ResizeObserver(matchFPSCounterSize).observe(clockSizeSource);
 matchFPSCounterSize();
 const profileBalances=[
-  ['cash','Coins'],['stars','Dosh'],['deeds','Deeds'],['crateVouchers','Crate vouchers'],
+  ['cash','Council Funds'],['stars','Dosh'],['deeds','Deeds'],['crateVouchers','Crate vouchers'],
   ['restockVouchers','Restock vouchers'],['tickets','Wheel tickets']
 ];
 function updateSettingsProfile(){
@@ -14814,7 +14814,7 @@ function settingsHTML() {
 sheetEl.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act;
   if(a==='playerFeedback'){showFeedback();return;}
-  if(a==='starterQuickGuide'){starterDialog('a quick rundown','<p>Build homes for workers, connect roads, and supply power and water. Use Restock to order stock with coins or vouchers. Use Rush to finish deliveries early with Dosh.</p><p>Daily tasks, crates and the Lucky Wheel offer extra rewards. Need help? Open Settings → Feedback.</p>','close',async d=>{d.close();d.remove();});return;}
+  if(a==='starterQuickGuide'){starterDialog('a quick rundown','<p>Build homes for workers, connect roads, and supply power and water. Use Restock to order stock with Council Funds or vouchers. Use Rush to finish deliveries early with Dosh.</p><p>Daily tasks, crates and the Lucky Wheel offer extra rewards. Need help? Open Settings → Feedback.</p>','close',async d=>{d.close();d.remove();});return;}
   if(a==='mainMenu'){closeSheet();cityMenu.hidden=false;menuStatus.textContent='';launchCity.focus();return;}
   if(a==='saveCityNow'&&namedPlay){void manualCitySave(toast);return;}
   if(a==='emailReset'&&namedPlay&&emailAccountsAvailable){
@@ -15404,7 +15404,7 @@ function buildWheel() {
     <div class="wheel-goal"><span id="goldArt"></span><strong>2 crate vouchers</strong><small>Every tenth spin</small><b id="spinCount"></b><progress id="spinMeter" aria-label="Spins towards two crate vouchers" max="${SPINS_PER_VOUCHER_BONUS}"></progress></div>
   </div></div>
   <footer class="mg-page-foot" aria-hidden="true"></footer>`;
-  mgPanel.querySelector('.wheel-content').insertAdjacentHTML('beforeend', `<details id="wheelOdds" class="odds wodds"><summary>See the odds</summary><p>Coin prizes grow with your city’s normal income after restocking. Bonus spins are used first and always award an ordinary prize. You can win up to three bonus spins per day, resetting at 6 pm Brisbane time. Odds below are rounded for your next spin.</p><div id="wheelPrizeOdds"></div></details>`);
+  mgPanel.querySelector('.wheel-content').insertAdjacentHTML('beforeend', `<details id="wheelOdds" class="odds wodds"><summary>See the odds</summary><p>Council Funds prizes grow with your city’s normal income after restocking. Bonus spins are used first and always award an ordinary prize. You can win up to three bonus spins per day, resetting at 6 pm Brisbane time. Odds below are rounded for your next spin.</p><div id="wheelPrizeOdds"></div></details>`);
   $('#wheelOdds').ontoggle = () => {
     delete $('#wheelPrizeOdds').dataset.table;
     updateWheelUI();
@@ -15654,7 +15654,7 @@ function buyDailyMarket(id) {
   if(id==='wheel'){ S.tickets=(S.tickets||0)+1; msg='One Lucky Wheel spin added!'; }
   else if(id==='silver'){ grant({ k: 'crate', tier: 'steel' }); msg='2 crate vouchers added!'; }
   else if(id==='gold'){ grant({ k: 'crate', tier: 'gold' }); msg='6 crate vouchers added!'; }
-  else { S.cash=(S.cash||0)+1200; msg='1,200 Coins added!'; }
+  else { S.cash=(S.cash||0)+1200; msg='1,200 Council Funds added!'; }
   S.stars-=it.price; S.market.dailyBought[id]=true; addXP(5); snd('confirm'); toast(msg); changed(); save(); buildMarket();
 }
 mgPanel.addEventListener('click', e => {
@@ -15852,7 +15852,7 @@ function manualRestock(quoted,onlyKey=null,useVouchers=false,expectedQuote=null)
   return true;
 }
 function depotMoney(icon, amount) {
-  const labels={cash:'Coins',dosh:'Dosh',voucher:'Restock voucher'};
+  const labels={cash:'Council Funds',dosh:'Dosh',voucher:'Restock voucher'};
   return `<span class="restock-money"><canvas data-icon="${icon}" width="48" height="48" class="restock-sprite" role="img" aria-label="${labels[icon]}"></canvas>${amount}</span>`;
 }
 function depotCard(row,tn) {
@@ -16065,12 +16065,12 @@ const INFO = {
   get market() { return ['Dosh Shop', [`Four offers refresh daily at ${localDailyResetTime()}.`, 'Each offer can be claimed once per day.', 'Rewards go straight to your city.']]; },
   build: ['Building', ['Everything needs a road next to it.', 'Most buildings need power and water too: build a Wind Turbine and a Water Tower.', 'Shops need workers, so build homes to bring people in.', 'Tap any building to upgrade it. Levels 4 and 5 need Deeds.']],
   get tasks() { return ['Tasks', [`Targets match your city when assigned and stay fixed for the day. New tasks refresh at ${cityClockFormat.format(Daily.nextLocalReset(now()))}.`, 'Every day brings 4 Easy, 4 Medium and 2 Hard tasks. Harder tasks pay more, and Hard tasks also give a wheel ticket.', 'Claim all 10 for a bonus of 14 crate vouchers and 5 Dosh.', 'Claim a login reward each day to keep your streak.']]; },
-  hall: ['Town Hall', ['Expand your land here once you reach the right level.', 'Expanding costs Coins and Deeds.', 'Power and water demand are shown as a percentage of supply. At 100%, every unit of supply is needed.', 'Workers come from homes, and businesses need them to run.']]
+  hall: ['Town Hall', ['Expand your land here once you reach the right level.', 'Expanding costs Council Funds and Deeds.', 'Power and water demand are shown as a percentage of supply. At 100%, every unit of supply is needed.', 'Workers come from homes, and businesses need them to run.']]
 };
 function showFoundingPrompt() {
   if (!modelReady('hall') || S.island !== 'banksia-bay' || !S.foundingGrant || S.foundingPromptDismissed || findHall() || storedHall()) return;
   const modal = $('#modal');
-  $('#modalBox').innerHTML = '<h2>Welcome to Banksia Bay</h2><p class="wl-s">Select your free Town Hall in the build shop, then choose a spot on the island. Place it to receive 8,000 starter coins.</p><button class="pixel-btn pb" id="placeFoundingHall">Open build shop</button><button class="pixel-btn pb sm" id="laterFoundingHall">Later</button>';
+  $('#modalBox').innerHTML = '<h2>Welcome to Banksia Bay</h2><p class="wl-s">Select your free Town Hall in the build shop, then choose a spot on the island. Place it to receive 8,000 starter Council Funds.</p><button class="pixel-btn pb" id="placeFoundingHall">Open build shop</button><button class="pixel-btn pb sm" id="laterFoundingHall">Later</button>';
   modal.classList.add('show');
   const build = $('#placeFoundingHall');
   build.focus();
@@ -16125,6 +16125,16 @@ function showLevel() {
   if (!pendingLevel) return; const p = pendingLevel; pendingLevel = null;
   $('#modalBox').innerHTML = `<h2>Level ${p.level}!</h2><p class="note">${stage(p.level)} · keep growing Bit-Burbs</p><ul>${p.labels.map(l => `<li>${l}</li>`).join('')}</ul>${p.unlocks.length ? `<p class="note" style="font-weight:700">New to build: ${p.unlocks.join(', ')}</p>` : ''}<button class="pixel-btn pb" id="modalOk">Nice!</button>`;
   $('#modal').classList.add('show'); $('#modalOk').focus(); $('#modalOk').onclick = () => { snd('confirm'); $('#modal').classList.remove('show'); };
+}
+// Gaz, the Town Clerk, gives the council budget update after time away.
+function gazBudget(got, away) {
+  const quick = 'G’day Mayor. The locals paid +' + fmt(got) + ' in rates while you were out.';
+  if ($('#modal').classList.contains('show')) { toast(quick); return; }
+  const mins = Math.max(1, Math.round(away / 60000)), h = Math.floor(mins / 60), d = Math.floor(h / 24);
+  const time = d >= 2 ? d + ' days' : h ? h + ' h' + (mins % 60 ? ' ' + (mins % 60) + ' min' : '') : mins + ' min';
+  $('#modalBox').innerHTML = `<h2>G’day Mayor</h2><p class="note">Council budget update from Gaz, Town Clerk</p><ul><li>Rates collected while you were away: <b>+${fmtExact(got)}</b> Council Funds</li><li>You were away for ${time}</li></ul><button class="pixel-btn pb" id="modalOk">Cheers, Gaz</button>`;
+  $('#modal').classList.add('show'); $('#modalOk').focus();
+  $('#modalOk').onclick = () => { snd('confirm'); $('#modal').classList.remove('show'); };
 }
 function welcome(upgraded) {
   const bonus = !S.welcomeBonus;
@@ -17042,7 +17052,7 @@ const supplyChanged=Core.resupply(S,ECON,S.economyLab?.settled);
   const el = Math.max(0, now() - (S.saved || now()));
   if (el > 0) {
     const before=S.cash,got=bizOffline(S.saved,now());S.cash+=got;derive();save();
-    if (el > 60000 && !S.upgraded && got > 0) { holdCashGain(before,600); setTimeout(() => toast('Welcome back! Your businesses earned ' + fmt(got) + ' Coins while you were away.'), 600); }
+    if (el > 60000 && !S.upgraded && got > 0) { holdCashGain(before,600); setTimeout(() => gazBudget(got, el), 600); }
   }
   S.busT = Math.min(S.busT || now() + 8000, now() + (S.tut ? 8000 : MOVE_IN_INTERVAL));
 })();
@@ -17200,7 +17210,7 @@ if(showMayorGift){
  const grid=document.createElement('div');
  grid.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px';
  dialog.append(grid);
- for(const [icon,quantity,label] of [['cash','100,000','coins'],['dosh','100','dosh'],['deed','2','deeds'],['ticket','3','wheel tickets'],['crateVoucher','10','crate vouchers'],['voucher','5','restock vouchers']]){
+ for(const [icon,quantity,label] of [['cash','100,000','Council Funds'],['dosh','100','dosh'],['deed','2','deeds'],['ticket','3','wheel tickets'],['crateVoucher','10','crate vouchers'],['voucher','5','restock vouchers']]){
   const cell=document.createElement('div');
   cell.style.cssText='display:grid;justify-items:center;gap:3px;background:#203852;padding:7px 2px';
   const amount=document.createElement('strong');amount.textContent='+'+quantity;amount.style.color='#ffdc76';
@@ -17232,14 +17242,14 @@ function showStarterStep(){
  if(!starterLocked()||document.querySelector('.starter-dialog'))return;
  const step=S.starterWelcome?.step??0;
  if(step===0){
-  const labels={cash:'coins',stars:'dosh',deeds:'deeds',tickets:'wheel tickets',crateVouchers:'crate vouchers',restockVouchers:'restock vouchers'};
+  const labels={cash:'Council Funds',stars:'dosh',deeds:'deeds',tickets:'wheel tickets',crateVouchers:'crate vouchers',restockVouchers:'restock vouchers'};
   const amounts=starterReceipt?.amounts||{cash:100000,stars:200,deeds:2,tickets:3,crateVouchers:10,restockVouchers:5};
   const grid=Object.entries(labels).map(([key,label])=>'<div><strong>+'+fmt(amounts[key]||0)+'</strong><span>'+label+'</span></div>').join('');
   starterDialog('a gift for the mayor','<p>Welcome to Banksia Bay. Here’s a gift for every player to help grow your city.</p><div class="starter-rewards">'+grid+'</div><p>Already added to your city · this gift goes to everyone once.</p>','cheers',dialog=>advanceStarter(dialog,1));
  }else if(step===1){
   starterDialog('help shape bit-burbs','<p>Bit-Burbs is still a concept, so there isn’t a complete tutorial yet. Things may change as we build the game.</p><p>Having dramas, unsure what to do, or got an idea? Open <strong>Settings → Feedback</strong> and let us know.</p><p>All beta progress resets when the full game launches.</p>','got it',dialog=>advanceStarter(dialog,2));
  }else if(step===2){
-  starterDialog('a quick rundown','<ol><li><strong>Build homes</strong> so residents can move in and work at your businesses.</li><li><strong>Add roads, power and water</strong> to keep your city running.</li><li><strong>Build and restock businesses</strong> to earn coins. Use Restock to pay with coins or vouchers. Rush finishes deliveries early with Dosh.</li><li><strong>Try daily tasks, crates and the Lucky Wheel</strong> for extra rewards. Coins per minute shows your current income.</li></ol><p>You can read this again in Settings → Quick guide.</p>',findHall()?'back to my city':'choose my town hall spot',dialog=>advanceStarter(dialog,3));
+  starterDialog('a quick rundown','<ol><li><strong>Build homes</strong> so locals can move in and work at your businesses.</li><li><strong>Add roads, power and water</strong> to keep your city running.</li><li><strong>Build and restock businesses</strong> to earn rates. Use Restock to pay with Council Funds or vouchers. Rush finishes deliveries early with Dosh.</li><li><strong>Try daily tasks, crates and the Lucky Wheel</strong> for extra rewards. The hourly rate under your Council Funds shows your current income.</li></ol><p>You can read this again in Settings → Quick guide.</p>',findHall()?'back to my city':'choose my town hall spot',dialog=>advanceStarter(dialog,3));
  }else if(findHall()){finishStarterHall(true);}else showStarterGuide();
 }
 function showStarterGuide(){
@@ -17352,7 +17362,7 @@ async function playRemodelDemo() {
   await say('Choose a clear plot beside the road and tap Place.',2800);
   card.querySelector('[data-act="confirmPlace"]')?.click();
   if (tileAt(27,24)?.lvl===4 && !S.storedBuildings.length)
-    caption.textContent='The level 4 cottage is back in town. Placement cost 0 coins.';
+    caption.textContent='The level 4 cottage is back in town. Placement cost 0 Council Funds.';
 }
 })().catch(error=>{console.error('City startup failed',error);cityFailed('Your city could not open ('+(error?.name||'startup error')+'). Retry to reconnect.');});
 </script>
