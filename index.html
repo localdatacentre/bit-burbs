@@ -3153,7 +3153,7 @@ function cityFailed(message){
     <div class="clock-stack"><output id="fpsCounter" aria-live="off" aria-label="Rendered frames per second">— fps</output><button id="clock" type="button" aria-label="Local time and daylight hours" aria-describedby="clockT"><canvas id="clockIcon" width="28" height="28" style="width:14px;height:14px"></canvas><span id="clockT">--</span></button><div id="boost" hidden aria-label="Double Council Funds earnings"><canvas class="coin-boost-icon" data-icon="cash" width="48" height="48" aria-hidden="true"></canvas><b>2×</b> <span id="boostT"></span></div></div>
   </div>
   <div class="cpmbar">
-    <div class="coin-bank" role="group" aria-label="Council Funds"><canvas data-icon="cash" width="32" height="32" aria-hidden="true"></canvas><div class="coin-bank-text"><b id="cash" aria-live="off">0</b><span id="cashGain" aria-hidden="true"></span><span id="cpmLbl"><span class="stat-value">+<span id="cpmValue">0</span></span> <span class="stat-unit">/hr</span></span></div></div>
+    <div class="coin-bank" role="group" aria-label="Council Funds"><canvas data-icon="cash" width="32" height="32" aria-hidden="true"></canvas><div class="coin-bank-text"><b id="cash" aria-live="off">0</b><span id="cashGain" aria-hidden="true"></span><span id="cpmLbl"><span class="stat-value">+<span id="cpmValue">0</span></span> <span class="stat-unit">/min · <span id="cphValue">0</span> /hr</span></span></div></div>
     <div class="stock-actions">
       <button class="pixel-btn rsall" id="rsAll" aria-label="Restock businesses">Restock</button>
       <button class="pixel-btn rush" id="rushAll" aria-label="Open the rush menu" data-idle="true">Rush</button>
@@ -13703,7 +13703,7 @@ function updateHUD() {
   const restockButton=$('#rsAll'),restockIdle=String(!D.list.some(b=>needsRestock(b,stockTime)));
   if(restockButton.dataset.idle!==restockIdle){restockButton.dataset.idle=restockIdle;setHUDAttribute(restockButton,'aria-label',restockIdle==='true'?'Open the restock menu, nothing to restock':'Restock businesses');}
   setText($('#voucherCount'), S.restockVouchers || 0);
-  setText(hud.lvl, S.level); setText($('#cpmValue'), fmt((D.cpm || 0) * 60));
+  setText(hud.lvl, S.level); setText($('#cpmValue'), fmtExact(D.cpm || 0)); setText($('#cphValue'), fmt((D.cpm || 0) * 60));
   const targetXP = need(S.level);
   hud.xp.style.width = Math.min(100, S.xp / targetXP * 100) + '%';
   setText(hud.xpCount, Math.floor(S.xp) + '/' + targetXP + ' XP');
@@ -14058,7 +14058,7 @@ function renderCard(force) {
       } else if (d.type === 'home') {
         html=homePanel(b);
       } else if (d.type === 'ind') {
-        html = head(d.name, `Level ${lvlOf(t)} · pays ${fmt(d.rate * upMul(t) * 3600)} in rates an hour while staffed`) + statusTags(b) + `<p class="note" id="liveStock"></p><div class="row"><button class="pixel-btn pb" data-act="ind">Collect</button></div>` + upRow(t, d) + `<div class="row">${demoBtn()}</div>`;
+        html = head(d.name, `Level ${lvlOf(t)} · pays ${fmt(d.rate * upMul(t) * 60)} in rates a minute while staffed`) + statusTags(b) + `<p class="note" id="liveStock"></p><div class="row"><button class="pixel-btn pb" data-act="ind">Collect</button></div>` + upRow(t, d) + `<div class="row">${demoBtn()}</div>`;
       } else if (d.type === 'util') {
         const output=resourceSupply(t,d);
         const supply=buildingSupplyText(output.power,output.water);
@@ -14144,7 +14144,7 @@ function businessPanel(b){
   const upgrade=upCost(d,L),max=L>=UP_MAX;
   const price=max?'Max level':'Upgrade '+coin(upgrade.coins)+(upgrade.deeds?' + '+upgrade.deeds+' <canvas data-icon="deed" width="32" height="32" aria-label="deeds"></canvas>':'');
   const pct=max?0:Math.round((UP_MULS[L+1]/UP_MULS[L]-1)*100);
-  return head(d.name,'Level '+L+' · '+productName(t.id)+(missing?' · '+mmss(orderTime(t))+' restock':''))+'<div class="micro">'+buildingDemandText(b.powerDemand,b.waterDemand)+'</div><div class="stat-pair"><div class="inset"><b>'+fmt(bizCpm(b)*60)+' / hr</b><small>Rates</small></div>'+
+  return head(d.name,'Level '+L+' · '+productName(t.id)+(missing?' · '+mmss(orderTime(t))+' restock':''))+'<div class="micro">'+buildingDemandText(b.powerDemand,b.waterDemand)+'</div><div class="stat-pair"><div class="inset"><b>'+fmt(bizCpm(b))+' / min</b><small>Rates · '+fmt(bizCpm(b)*60)+' / hr</small></div>'+
     '<div class="inset"><b>'+b.employees+' / '+b.jobCapacity+'</b><small>Workers</small></div></div>'+
     '<div class="preview-row"><div class="grow"><b class="strong">'+state+'</b>'+stockGauge(stockRatio)+'</div>'+
     (order.o?'<button class="pixel-btn pb rush grow" data-act="rush" data-k="0" data-cost="'+rush+'" '+(!rush||S.stars<rush?'disabled':'')+'>'+stockPriceLabel('Rush',rush)+'</button>':
@@ -14531,7 +14531,7 @@ function buildHTML(owned) {
     const cant = locked || !!limit || placedService || (item ? count < 1 : S.cash < cost);
     let sub = '';
     if(d.type==='transport') sub='Free · Unlimited stops';
-    else if (isBiz(d)) sub = `${d.type==='svc'?SVC_NAMES[d.svc]+' · ':''}Up to ${fmt(catalogueIncome(d)*60)} / hr`;
+    else if (isBiz(d)) sub = `${d.type==='svc'?SVC_NAMES[d.svc]+' · ':''}Up to ${fmt(catalogueIncome(d))} / min`;
     else if (d.type === 'home') sub=d.cap+' locals';
     else if (d.type === 'util') {
       const supply=resourceSupply({id,lvl:1},d);
@@ -17253,7 +17253,7 @@ function showStarterStep(){
  }else if(step===1){
   starterDialog('help shape bit-burbs','<p>Bit-Burbs is still a concept, so there isn’t a complete tutorial yet. Things may change as we build the game.</p><p>Having dramas, unsure what to do, or got an idea? Open <strong>Settings → Feedback</strong> and let us know.</p><p>All beta progress resets when the full game launches.</p>','got it',dialog=>advanceStarter(dialog,2));
  }else if(step===2){
-  starterDialog('a quick rundown','<ol><li><strong>Build homes</strong> so locals can move in and work at your businesses.</li><li><strong>Add roads, power and water</strong> to keep your city running.</li><li><strong>Build and restock businesses</strong> to earn rates. Use Restock to pay with Council Funds or vouchers. Rush finishes deliveries early with Dosh.</li><li><strong>Try daily tasks, crates and the Lucky Wheel</strong> for extra rewards. The hourly rate under your Council Funds shows your current income.</li></ol><p>You can read this again in Settings → Quick guide.</p>',findHall()?'back to my city':'choose my town hall spot',dialog=>advanceStarter(dialog,3));
+  starterDialog('a quick rundown','<ol><li><strong>Build homes</strong> so locals can move in and work at your businesses.</li><li><strong>Add roads, power and water</strong> to keep your city running.</li><li><strong>Build and restock businesses</strong> to earn rates. Use Restock to pay with Council Funds or vouchers. Rush finishes deliveries early with Dosh.</li><li><strong>Try daily tasks, crates and the Lucky Wheel</strong> for extra rewards. The rate per minute under your Council Funds shows your current income.</li></ol><p>You can read this again in Settings → Quick guide.</p>',findHall()?'back to my city':'choose my town hall spot',dialog=>advanceStarter(dialog,3));
  }else if(findHall()){finishStarterHall(true);}else showStarterGuide();
 }
 function showStarterGuide(){
