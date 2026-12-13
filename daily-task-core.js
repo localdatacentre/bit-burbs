@@ -358,7 +358,7 @@ function adaptiveTemplates(profile){
     if(metric==='activeSales'){
       if(!Number.isFinite(profile.cpm)||profile.cpm<=0)return [];
       t.target=Math.max(25,Math.round(profile.cpm*t.target/25)*25);
-      t.text='Earn '+t.target.toLocaleString('en-AU')+' coins from business sales while playing';
+      t.text='Collect '+t.target.toLocaleString('en-AU')+' in business rates while playing';
     }
     if(metric==='expandUtilities'&&count('level')<5)return [];
     if(metric==='freeSpin'&&profile.freeSpinAvailable===false)return [];

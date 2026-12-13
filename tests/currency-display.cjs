@@ -36,7 +36,7 @@ assert.equal(fmt(1234567890), '1.2B');
 // Shortfall messages name the exact total and the exact coins still needed.
 ctx.S.cash = 2155000.4;
 assert.equal(coinShortfall(2160000, 'Space Ex Rocket Facility'),
-  'Space Ex Rocket Facility costs 2,160,000 coins. You need 5,000 more.');
+  'Space Ex Rocket Facility costs 2,160,000 Council Funds. You need 5,000 more.');
 ctx.S.cash = 2159999.6;
 assert.match(coinShortfall(2160000, 'Space Ex Rocket Facility'), /You need 1 more\.$/);
 
@@ -56,7 +56,7 @@ assert.equal(config.space.price, 2302720);
 const econ = vm.createContext({ECON: config});
 vm.runInContext(html.slice(html.indexOf('const DEFS ='), html.indexOf('const SVC_NAMES =')) + ';this.quotes=BUILDING_QUOTES;', econ);
 assert.equal(econ.quotes.space.first, 2160000);
-assert.equal(econ.quotes.space.purchases[1], 2916000);
+assert.equal(econ.quotes.space.purchases[1], 2484000); // +15% of the first price per copy
 assert.equal(econ.quotes.warehouse.first, 3024000);
 
 // The Exchange rooms' compact wallet truncates as well.
