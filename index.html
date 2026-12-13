@@ -12,7 +12,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <script>if(location.pathname==='/beta/play.html')document.write('<base href="/">');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bit-Burbs — Build Your Block</title>
-<script async src="./studio-diagnostics.js?v=20261213-1"></script>
+<script async src="./studio-diagnostics.js?v=20261214-1"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="https://localdatacentre.github.io/bit-burbs/icons/bit-burbs-180.png?v=fresh2">
 <meta name="apple-mobile-web-app-title" content="Bit-Burbs">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3138,6 +3138,8 @@ function cityFailed(message){
 #roadHandles button:hover .road-arrow,#roadHandles button:focus-visible .road-arrow{fill:#fff2a6;stroke:#283725}
 #roadHandles button:focus-visible{outline:2px solid #ffe591;outline-offset:-2px;border-radius:7px}
 </style>
+<link rel="stylesheet" href="./my-place.css?v=20261214-1">
+<script src="./my-place.js?v=20261214-1"></script>
 <script src="./road-roundabout.js?v=6"></script>
 <script src="./road-art.js?v=9"></script>
 <script src="./road-signals.js?v=3"></script>
@@ -5807,6 +5809,54 @@ function coastalHouse(k,turn){
  k.flush();
 }
 for(let turn=0;turn<4;turn++)Q[turn?'m3-turn'+turn:'m3']={fx:1,fy:1,H:30,name:'Coastal House',d:k=>coastalHouse(k,turn)};
+// Player homes use the same one-tile slab, face lighting and depth sort as m1.
+function playerHomeView(k,turn){
+ const {point,bounds,groundKit}=houseView(k,turn);
+ const {style,wall,roof,trim}=k.playerPaint;
+ const high=style===1, terrace=style===2;
+ const x=high?3:2,y=terrace?1.5:2,size=high?8:9,front=y+size,h=high?21:11;
+ const glass={glass:'#91C1D9',frame:trim,mullion:true};
+ qGround(groundKit,(u,v)=>u>=x+1&&u<x+3&&v>=front);
+ function block(a,b,z,c,d,top,col){
+  const [l,t,r,f]=bounds(a,b,c,d);
+  return k.box(l,t,z,r,f,top,{top:col,L:sh(col,.92),R:sh(col,.76)});
+ }
+ function facade(face,b,side){
+  if(side===0){
+   k.door(face,b,2,4,8,sh(roof,.78),{frame:trim});
+   k.win(face,b,8,3,6,5,glass);
+   exteriorLamp(k,face,b,6,6);
+  }else{
+   k.win(face,b,2,3,4,5,glass);
+   k.win(face,b,9,3,5,5,glass);
+  }
+  if(high)for(const u of [2,9])k.win(face,b,u,13,5,6,glass);
+ }
+ k.add(...bounds(x,y,x+size,front),()=>{
+  const [l,t,r,f]=bounds(x,y,x+size,front);
+  const b=k.box(l,t,0,r,f,h,{Lfn:k.siding(wall),Rfn:k.siding(sh(wall,.82)),top:wall});
+  facade(k.L,b,turn);facade(k.Rf,b,(turn+1)%4);
+  if(high){k.rect(k.L,b,0,10,b.W-1,10,trim);k.rect(k.Rf,b,0,10,b.D-1,10,sh(trim,.82));}
+  block(x-.35,y-.35,h,x+size+.35,front+.35,h+1,trim);
+  if(terrace){
+   block(x-.55,y-.55,h+1,x+size+.55,front+.55,h+2,roof);
+   block(x+1,y+1,h+2,x+4,front-2,h+3,sh(roof,.72));
+   for(let i=0;i<3;i++)block(x+1.2,y+1.2+i*1.9,h+3,x+3.8,y+2.7+i*1.9,h+3.4,'#536C88');
+  }else if(high)hipRoofW(k,l,t,r,f,h+1,4,roof,.55);
+  else hipRoofW(k,l,t,r,f,h+1,6,roof,.7);
+ });
+ const end=terrace?x+size:x+4;
+ k.add(...bounds(x,front,end,front+2.3),()=>{
+  block(x,front,0,end,front+2.3,1,'#B98E66');
+  for(const u of [x+.2,end-.6])block(u,front+1.7,1,u+.4,front+2.2,9,trim);
+  block(x-.2,front,9,end+.2,front+2.5,10,roof);
+ });
+ if(terrace)k.planting(...bounds(12,3,13.5,11),'pilly',0,.87);
+ else k.tree(...point(13.3,6),high?.85:.74,0,high?'wattle':'gum');
+ k.planter(...bounds(7,13.6,11,14.5),'banksia');
+ k.bush(...point(13,12),1.5);k.flush();
+}
+for(let turn=0;turn<4;turn++)Q['player-home-'+turn]={fx:1,fy:1,H:44,name:'My home',d:k=>playerHomeView(k,turn)};
 
 M.nuclear={fx:7,fy:5,H:138,name:'Nuclear Power Plant',d(k){
  const concrete={top:'#C3CCC9',L:'#A9B6B5',R:'#809295'};
@@ -11500,7 +11550,7 @@ function spriteBox(i, j, id, turned=tileAt(i,j)?.turned, stop=tileAt(i,j)) {
    if(!SPR.has(variant))SPR.set(variant,SPRK.render(key,false,open));
    facilitySprite=SPR.get(variant);
   }
-  const sp=id==='warehouse'?parcelSprite((ROT+Number(turned||0))%4):(facility||parkSizes[id])?facilitySprite:transport?stopSprite(id,(orientation+ROT)%4):spriteOf(id,(ROT+(Number(turned)||0))%4,stop?.id==='wtower'?(stop.towerPaint??Math.abs(i+2*j)%3):5);
+  const sp=id==='house'&&stop?.playerHome?playerHouseSprite((ROT+Number(turned||0))%4,stop.playerHome):id==='warehouse'?parcelSprite((ROT+Number(turned||0))%4):(facility||parkSizes[id])?facilitySprite:transport?stopSprite(id,(orientation+ROT)%4):spriteOf(id,(ROT+(Number(turned)||0))%4,stop?.id==='wtower'?(stop.towerPaint??Math.abs(i+2*j)%3):5);
   if(!sp)return null;
   const [fx,fy]=fpOf(id,turned,compact),center=P(i+fx/2,j+fy/2);
   // The footprint has the same projected half-extents in all four rotations.
@@ -13968,16 +14018,61 @@ function refreshPanelMarkup(panel, html) {
 const card = $('#card');
 let cardKey = '', demoArm = false;
 const towerMurals=['Outback roo','Coastal dolphin','Bush wombat','Blue mountains','Ocean swell','Plain grey'];
+const homeSprites=new Map();
+function playerHouseSprite(turn,value){
+ const paint=BBPlace.materials(value);
+ const key=[turn,paint.style,paint.wall,paint.roof,paint.trim].join('/');
+ if(!homeSprites.has(key)){
+  if(homeSprites.size>=20)homeSprites.delete(homeSprites.keys().next().value);
+  homeSprites.set(key,SPRK.render('player-home-'+turn,false,false,k=>{k.playerPaint=paint;}));
+ }
+ return homeSprites.get(key);
+}
+function paintButton(title,label){
+ return '<button class="mp-entry" data-paint><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h16v8H2zm17 3h3v9h-9v6H9v-9h10z"/></svg><span>'+title+'</span>'+label+' <strong>›</strong></button>';
+}
 function towerPaintMenu(t,i,j){
  const current=t.towerPaint??Math.abs(i+2*j)%3;
- return '<label class="row">Paint <select class="pixel-btn pb sm" data-tower-paint aria-label="Water tower mural">'+[5,0,1,2,3,4].map(n=>'<option value="'+n+'"'+(n===current?' selected':'')+'>'+towerMurals[n]+'</option>').join('')+'</select></label>';
+ return paintButton('Paint',towerMurals[current]||towerMurals[5]);
 }
-card.addEventListener('change',event=>{
- const picker=event.target;
- if(!picker.matches('[data-tower-paint]')||!sel)return;
- const tile=tileAt(sel.i,sel.j),paint=Number(picker.value);
- if(tile?.id!=='wtower'||!Number.isInteger(paint)||!towerMurals[paint])return;
- tile.towerPaint=paint;changed();save();renderCard(true);
+function myHome(){
+ return S.tiles.find(t=>t?.id==='house'&&t.playerHome)||
+  S.storedBuildings?.find(e=>e.building?.id==='house'&&e.building.playerHome)?.building;
+}
+function editPlace(tile=null){
+ const city=S,previous=myHome(),tower=tile?.id==='wtower';
+ const target=tile||previous,at=target?S.tiles.indexOf(target):-1;
+ const current=()=>S===city&&(at<0?myHome()===previous:S.tiles[at]===target);
+ function refresh(){
+  changed();save();renderCard(true);
+  if(sheet==='settings')renderSheet(true);
+ }
+ if(tower){
+  BBPlace.open({kind:'tower',murals:towerMurals,value:{paint:target.towerPaint??Math.abs(at%N+2*Math.floor(at/N))%3},
+   sprite:(v,turn)=>spriteOf('wtower',turn,v.paint),note:'Choose a mural or return to plain grey.',
+   commit:v=>{if(current()){target.towerPaint=v.paint;refresh();}}});
+  return;
+ }
+ const transfer=previous&&previous!==target;
+ BBPlace.open({kind:'home',value:previous?.playerHome||S.homeDesign,
+  sprite:(v,turn)=>playerHouseSprite(turn,v),
+  action:!target?'Save design':transfer?'Move home here':previous?'Save changes':'Make my home',
+  note:!target?'Save your design, then tap a Modern House in your city and choose Make my home.':
+   transfer?'Your previous home will return to its Modern House design.':
+   at<0?'This home is in storage. Place it from your bag.':'Your level, residents and rent stay the same.',
+  remove:previous&&previous===target?()=>{if(current()){delete target.playerHome;refresh();}}:null,
+  commit:v=>{
+   if(!current())return;
+   S.homeDesign=v;
+   if(transfer)delete previous.playerHome;
+   if(target)target.playerHome=v;
+   refresh();
+  }});
+}
+card.addEventListener('click',event=>{
+ if(!sel||!event.target.closest('[data-paint]'))return;
+ const tile=tileAt(sel.i,sel.j);
+ if(tile?.id==='house'||tile?.id==='wtower')editPlace(tile);
 });
 function select(i, j) { cityNeedsOpen=false;managingProperty=false; if (i === null || i === undefined) { sel = null; demoArm = false; renderCard(true); return; } { const a = anchorOf(i, j); i = a.i; j = a.j; } { } sel = { i, j }; demoArm = false; renderCard(true); }
 function cardState() {
@@ -14059,6 +14154,7 @@ function renderCard(force) {
         html=businessPanel(b);
       } else if (d.type === 'home') {
         html=homePanel(b);
+        if(!managingProperty&&t.id==='house')html+=paintButton(t.playerHome?'Paint & design':'Make my home',t.playerHome?'My home':'');
       } else if (d.type === 'ind') {
         html = head(d.name, `Level ${lvlOf(t)} · pays ${fmt(d.rate * upMul(t) * 60)} in rates a minute while staffed`) + statusTags(b) + `<p class="note" id="liveStock"></p><div class="row"><button class="pixel-btn pb" data-act="ind">Collect</button></div>` + upRow(t, d) + `<div class="row">${demoBtn()}</div>`;
       } else if (d.type === 'util') {
@@ -14344,6 +14440,8 @@ function renderSheet(force) {
   const html = sheet === 'depot' ? k : sheet === 'bag' ? itemBagHTML() : sheet === 'build' ? buildHTML(owned) : sheet === 'settings' ? settingsHTML() : tasksHTML();
   if (!force && (sheet==='tasks' || sheet==='depot')) refreshPanelMarkup(sheetBody,html);
   else sheetBody.innerHTML = html;
+  const portrait=sheetBody.querySelector('[data-resident] canvas');
+  if(portrait)BBPlace.portrait(portrait,S.resident);
   const schedule=sheetBody.querySelector('[data-login-schedule]');
   if(showLoginSchedule&&schedule)schedule.open=true;
   if (sheet === 'build' || sheet === 'bag') drawPreviews();
@@ -14780,13 +14878,26 @@ function updateSettingsProfile(){
   const clock=sheetBody.querySelector('[data-profile-clock]');
   if(clock)setText(clock,cityClockFormat.format(Date.now()));
 }
+sheetBody.addEventListener('click',event=>{
+ if(event.target.closest('[data-my-home]'))editPlace();
+ if(event.target.closest('[data-resident]')){
+  const city=S;
+  BBPlace.open({kind:'character',value:S.resident,commit:v=>{
+   if(S!==city)return;
+   S.resident=v;save();if(sheet==='settings')renderSheet(true);
+  }});
+ }
+});
 function settingsHTML() {
   const login=namedPlay?localStorage.getItem(SAVE_KEY+':login-name'):null;
   const display=validName(login)?login:'Guest';
   let h=`<div class="sect settings-profile"><div class="settings-profile-header">
     <div class="lvl" aria-label="City level"><span data-profile-level>${S.level}</span></div>
     <h3>${display}</h3></div>
-    <dl>${profileBalances.map(([key,label])=>`<div><dt>${label}</dt><dd data-profile-balance="${key}">${fmt(S[key]||0)}</dd></div>`).join('')}</dl></div>`;
+    <dl>${profileBalances.map(([key,label])=>`<div><dt>${label}</dt><dd data-profile-balance="${key}">${fmt(S[key]||0)}</dd></div>`).join('')}</dl></div>
+    <div class="sect"><h3>My Place</h3>
+    <button class="mp-entry" data-resident><canvas width="20" height="25"></canvas><span>${S.resident?'Edit character':'Create character'}</span><strong>›</strong></button>
+    <button class="mp-entry" data-my-home><span>My home</span>Design &amp; paint <strong>›</strong></button></div>`;
   if(namedPlay){
     h+='<div class="sect"><h3>Save &amp; account</h3><p class="note">Autosaves online. All beta progress resets at launch.</p><p class="note">While you play, the beta admin can view your city and its activity to investigate bugs.</p><p class="note" id="cityLastSync">'+lastSyncLabel(SAVE_KEY)+'</p><button class="pixel-btn pb" data-act="mainMenu">Main menu</button> <button class="pixel-btn pb" data-act="saveCityNow">Save now</button> '+(emailAccountsAvailable?'<button class="pixel-btn pb sm" data-act="emailReset">Reset password</button>':'<p class="note">Password reset email is currently unavailable.</p>')+' <button class="pixel-btn pb sm" data-act="switchUsername">Switch account</button> <button class="pixel-btn pb sm" data-act="cityLogout">Log out</button></div>';
   }

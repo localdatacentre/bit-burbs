@@ -1,0 +1,370 @@
+window.BBPlace=(()=>{
+// Single black starter shoe in every pose.
+const walkTicks=12, tickMs=80;
+const soleInk='#000000';
+// The same trainer viewed from the side and end-on. Keep the heel directly
+// beneath the shin and the complete outsole flat throughout contact.
+const shoeShape=['!!!!','!!!!'];
+const shoeEnd=['!!!!','.!!!'];
+const shoeX=[3,2,1,0,-1,-2,-3,-3,-2,-1,1,2];
+const lift= [0,0,0,0, 0, 0, 0, 1, 1,1,1,1];
+// Soften the knees as the new foot takes weight. The body never
+// stretches above its standing height to clear the passing shoe.
+const rise= [-1,-1,0,0,0,0,-1,-1,0,0,0,0];
+const arms= [-3,-3,-2,0,1,2,3,3,2,0,-1,-2];
+// A stepping leg, swinging leg and hip line for each phase of one step.
+const trouserLines=[
+ ['......khpppk','.....kffkkssk','....kffk..kssk'],
+ ['......khpppk','.....kffkkssk','.........kssk'],
+ ['......khpppk','......kffpsk','.....kffkssk','........kssk'],
+ ['......khpppk','......khpppk','......kffsk','.......kssk'],
+ ['......khpppk','......kssffk','......ksskffk','......kssk'],
+ ['......khpppk','.....ksskffk','.....ksskkffk','.....kssk']
+];
+const phaseShift=[0,7,3,10,5];
+function dressResident(actor,id,art){
+ const {name,torso}=actor;
+
+ const colors={...actor.colors,'!':soleInk};
+ const {leg:[hip,shin,shade],sleeve,outline:k,compact}=art;
+ const height=torso.length+5;
+ const list=Array.from({length:walkTicks},(_,n)=>n);
+ function frame(view,n=0){
+  const side=view==='right', rear=view==='up', still=view==='idle'||view==='blink';
+  const base=side?art.side:rear?art.rear:view==='blink'?art.blink:torso;
+  const h=height+(side?rise[n]:0);
+  const grid=Array.from({length:h},()=>Array(16).fill('.'));
+  const put=(x,y,s)=>{for(const ch of s){if(ch!=='.')grid[y][x]=ch;x++}};
+  const shoe=(x,y,mirror,far)=>{
+   (side?shoeShape:shoeEnd).forEach((row,j)=>{
+    const ink=row;
+    put(x,y+j,mirror?[...ink].reverse().join(''):ink);
+   });
+  };
+  const other=(n+6)%walkTicks;
+  const swing=still?0:arms[n];
+  if(side){
+   // Draw the far arm behind the body. The near arm moves against the near leg.
+   const y=base.length-1;
+   if(swing<0){
+    const edge=swing===-3?13:12
+    put(10,y-2,sleeve[2]+k);put(11,y-1,sleeve[2].repeat(edge-11)+k)
+    put(edge-2,y,'ms'+k)
+   }
+   base.forEach((r,j)=>put(0,j,r))
+   const dx=Math.round(swing*0.75)
+   const elbow=7+Math.round(dx/2)
+   put(6,y-2,k+sleeve[0]+sleeve[1]+sleeve[2])
+   put(elbow-1,y-1,k+sleeve[1]+sleeve[2])
+   if(dx===-2)put(4,y-1,k+sleeve[2]);put(6+dx,y,k+'ms'+k)
+   // A shared set of trouser and ankle lines controls both profiles.
+   const trousers=trouserLines[n%6];
+   const fabric={k,h:hip,p:art.shorts?hip:shin,s:shin,f:shade};
+   for(const [j,row] of trousers.entries()){
+    put(0,base.length+j,row.replace(/[khpfs]/g,ch=>fabric[ch]));
+   }
+   // Every weight-bearing shoe advances exactly one pixel back per pose.
+   const stamp=a=>shoe(7+shoeX[a],h-2-lift[a],false,(a>=6)!==(n>=6));
+   const support=n%6;
+   const free=support+6;
+   stamp(free);
+   if(n<6&&support>=2&&support<=4)put(10-support,h-3,k+shin+shin+k);
+   stamp(support);
+   if(Math.abs(dx)<2){put(6+dx,y,k+sleeve[1]+sleeve[2]+k);put(6+dx,y+1,k+'ms'+k);}
+  }else{
+   base.forEach((r,y)=>put(0,y,r));
+   // Left and right have the same track width on both approaches.
+   const belt=base.length-1;
+   const frontLeft=rear?other:n;
+   const skin=rear?'m':'s';
+   for(let foot=0;foot<2;foot++){
+    const x=foot?8:4,a=foot?(frontLeft+6)%walkTicks:frontLeft;
+    const raised=still?0:lift[a];
+    const y=h-2-raised;
+    for(let line=belt+1;line<y;line++){
+     const lower=art.shorts&&line>belt+1
+     const ink=art.shorts&&!lower?hip:shin
+     put(x,line,k+(foot?(lower?'m':shade)+ink:ink+(lower?'m':shade))+k)
+    }
+    shoe(x,y,foot===0,raised>0);
+   }
+   if(!still&&Math.abs(swing)>0){
+    const left=(swing>0)!==rear;
+    const near=compact?4:3;
+    const mag=Math.abs(swing)>1?1:0;
+    const x=left?near+mag:14-near-mag;
+    const trail=left?14-near:near;
+    put(x,belt-1,left?('m'+skin):(skin+'m'));
+    if(mag)put(x,belt-2,left?sleeve[2]+sleeve[1]:sleeve[1]+sleeve[2]);
+    put(trail,belt-1,left?sleeve[2]+k:k+sleeve[2]);
+    if(mag&&compact)put(x,belt,left?k+'m':'m'+k);
+    if(!compact&&mag)put(x,belt,left?k+sleeve[2]:sleeve[2]+k);
+   }
+  }
+  return grid.map(line=>line.join(''));
+ }
+ return {name,colors,idle:frame('idle'),blink:frame('blink'),walk:list.map(t=>frame('right',t)),down:list.map(t=>frame('down',t)),up:list.map(t=>frame('up',t))};
+}
+// The heel line is fixed at the supplied ground coordinate.
+function drawResident(ctx, actor, x, y, pose, phase=0, scale=1) {
+ const side=pose==='left'||pose==='right';
+ const frame=side ? actor.walk[phase%walkTicks] :
+       pose==='down'||pose==='up' ? actor[pose][phase%walkTicks] : actor[pose];
+ const left=Math.round(x)-8*scale,top=Math.round(y)-frame.length*scale;
+ frame.forEach((line,row)=>{
+   for(let col=0;col<16;col++){
+     const code=line[col];
+     if(code==='.')continue;
+     ctx.fillStyle=actor.colors[code];
+     ctx.fillRect(left+(pose==='left'?15-col:col)*scale, top+row*scale,scale,scale);
+   }
+ });
+}
+function spriteShadow(ctx,x,y,size=1,tint='#14203238') {
+ ctx.fillStyle=tint;
+ ctx.fillRect(x-6*size,y-size,12*size,2*size);
+ ctx.fillRect(x-7*size,y,1*size,1*size);
+ ctx.fillRect(x+6*size,y,1*size,1*size);
+}
+const options={
+ skin:['Porcelain','Peach','Sand','Tan','Caramel','Umber','Deep brown','Espresso'],
+ hair:['Swept','Ponytail','Curls','Bob','Crop','Long','Top knot','Shaved'],
+ colour:['Jet black','Soft black','Espresso','Dark brown','Chocolate','Walnut','Chestnut','Light brown','Ash brown','Dark blonde','Honey','Sandy blonde','Golden blonde','Pale blonde','Strawberry','Copper','Auburn','Steel grey','Silver','White'],
+ eyes:['Dark','Brown','Hazel','Green','Blue','Grey'],
+ face:['Clear','Freckles','Blush','Stubble','Moustache'],
+ top:['Plain tee'],fabric:['White'],pants:['Jeans'],denim:['Blue']
+}
+const swatches={
+ skin:['ffe1c4','ffc196','efac72','d88a51','bd6e42','995033','723c2b','512a24'],
+ colour:['211e24','303047','392521','503328','654032','7d5137','8d4932','a77652','837163','a58a60','c99348','ceaf7c','e5bd63','eed799','dc996c','b95e32','79362b','686972','b0b1b4','f0ebe2'],
+ eyes:['241c30','693621','80602e','30654f','325b87','54616a'],
+ fabric:['fffdf2'],denim:['3877bb']
+}
+function preset(i){return {...Object.fromEntries(Object.keys(options).map(k=>[k,0])),hair:i?0:1,colour:i?6:1,skin:i?3:1}}
+function tint(c,v){
+ const rgb=c.match(/../g).map(x=>parseInt(x,16))
+ return '#'+rgb.map((x,i)=>Math.min(255,Math.round(v>0?x+(255-x)*v:x*(1+v)+[19,16,35][i]*-v)).toString(16).padStart(2,'0')).join('')
+}
+
+function person(p){
+ const col=(k,v=0)=>tint(swatches[k][p[k]],v)
+ const colors={K:'#201c2c',a:col('colour',-.65),b:col('colour',-.33),c:col('colour'),d:col('colour',.24),e:col('colour',.49),
+ s:col('skin'),m:col('skin',-.22),x:col('skin',-.51),l:col('skin',.21),o:col('eyes'),r:'#ce6f62',
+ F:col('fabric'),H:col('fabric',.36),D:col('fabric',-.27),B:col('fabric',-.52),J:col('denim'),j:col('denim',-.36),Y:col('denim',.28),W:'#fffbed'}
+ function head(view){
+  const side=view==='side',back=view==='back',style=p.hair
+  const rows=Array.from({length:12},()=>Array(16).fill('.'))
+  function put(x,y,s){for(const c of s){if(c!=='_')rows[y][x]=c;x++}}
+  function stack(y,s){for(const line of s.trim().split(/\s+/))put(0,y++,line)}
+  // Face, ears and jaw stay on the same grid under every cut.
+  if(back)stack(6,'...xsssssssmx ...xsssssssmx ...xmssssssmx ...xmsssssmmx ....xmmmmmmx .....xxxxxx')
+  else if(side)stack(6,'...xmmmmmmmmmK ...xmmmmmssssK ...xssmmsssosK ...xssmmsssssK ....xxmmssssK ......xmmmmK')
+  else stack(6,'...xmmmmmmmmx ...amssssssma ..KmsossssosmK ..KmmssssssmmK ...KmmssssmmK ....KxmmmmxK')
+  // Each style has its own fringe, side silhouette and nape.
+  const cuts=[
+   [
+    '.......aaaa .....aaccdca ...aaccddccbaa ..acddeedcccba .acddccccbbbba ..accbcbaabbba ..aba_a____aba ...a________a',
+    '........aaaa ......aaccdca ....aabccdcccaa ...abddeedcccba ..abcdcccccbbba ..accccbbcbaaa ..abbcbaaba ..abbba ...aba ...ab ...a',
+    '......aaaa .....abcccaa ...aacccdccca ..abccdcccccca ..accccccbbcba ..abbcccbbccba ..aabbbccbbbaa ...aabbbbbbaa ....abbbbbba .....aabbaa ......aaaa'
+   ],
+   [
+    '....aaaa ...acdccaaa ..acdbaacccaa .acbabcddcccba .abacddccbbcca .aabcdcbammaba .acabca____aba .abaa_______ba _ab_________a _aba _aa',
+    '..aaaa .acdcaaaaaa acdbabccdcca adcaacddeccca abcacddccccbba .acbbcccbbbbaa .acaabbba .abaabba .abaab .aa_ab .aa__a .',
+    '......aaaa ....aaccccaa ...acdddcccca ..acccbcccbcca ..acbaacccaaba ..abbacddcbaba ..aabaccdcbbaa ...ababcccaba ....aabccbaa .....abccba .....abccba .....abcba'
+   ],
+   [
+    '....aaa..aaa ..aadcbaacdda .acbcdaacbcbca .adbabcddacbba abccdcabcbbcdba .abcbbccbbacba .aba__aa__abba ..a_________a',
+    '.....aaa.aaa ...aacdcaccca ..acddbcccdca .acbcddccbccaa .abccbcbbdccbba ..acbabccbaaba .abccabaa__a ..ababa ..aba ...aa',
+    '....aaa..aa ...acdcaaaca .aaddcccccdca .acccbddbcccca abcbcccbccbbbaa .abaccbccabcca ..abbccbbccbaa ..aabbcbbcbaa ...ababbabbba ....aabaabaa .....a____a'
+   ],
+   [
+    '......aaaa ....aaccccaa ...acdcccccca ..acdedccdcdca ..acccccccccba ..abccbccccbba ..acbaamaaaaba ..ac________ca ..ac________ca ..ab________ba .acb________bca ..aa________aa',
+    '......aaaa ....aaccccaa ...acdcccccca ..acdedccdcdca ..acccccccccba ..accccbccbbba ..acccbcbaaa ..acccbba ..acccba ..abccba .acbbbba ..aaaaa',
+    '......aaaa ....aaccccaa ...acdcccccca ..acdedccdcdca ..acccccccccba ..accccbcccbba ..accccccccbba ..acbcccbcccba ..abccccbcbbba ..abccbbbcbbba .acbbbbbbbbbbca ..aaaaaaaaaaaa'
+   ],
+   [
+    '. .....aaaaaa ...aaccccccaa ...acddccccba ...acccccccba ...ababbababa ...a________a',
+    '. .....aaaaaa ....accccccaa ...acddcccccca ...acccccccbba ...abbbbbaaaa ...abba ...aba ...ab ...a',
+    '. .....aaaaaa ...aaccccccaa ...acddccccba ...acccccccba ...abcccccbaa ...abbbbbbbba ...abbbbbbbaa ...xaaabbaaax'
+   ],
+   [
+    '......aaaa ....aaccbcaa ...acdcccbdca ..acddecabccca ..acccbammacca .acccbammmsabca .acbba______bca .acba_______bca .acb________bca .acb________bca ..ab________ba .acb________bca',
+    '......aaaa ....aabcccaa ...acdcccccba ..acddedccccba ..acccccccbbba .accccbcbaaaa .acbcccba .acbccba .acbccba .abcccba ..abbcba .acbcba',
+    '......aaaa ....aaccbcaa ...acdcccbcda ..acddecabccca ..accccbbcccca .accccbbccccbca .acbcccbcccbcca .acbcccccbccbca .acbccbccbccbca .acbcccccbccbca ..abccccbbccba .acbcccbbcccbca'
+   ],
+   [
+    '......aaaa .....acddca .....abccba ....aabbbbaa ...acdcccccba ..acccbbbcccba ..aba______aba ...a________a',
+    '...aaaa ...acdcaa ...abccba ...aabcdcccaa ..abcddcccccba ..abccccbbbbba ..abccba ..abbba ...aba ...aa',
+    '......aaaa .....acddca .....abccba ....aabbbbaa ...acdcccccba ..acccbbbcccba ..abccbbbccbba ...abccbbbcba ....abbcbbba .....aabbaa ......aaaa'
+   ],
+   [
+    '. .....xxxxxx ....xmssssmx ...xmssssssmx ...xsssssssmx ...xsssssssmx ...xmssssssmx ...xssssssssx',
+    '. .....xxxxxx ....xmssssmx ...xmssssssmx ...xsssssssmx ...xssssssssmK ...xssssssssmK ...xsssssssssK',
+    '. .....xxxxxx ....xmssssmx ...xmssssssmx ...xsssssssmx ...xsssssssmx'
+   ]
+  ]
+  stack(0,cuts[style][back?2:side?1:0])
+  if(!back){
+   if(p.face===1||p.face===2){
+    const dot=p.face===1?'x':'r'
+    put(side?9:4,9,dot);if(!side)put(11,9,dot)
+   }
+   if(p.face===3)put(side?8:5,10,side?'bmm b'.replace(' ',''):'bmmmmb')
+   if(p.face===4)put(side?10:7,10,'aa')
+  }
+  return rows.map(r=>r.join(''))
+ }
+ const tee=['....KDFmmFDK','...KHHFFFFHHK','...xmDFFFFDmx','...KsmDDDDmsK']
+ const fill=(s)=>s.split(' ').map(r=>r.padEnd(16,'.'))
+ const upper=tee.map(r=>r.padEnd(16,'.')).concat('....KJYjjYJK....')
+ const front=head('front').concat(upper)
+ const blink=front.slice(); blink[8]=front[8].replaceAll('o','s');blink[9]=blink[9].slice(0,5)+'xxssxx'+blink[9].slice(11)
+ const back=head('back').concat(upper.map((r,i)=>i===0?r.replace('mm','DD'):r))
+ const side=head('side').concat(fill('......KDHFFK ......KFFFFK ......KDFFFK ......KDDDDK'))
+ const person=dressResident({name:'Local',colors,torso:front},0,{blink,rear:back,side,sleeve:'HFD',leg:'JJj',shorts:false,outline:'K',compact:false})
+ function layer(rows,side,back){
+   const g=rows.map(r=>[...r])
+   function stamp(x,y,str){for(const c of str){if(x>=0&&x<16&&c!=='_')g[y][x]=c;x++}}
+   if(p.hair===5){
+    if(back)['..abcccbbccbaa','.abcccbbbccba','..abbaabbbbaa','...aa..aaa'].forEach((s,j)=>stamp(0,12+j,s.replaceAll('.','_')))
+    else if(side){stamp(1,12,'abbcba');stamp(1,13,'acbba');stamp(2,14,'aba');stamp(2,15,'a')}
+    else {stamp(1,12,'aba');stamp(12,12,'aba');stamp(2,13,'ba');stamp(12,13,'ab');stamp(1,14,'aa');stamp(13,14,'aa')}
+   }
+   if(back&&p.hair===1){stamp(5,12,'abba');stamp(5,13,'aba');stamp(5,14,'aa')}
+   return g.map(r=>r.join(''))
+ }
+ for(const k of ['idle','blink'])person[k]=layer(person[k],false,false)
+ for(const k of ['walk','up','down'])person[k]=person[k].map(a=>layer(a,k==='walk',k==='up'))
+ return person
+}
+
+const finishes=[
+ ['Linen','#FFF2D7'],['Sand','#D8BA90'],['Terracotta','#C76549'],['Butter','#EFC76C'],
+ ['Sage','#93B493'],['Eucalypt','#42766D'],['Sky','#92C7DA'],['Harbour','#426689'],
+ ['Lilac','#AD9BC3'],['Rose','#E29B90'],['Zinc','#A6B2BA'],['Slate','#454957']
+];
+const names={base:['Female','Male'],...options,style:['Bay Cottage','Fig Tree Loft','Solar Terrace']};
+for(const key of ['wall','roof','trim'])names[key]=finishes.map(f=>f[0]);
+const fields={character:{base:'Start with',skin:'Skin tone',hair:'Haircut',colour:'Hair colour',eyes:'Eyes',face:'Face'},
+ home:{style:'Design',wall:'Walls',roof:'Roof',trim:'Trim'},tower:{paint:'Mural'}};
+const valid=(list,v)=>Number.isInteger(v)&&v>=0&&v<list.length;
+function normal(kind,value,murals){
+ const base=value?.base===1?1:0;
+ const draft=kind==='character'?{base,...preset(base)}:kind==='home'?{style:0,wall:4,roof:2,trim:0}:{paint:5};
+ for(const key of Object.keys(fields[kind])){
+  if(valid(key==='paint'?murals:names[key],value?.[key]))draft[key]=value[key];
+ }
+ return draft;
+}
+function materials(value){
+ const {style,wall,roof,trim}=normal('home',value);
+ return {style,wall:finishes[wall][1],roof:finishes[roof][1],trim:finishes[trim][1]};
+}
+function portrait(canvas,value){
+ const ctx=canvas.getContext('2d');
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ drawResident(ctx,person(normal('character',value)),canvas.width/2,canvas.height-1,'idle');
+}
+function fit(c,sp){
+ const g=c.getContext('2d'),s=Math.min(c.width/sp.w,(c.height-6)/sp.h);
+ g.clearRect(0,0,c.width,c.height);
+ g.imageSmoothingEnabled=false;
+ g.drawImage(sp.img,Math.round((c.width-sp.w*s)/2),Math.round(c.height-sp.h*s-3),Math.round(sp.w*s),Math.round(sp.h*s));
+}
+function open({kind,value,murals=[],sprite,commit,note='',action='Save changes',remove}){
+ if(document.querySelector('.my-place[open]'))return;
+ const character=kind==='character',draft=normal(kind,value,murals);
+ const labels={...names,paint:murals};
+ const panel=document.createElement('dialog');
+ panel.className='my-place';
+ panel.setAttribute('aria-labelledby','place-title');
+ panel.innerHTML=`
+  <header><div><small>MY PLACE</small><h2 id="place-title">${character?'Character':kind==='home'?'My home':'Water tower'}</h2></div>
+  <button data-close aria-label="Cancel">✕</button></header>
+  <div class="mp-stage"><button data-turn="-1" aria-label="Turn left">‹</button>
+  <canvas width="${character?40:240}" height="${character?28:160}" aria-label="Preview"></canvas>
+  <button data-turn="1" aria-label="Turn right">›</button>
+  ${character?'<button data-walk aria-pressed="false">Walk</button>':''}</div>
+  <section><p></p><div class="mp-options"></div>
+  ${remove?'<button data-remove>Restore Modern House</button>':''}</section>
+  <footer><button data-close>Cancel</button><button data-save>${action}</button></footer>`;
+ document.body.append(panel);
+ const find=q=>panel.querySelector(q),stage=find('canvas'),list=find('.mp-options');
+ find('p').textContent=character?'White tee · Blue jeans · Black shoes':note;
+ let turn=0,actor,walk=false,timer,phase=0;
+ function preview(){
+  clearInterval(timer);
+  if(!character){fit(stage,sprite(draft,turn));return;}
+  actor=person(draft);
+  const g=stage.getContext('2d');
+  function draw(){
+   g.clearRect(0,0,40,28);
+   spriteShadow(g,20,25);
+   drawResident(g,actor,20,25,turn||walk?['down','right','up','left'][turn]:'idle',walk?phase++%walkTicks:turn%2?3:0);
+  }
+  draw();
+  if(walk)timer=setInterval(draw,tickMs);
+ }
+ function chip(key,i){
+  const c=swatches[key]?'#'+swatches[key][i]:['wall','roof','trim'].includes(key)?finishes[i][1]:null;
+  return c?'<i style="background:'+c+'"></i>':'';
+ }
+ function update(active,focus=false){
+  list.replaceChildren();
+  for(const [key,title] of Object.entries(fields[kind])){
+   const current=draft[key],expanded=active===key;
+   const row=document.createElement('button');
+   row.className='mp-row';
+   row.setAttribute('aria-expanded',expanded);
+   row.innerHTML=`<span>${title}</span>${chip(key,current)}<b>${labels[key][current]}</b><strong>${expanded?'−':'+'}</strong>`;
+   row.onclick=()=>{update(expanded?null:key);const next=list.querySelector('[aria-expanded=true]');
+    if(next)next.scrollIntoView({block:'start'});else list.children[Object.keys(fields[kind]).indexOf(key)].focus({preventScroll:true});};
+   list.append(row);
+   if(!expanded)continue;
+   const grid=document.createElement('div');
+   grid.className='mp-grid';
+   list.append(grid);
+   for(const i of key==='paint'?[5,0,1,2,3,4]:labels[key].keys()){
+    const btn=document.createElement('button');
+    btn.setAttribute('aria-pressed',i===current);
+    btn.innerHTML=chip(key,i)+labels[key][i];
+    if(['paint','style','base','hair'].includes(key)){
+     const c=document.createElement('canvas'),sample={...draft,[key]:i};
+     c.width=character?20:120;c.height=character?25:80;
+     if(character)portrait(c,key==='base'?preset(i):sample);
+     else fit(c,sprite(sample,0));
+     btn.prepend(c);
+    }
+    btn.onclick=()=>{
+     if(key==='base')Object.assign(draft,preset(i));
+     draft[key]=i;preview();update(key,true);
+    };
+    grid.append(btn);
+    if(i===current&&focus)btn.focus({preventScroll:true});
+   }
+   if(!focus)row.focus({preventScroll:true});
+  }
+ }
+ let restoring=false;
+ panel.onclick=e=>{
+  const b=e.target.closest('button');
+  if(!b)return;
+  if(restoring&&!b.hasAttribute('data-remove')){
+   restoring=false;find('[data-remove]').textContent='Restore Modern House';
+  }
+  if(b.hasAttribute('data-close'))panel.close();
+  if(b.dataset.turn){turn=(turn+4+Number(b.dataset.turn))%4;preview();}
+  if(b.hasAttribute('data-walk')){
+   walk=!walk;b.textContent=walk?'Stop':'Walk';b.setAttribute('aria-pressed',walk);preview();
+  }
+  if(b.hasAttribute('data-remove')){
+   if(restoring){remove();panel.close();return;}
+   restoring=true;b.textContent='Confirm restore';
+  }
+  if(b.hasAttribute('data-save')){commit({...draft});panel.close();}
+ };
+ panel.onclose=()=>{clearInterval(timer);panel.remove();};
+ update(character?null:Object.keys(fields[kind])[0]);preview();panel.showModal();
+}
+return {open,portrait,materials,normal};
+})();
