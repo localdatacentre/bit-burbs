@@ -12,7 +12,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <script>if(location.pathname==='/beta/play.html')document.write('<base href="/">');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bit-Burbs — Build Your Block</title>
-<script async src="./studio-diagnostics.js?v=20261214-1"></script>
+<script async src="./studio-diagnostics.js?v=20261214-2"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="https://localdatacentre.github.io/bit-burbs/icons/bit-burbs-180.png?v=fresh2">
 <meta name="apple-mobile-web-app-title" content="Bit-Burbs">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3138,8 +3138,8 @@ function cityFailed(message){
 #roadHandles button:hover .road-arrow,#roadHandles button:focus-visible .road-arrow{fill:#fff2a6;stroke:#283725}
 #roadHandles button:focus-visible{outline:2px solid #ffe591;outline-offset:-2px;border-radius:7px}
 </style>
-<link rel="stylesheet" href="./my-place.css?v=20261214-1">
-<script src="./my-place.js?v=20261214-1"></script>
+<link rel="stylesheet" href="./my-place.css?v=20261214-2">
+<script src="./my-place.js?v=20261214-2"></script>
 <script src="./road-roundabout.js?v=6"></script>
 <script src="./road-art.js?v=9"></script>
 <script src="./road-signals.js?v=3"></script>
@@ -11002,7 +11002,7 @@ function resize() {
 }
 function queueViewportResize(){
   if(viewportResizeFrame)return;
-  viewportResizeFrame=requestAnimationFrame(()=>{viewportResizeFrame=0;resize();clampCam();});
+  viewportResizeFrame=requestAnimationFrame(()=>{viewportResizeFrame=0;resize();clampCam();framePaint();});
 }
 function canvasPoint(e){
   return {x:(e.clientX-canvasBounds.left)*W/canvasBounds.width,
@@ -11534,6 +11534,7 @@ function spriteImg(sp,mir){
   sp[key]={stage,lightsOn,img:c};return c;
 }
 function spriteBox(i, j, id, turned=tileAt(i,j)?.turned, stop=tileAt(i,j)) {
+  if(livePaint&&stop===livePaint.tile)stop=livePaint.visual;
   const compact=id==='hall'&&stop?.compactHall;
   const transport=isStop(id);
   const orientation=transport?(stopKerb(i,j,stop?.stopDir)?.dir??stop?.stopDir??1):0;
@@ -13075,7 +13076,7 @@ function render() {
   if (remodelDemo && DEFS.gym.fx === 2) {
     poly([P(25,24),P(26,24),P(26,25),P(25,25)],'rgba(255,206,68,.36)','#ffdb59',2);
   }
-  if (sel) poly(diamond(sel.i, sel.j), 'rgba(255,255,255,.25)', '#FFFFFF', 3);
+  if (sel&&!livePaint) poly(diamond(sel.i, sel.j), 'rgba(255,255,255,.25)', '#FFFFFF', 3);
   if(placing?.action==='choose'){
     const {i,j}=placing.source,[w,h]=fpOf(placing.id,placing.turned,placing.object?.compactHall);
     poly([P(i,j),P(i+w,j),P(i+w,j+h),P(i,j+h)],'rgba(255,215,105,.24)','#FFD23F',2);
@@ -13129,6 +13130,7 @@ function render() {
     const { i, j } = placing.ghost, [fx, fy] = fpOf(placing.id,placing.turned);
     objs.push({ d: vdepth(i + fx / 2, j + fy / 2) + (fx + fy - 2) * .5, i, j, ghost: placing.id, valid: ghostFits });
   }
+  if(livePaint?.temporary)objs.push(...buildingSlices(livePaint.i,livePaint.j,livePaint.tile));
   const scenery=staticScenery(network,left,right,top,bottom);
   for(const a of wildlife)if(a.x>=left&&a.x<=right+1&&a.y>=top&&a.y<=bottom+1&&nativeWalkable(Math.floor(a.x),Math.floor(a.y)))objs.push({animal:a,d:vdepth(a.x,a.y)+.01});
   objs.sort((a, b) => a.d - b.d);
@@ -13158,7 +13160,7 @@ function render() {
   hulls = [];
   // X-ray: buildings drawn in front of the selected one turn see-through
   // where they overlap it, so a water tower behind a power plant shows.
-  const selTile=sel&&!placing&&!pickingMove?tileAt(sel.i,sel.j):null;
+  const selTile=livePaint?.tile||(sel&&!placing&&!pickingMove?tileAt(sel.i,sel.j):null);
   let selBox=null;
   const drawnBuildings=new Set();
   const visibleCats=[];
@@ -13212,6 +13214,11 @@ function render() {
     if (sb) hulls.push({ i: o.i, j: o.j, x0: sb.x, x1: sb.x + sb.w, y0: sb.y, y1: sb.groundY, box:sb, multi: true });
     else { const hgt = (d.h || 16) * hFac(o.t) * V.z; const dm = diamond(o.i, o.j); const xs = dm.map(q => q.x), ys = dm.map(q => q.y); hulls.push({ i: o.i, j: o.j, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys) - hgt, y1: Math.max(...ys) }); }
   });
+  // Keep foreground X-ray silhouettes from tinting the selected paint.
+  if(livePaint&&selBox){
+    const {i,j,tile}=livePaint;
+    drawBuilding(i,j,tile.id,tile.turned,tile,selBox);
+  }
   visibleCats.sort((a,b)=>a.foot-b.foot);
   for(const cat of visibleCats){
     ResidentialCats.draw(V.ctx,cat.box,cat.pose,lightsOn,V.z,(c,x,y,w,h)=>{
@@ -13226,12 +13233,12 @@ function render() {
   if(placing?.ghost){
     const {id,turned,ghost:{i,j}}=placing;
     drawRoadAccessGuide(i,j,id,turned);
-  }else if(!placing&&sel){
+  }else if(!placing&&sel&&!livePaint){
     const t=tileAt(sel.i,sel.j);
     if(t&&DEFS[t.id]&&t.id!=='road'&&roadRequired(t.id))drawRoadAccessGuide(sel.i,sel.j,t.id,t.turned);
   }
   drawTutArrow();
-  badgeHits = []; const tnow = now(); const hideBadges = !!placing||pickingMove||fadedBuildings();
+  badgeHits = []; const tnow = now(); const hideBadges = !!livePaint||!!placing||pickingMove||fadedBuildings();
   // Skip buildings far off screen before any projection work: a massive city
   // has thousands. The margin covers the tallest tower's badge.
   const badgeLeft=left-8,badgeRight=right+8,badgeTop=top-8,badgeBottom=bottom+8;
@@ -14029,7 +14036,7 @@ function playerHouseSprite(turn,value){
  return homeSprites.get(key);
 }
 function paintButton(title,label){
- return '<button class="mp-entry" data-paint><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h16v8H2zm17 3h3v9h-9v6H9v-9h10z"/></svg><span>'+title+'</span>'+label+' <strong>›</strong></button>';
+ return '<button class="mp-entry pixel-btn pb" data-paint><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h16v8H2zm17 3h3v9h-9v6H9v-9h10z"/></svg><span>'+title+'</span>'+label+' <strong>›</strong></button>';
 }
 function towerPaintMenu(t,i,j){
  const current=t.towerPaint??Math.abs(i+2*j)%3;
@@ -14039,27 +14046,70 @@ function myHome(){
  return S.tiles.find(t=>t?.id==='house'&&t.playerHome)||
   S.storedBuildings?.find(e=>e.building?.id==='house'&&e.building.playerHome)?.building;
 }
+// Preview only in the renderer. Autosaves always read the original tiles.
+let livePaint=null;
+function framePaint(){
+ if(!livePaint)return;
+ const {i,j,tile,panel}=livePaint;
+ const box=panel.getBoundingClientRect();
+ const side=matchMedia('(max-height:520px) and (orientation:landscape)').matches;
+ const right=side?box.left:W, bottom=side?H:box.top;
+ const sb=spriteBox(i,j,tile.id,tile.turned,tile);
+ V.z=Math.min(maxZoom,right*.76*V.z/sb.w,bottom*.75*V.z/sb.h);
+ centerOn(i+.5,j+.5);
+ const placed=spriteBox(i,j,tile.id,tile.turned,tile);
+ V.cx+=right/2-placed.x-placed.w/2;
+ V.cy+=bottom/2-placed.y-placed.h/2;
+ queueCityFrame();
+}
+function cityPaint(target,at,editor){
+ const location=at>=0?{i:at%N,j:Math.floor(at/N)}:suggestTile('house');
+ if(!location){toast('Choose a Modern House or leave a free plot beside a road.');return;}
+ const settings=sheet==='settings',trigger=menuSheetTrigger;
+ if(settings){menuSheetTrigger=null;closeSheet();}
+ const old={focus:screenToWorld(W/2,mapCenterY),z:V.z,turn:ROT,transparency};
+ clearTimeout(wheelSnapT);zoomAnim=camAnim=null;transparency=false;
+ document.body.classList.add('painting-city');
+ const tile=target||{id:'house'};
+ // Start on the front facade, then let the player turn the whole map.
+ if(tile.id==='house')ROT=(4-Number(tile.turned||0))%4;
+ livePaint={...location,tile,temporary:at<0};
+ BBPlace.paint({...editor,
+  preview(panel,draft){
+   livePaint.panel=panel;
+   livePaint.visual=tile.id==='house'?{id:'house',playerHome:draft}:{id:'wtower',towerPaint:draft.paint};
+   framePaint();
+  },
+  rotate(){ROT=(ROT+1)%4;framePaint();},
+  finish(){
+   livePaint=null;document.body.classList.remove('painting-city');
+   ROT=old.turn;V.z=old.z;transparency=old.transparency;centerOn(old.focus.x,old.focus.y);
+   hulls=[];badgeHits=[];queueCityFrame();
+   if(settings){menuSheetTrigger=trigger;openSheet('settings');sheetBody.querySelector('[data-my-home]')?.focus();}
+   else renderCard(true);
+  }
+ });
+}
 function editPlace(tile=null){
+ if(livePaint)return;
  const city=S,previous=myHome(),tower=tile?.id==='wtower';
- const target=tile||previous,at=target?S.tiles.indexOf(target):-1;
+ const target=tile||previous||S.tiles.find(t=>t?.id==='house'),at=target?S.tiles.indexOf(target):-1;
  const current=()=>S===city&&(at<0?myHome()===previous:S.tiles[at]===target);
  function refresh(){
   changed();save();renderCard(true);
   if(sheet==='settings')renderSheet(true);
  }
  if(tower){
-  BBPlace.open({kind:'tower',murals:towerMurals,value:{paint:target.towerPaint??Math.abs(at%N+2*Math.floor(at/N))%3},
-   sprite:(v,turn)=>spriteOf('wtower',turn,v.paint),note:'Choose a mural or return to plain grey.',
+  cityPaint(target,at,{kind:'tower',murals:towerMurals,value:{paint:target.towerPaint??Math.abs(at%N+2*Math.floor(at/N))%3},
    commit:v=>{if(current()){target.towerPaint=v.paint;refresh();}}});
   return;
  }
  const transfer=previous&&previous!==target;
- BBPlace.open({kind:'home',value:previous?.playerHome||S.homeDesign,
-  sprite:(v,turn)=>playerHouseSprite(turn,v),
-  action:!target?'Save design':transfer?'Move home here':previous?'Save changes':'Make my home',
-  note:!target?'Save your design, then tap a Modern House in your city and choose Make my home.':
+ cityPaint(target,at,{kind:'home',value:previous?.playerHome||S.homeDesign,
+  action:!target?'Save design':transfer?'Move home here':previous?'Save':'Make my home',
+  note:!target?'Preview only · Tap a Modern House to use this design.':
    transfer?'Your previous home will return to its Modern House design.':
-   at<0?'This home is in storage. Place it from your bag.':'Your level, residents and rent stay the same.',
+   at<0?'This home is in storage. Place it from your bag.':'',
   remove:previous&&previous===target?()=>{if(current()){delete target.playerHome;refresh();}}:null,
   commit:v=>{
    if(!current())return;

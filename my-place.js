@@ -265,36 +265,90 @@ function portrait(canvas,value){
  ctx.clearRect(0,0,canvas.width,canvas.height);
  drawResident(ctx,person(normal('character',value)),canvas.width/2,canvas.height-1,'idle');
 }
-function fit(c,sp){
- const g=c.getContext('2d'),s=Math.min(c.width/sp.w,(c.height-6)/sp.h);
- g.clearRect(0,0,c.width,c.height);
- g.imageSmoothingEnabled=false;
- g.drawImage(sp.img,Math.round((c.width-sp.w*s)/2),Math.round(c.height-sp.h*s-3),Math.round(sp.w*s),Math.round(sp.h*s));
+function paint({kind,value,murals,action='Save',note='',remove,preview,rotate,commit,finish}){
+ const home=kind==='home',draft=normal(kind,value,murals);
+ const panel=document.createElement('dialog');
+ panel.className='city-paint';
+ panel.setAttribute('aria-label',home?'Customise home':'Paint water tower');
+ panel.innerHTML=`
+  <div class="cp-head"><h2>${home?'My home':'Water tower'}</h2><output></output>
+   <button data-rotate aria-label="Rotate city view">↻ Turn</button></div>
+  ${note?'<p>'+note+'</p>':''}
+  <div class="cp-tabs"></div><div class="cp-choices"></div>
+  <div class="cp-actions">
+   <button data-cancel>Cancel</button>
+   ${remove?'<button data-restore>Restore</button>':''}
+   <button data-apply>${action}</button>
+  </div>`;
+ const tabs=panel.querySelector('.cp-tabs'),choices=panel.querySelector('.cp-choices');
+ const restore=panel.querySelector('[data-restore]');
+ function reset(){if(restore)restore.textContent='Restore';}
+ function show(key){
+  reset();
+  for(const button of tabs.children)button.setAttribute('aria-pressed',button.dataset.key===key);
+  const labels=home?names[key]:murals;
+  const swatch=home&&key!=='style';
+  const label=panel.querySelector('output');
+  label.textContent=swatch?labels[draft[key]]:'';
+  choices.className='cp-choices '+(swatch?'cp-swatches':home?'cp-homes':'cp-murals');
+  choices.replaceChildren();
+  for(const n of home?labels.keys():[5,0,1,2,3,4]){
+   const button=document.createElement('button');
+   button.setAttribute('aria-label',labels[n]);button.title=labels[n];
+   button.setAttribute('aria-pressed',n===draft[key]);
+   if(swatch)button.style.backgroundColor=finishes[n][1];
+   else button.textContent=labels[n];
+   button.onclick=()=>{
+    reset();
+    draft[key]=n;
+    if(swatch)label.textContent=labels[n];
+    for(const b of choices.children)b.setAttribute('aria-pressed',b===button);
+    preview(panel,draft);
+   };
+   choices.append(button);
+  }
+  preview(panel,draft);
+ }
+ if(home)for(const [key,title] of Object.entries(fields.home)){
+  const tab=document.createElement('button');
+  tab.dataset.key=key;tab.textContent=title;
+  tab.onclick=()=>show(key);tabs.append(tab);
+ }
+ panel.querySelector('[data-rotate]').onclick=rotate;
+ panel.querySelector('[data-cancel]').onclick=()=>panel.close();
+ panel.querySelector('[data-apply]').onclick=()=>{commit({...draft});panel.close();};
+ if(restore)restore.onclick=()=>{
+  if(restore.textContent==='Restore'){restore.textContent='Confirm restore';return;}
+  remove();panel.close();
+ };
+ const resize=new ResizeObserver(()=>{if(panel.open)preview(panel,draft);});
+ panel.onclose=()=>{resize.disconnect();panel.remove();finish();};
+ document.body.append(panel);panel.showModal();show(home?'style':'paint');resize.observe(panel);
 }
-function open({kind,value,murals=[],sprite,commit,note='',action='Save changes',remove}){
+function open({value,commit,action='Save changes'}){
  if(document.querySelector('.my-place[open]'))return;
- const character=kind==='character',draft=normal(kind,value,murals);
- const labels={...names,paint:murals};
+ const kind='character',draft=normal(kind,value);
+ const labels=names;
  const panel=document.createElement('dialog');
  panel.className='my-place';
  panel.setAttribute('aria-labelledby','place-title');
  panel.innerHTML=`
-  <header><div><small>MY PLACE</small><h2 id="place-title">${character?'Character':kind==='home'?'My home':'Water tower'}</h2></div>
+  <header><div><small>MY PLACE</small><h2 id="place-title">Character</h2></div>
   <button data-close aria-label="Cancel">✕</button></header>
   <div class="mp-stage"><button data-turn="-1" aria-label="Turn left">‹</button>
-  <canvas width="${character?40:240}" height="${character?28:160}" aria-label="Preview"></canvas>
+  <canvas width="40" height="28" aria-label="Preview"></canvas>
   <button data-turn="1" aria-label="Turn right">›</button>
-  ${character?'<button data-walk aria-pressed="false">Walk</button>':''}</div>
+  <button data-walk aria-pressed="false">Walk</button></div>
   <section><p></p><div class="mp-options"></div>
-  ${remove?'<button data-remove>Restore Modern House</button>':''}</section>
+  </section>
   <footer><button data-close>Cancel</button><button data-save>${action}</button></footer>`;
  document.body.append(panel);
  const find=q=>panel.querySelector(q),stage=find('canvas'),list=find('.mp-options');
- find('p').textContent=character?'White tee · Blue jeans · Black shoes':note;
+ find('p').textContent='White tee · Blue jeans · Black shoes';
  let turn=0,actor,walk=false,timer,phase=0;
  function preview(){
   clearInterval(timer);
-  if(!character){fit(stage,sprite(draft,turn));return;}
+
   actor=person(draft);
   const g=stage.getContext('2d');
   function draw(){
@@ -324,15 +378,15 @@ function open({kind,value,murals=[],sprite,commit,note='',action='Save changes',
    const grid=document.createElement('div');
    grid.className='mp-grid';
    list.append(grid);
-   for(const i of key==='paint'?[5,0,1,2,3,4]:labels[key].keys()){
+   for(const i of labels[key].keys()){
     const btn=document.createElement('button');
     btn.setAttribute('aria-pressed',i===current);
     btn.innerHTML=chip(key,i)+labels[key][i];
-    if(['paint','style','base','hair'].includes(key)){
+    if(['base','hair'].includes(key)){
      const c=document.createElement('canvas'),sample={...draft,[key]:i};
-     c.width=character?20:120;c.height=character?25:80;
-     if(character)portrait(c,key==='base'?preset(i):sample);
-     else fit(c,sprite(sample,0));
+     c.width=20;c.height=25;
+     portrait(c,key==='base'?preset(i):sample);
+
      btn.prepend(c);
     }
     btn.onclick=()=>{
@@ -345,26 +399,19 @@ function open({kind,value,murals=[],sprite,commit,note='',action='Save changes',
    if(!focus)row.focus({preventScroll:true});
   }
  }
- let restoring=false;
+
  panel.onclick=e=>{
   const b=e.target.closest('button');
   if(!b)return;
-  if(restoring&&!b.hasAttribute('data-remove')){
-   restoring=false;find('[data-remove]').textContent='Restore Modern House';
-  }
   if(b.hasAttribute('data-close'))panel.close();
   if(b.dataset.turn){turn=(turn+4+Number(b.dataset.turn))%4;preview();}
   if(b.hasAttribute('data-walk')){
    walk=!walk;b.textContent=walk?'Stop':'Walk';b.setAttribute('aria-pressed',walk);preview();
   }
-  if(b.hasAttribute('data-remove')){
-   if(restoring){remove();panel.close();return;}
-   restoring=true;b.textContent='Confirm restore';
-  }
   if(b.hasAttribute('data-save')){commit({...draft});panel.close();}
  };
  panel.onclose=()=>{clearInterval(timer);panel.remove();};
- update(character?null:Object.keys(fields[kind])[0]);preview();panel.showModal();
+ update(null);preview();panel.showModal();
 }
-return {open,portrait,materials,normal};
+return {open,portrait,materials,normal,paint};
 })();
