@@ -41,11 +41,28 @@ def main():
               if (sprite.fx !== 1 || sprite.fy !== 1) throw Error(id + ' footprint changed');
               const {width, height} = canvas;
               const rgba = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+              const panes = [];
               for (let i = 3; i < rgba.length; i += 4) {
                 if (!rgba[i]) continue;
                 const x = ((i - 3) / 4) % width;
+                const rgb = (rgba[i-3]<<16) | (rgba[i-2]<<8) | rgba[i-1];
+                const y = Math.floor((i-3)/4/width);
+                if (design.name === 'Ironbark' && (rgb === 0x77C4D2 || rgb === 0xA2E4EC))
+                  panes.push([x,y]);
+                if ((design.name === 'Wattle House' || design.name === 'Reef Edge') &&
+                    y < sprite.gMinY && rgb === 0xFFF2D7)
+                  throw Error(id + ' has exposed linen trim above the eaves');
                 if (x === 0 || x === width - 1 || rgba[i] !== 255)
                   throw Error(id + ' has clipped or partially transparent pixels');
+              }
+              if (design.name === 'Ironbark') {
+                // The mean pane height on each side of the window follows the wall.
+                const mean = (points,axis) => points.reduce((n,p)=>n+p[axis],0)/points.length;
+                const cx = mean(panes,0);
+                const left = panes.filter(([x])=>x<cx), right = panes.filter(([x])=>x>cx);
+                const slope = (mean(right,1)-mean(left,1))/(mean(right,0)-mean(left,0));
+                if (!Number.isFinite(slope) || Math.abs(slope-(turn%2 ? -.5 : .5)) > .1)
+                  throw Error(id + ' has a flat or reversed gable window');
               }
               for (const part of ['wall', 'roof', 'trim']) {
                 const other = (design[part] + 6) % 12;

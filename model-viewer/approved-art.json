@@ -1,5 +1,5 @@
 {
-  "rendererSha256": "72492c297ce7cba18e40dbbabc562928544ba9f86c67c16a48f0a551a8b3a919",
-  "source": "Six player home designs in docs/my-place/houses.png. Only playerHomeView and its render bounds changed within the renderer.",
-  "previousRendererSha256": "2d6619b16eba237b365e9ca8df169a1ab4a2b0d0180e00d4369e2450e3da3a41"
+  "rendererSha256": "e232048d79c11f94adb7e6d63b36ae6fd559390988b58afd8ec70486a6691154",
+  "source": "Four player home designs in docs/my-place/houses.png. Only playerHomeView changed within the renderer.",
+  "previousRendererSha256": "72492c297ce7cba18e40dbbabc562928544ba9f86c67c16a48f0a551a8b3a919"
 }

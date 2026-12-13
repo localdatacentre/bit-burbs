@@ -243,14 +243,12 @@ const finishes=[
  ['Sage','#93B493'],['Eucalypt','#42766D'],['Sky','#92C7DA'],['Harbour','#426689'],
  ['Lilac','#AD9BC3'],['Rose','#E29B90'],['Zinc','#A6B2BA'],['Slate','#454957']
 ];
-// Save IDs are positions. Keep the cottage, loft and modern home in slots 0–2.
+// Save IDs are positions. Keep existing indices stable when adding designs.
 const designs=[
  {name:'Wattle House',wall:3,roof:5,trim:0},
  {name:'Palm Court',wall:0,roof:2,trim:9},
  {name:'Reef Edge',wall:11,roof:7,trim:0},
- {name:'Ironbark',wall:1,roof:11,trim:5},
- {name:'Star Point',wall:6,roof:7,trim:3},
- {name:'Blossom Keep',wall:8,roof:9,trim:0}
+ {name:'Ironbark',wall:1,roof:11,trim:5}
 ];
 const names={base:['Female','Male'],...options,style:designs.map(d=>d.name)};
 for(const key of ['wall','roof','trim'])names[key]=finishes.map(f=>f[0]);

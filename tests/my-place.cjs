@@ -36,8 +36,12 @@ assert.equal(crypto.createHash('sha256').update(pixels).digest('hex'),'da6448a9a
 assert.equal(materials({style:9,wall:-1}).style,0);
 assert.equal(materials({wall:0}).wall,'#FFF2D7');
 const {designs}=sandbox.window.BBPlace;
-assert.equal(designs.length,6);
-assert.equal(new Set(designs.map(d=>d.name)).size,6);
+assert.deepEqual(Array.from(designs,d=>d.name),['Wattle House','Palm Court','Reef Edge','Ironbark']);
+// Retired preview indices fall back to the first house without resetting paint.
+for(const style of [4,5]){
+ const draft={style,wall:8,roof:2,trim:1};
+ assert.deepEqual({...normal('home',draft)},{...draft,style:0});
+}
 for(const [style,d] of designs.entries()){
  const colours=['wall','roof','trim'];
  const initial=normal('home',{style});
@@ -55,7 +59,7 @@ for(const [style,d] of designs.entries()){
   assert.equal(palette.size,12);
  }
 }
-console.log('PASS: six house presets, independent paint channels and save round trips');
+console.log('PASS: four house presets, independent paint channels and save round trips');
 assert.equal(normal('tower',{paint:0},Array(6)).paint,0);
 assert.equal(normal('tower',{paint:6},Array(6)).paint,5);
 const html=read('index.html'),worker=read('service-worker.js');
