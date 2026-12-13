@@ -16,11 +16,11 @@ for(const [kind,ids]of Object.entries(groups)){
  for(const id of ids){
   assert(quotes[id].first===values[id].coins);
   for(let level=1;level<5;level++)assert(quotes[id].upgrades[level]>0);
-  // Each copy costs 15% of the first price more than the last, with no ceiling.
+  // Each copy costs 20% of the first price more than the last, with no ceiling.
   assert.equal(quotes[id].ceiling,undefined,'Repeat prices have no ceiling');
   for(const copies of [1,2,5,10,25,100]){
-   const want=quotes[id].first*(1+.15*copies);
-   assert(Math.abs(quotes[id].purchases[copies]-want)<=Math.max(10,want*.0001),id+' copy '+copies+' follows the 15% rule');
+   const want=quotes[id].first*(1+.2*copies);
+   assert(Math.abs(quotes[id].purchases[copies]-want)<=Math.max(10,want*.0001),id+' copy '+copies+' follows the 20% rule');
    assert(quotes[id].purchases[copies]>quotes[id].purchases[copies-1],id+' always gets dearer');
   }
  }
