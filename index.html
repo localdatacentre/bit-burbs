@@ -12,6 +12,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <script>if(location.pathname==='/beta/play.html')document.write('<base href="/">');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bit-Burbs — Build Your Block</title>
+<script async src="./studio-diagnostics.js?v=20261213-1"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="https://localdatacentre.github.io/bit-burbs/icons/bit-burbs-180.png?v=fresh2">
 <meta name="apple-mobile-web-app-title" content="Bit-Burbs">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3000,6 +3001,7 @@ body #advisor .dot[hidden]{display:none!important}
   <header><h2 id="menuPrefsHeading">Settings</h2><button id="menuPrefsClose" type="button" class="title-close" aria-label="Close"></button></header>
   <label hidden>Animate backdrop<input type="checkbox" id="menuMotion"></label>
   <label>Game sounds<input type="checkbox" id="menuAudio"></label>
+  <label hidden><span>Share diagnostics<br><small>Errors, FPS, load time &amp; device type</small></span><input type="checkbox" id="menuDiagnostics"></label>
   <button id="menuGameOptions" type="button" hidden>Game settings</button>
 </dialog>
 <dialog id="menuAccountPanel" class="title-dialog" aria-labelledby="menuAccountHeading">
@@ -14292,7 +14294,7 @@ function sheetKey(owned) {
     const tasks=(S.dailyGenerated?.tasks || []).map(t=>[t.key,fmt(t.progress),Math.floor(t.progress / t.target * 100),t.claimed,t.progress>=t.target]);
     return JSON.stringify([tasks,loginRewardState()]);
   }
-  if (sheet === 'settings') return String(S.sound !== false) + '|' + rewardSoundEnabled() + '|' + showFPS + '|' + performanceMode + '|' + homeTheme + pinkArm + homePinkOwned() + '|' + LOC.src + '|' + resetArm;
+  if (sheet === 'settings') return String(S.sound !== false) + '|' + rewardSoundEnabled() + '|' + showFPS + '|' + window.BBDiagnostics?.enabled + '|' + performanceMode + '|' + homeTheme + pinkArm + homePinkOwned() + '|' + LOC.src + '|' + resetArm;
   return '';
 }
 const sheetPages = {
@@ -14795,6 +14797,8 @@ function settingsHTML() {
     toggle('sound','Game sounds',S.sound!==false)+
     toggle('rewardSound','Reward sound effects',rewardSoundEnabled())+
     toggle('fps','FPS counter',showFPS)+
+    (window.BBDiagnostics ? toggle('diagnostics','Share diagnostics',window.BBDiagnostics.enabled)+
+      '<p class="note">Share error locations, FPS, load time and device type with Bit-Burbs Studio. Reports exclude account details and city data.</p>' : '')+
     '</div><div class="sect performance-options"><h3>Performance options</h3><div class="performance-modes" role="group" aria-label="Performance options">'+
     Object.entries({low:'Low',regular:'Regular',ultra:'Ultra'}).map(([mode,label])=>
       `<button class="pixel-btn pb sm${performanceMode===mode?' active':''}" data-act="performanceMode" data-mode="${mode}" aria-pressed="${performanceMode===mode}">${label}<span>${PERFORMANCE_FPS[mode]} fps</span></button>`).join('')+
@@ -14868,6 +14872,7 @@ sheetEl.addEventListener('click', e => {
     }else S.rewardSound=!rewardSoundEnabled();
     snd('toggle');changed();save();renderSheet(true);return;
   }
+  if (a === 'diagnostics') { window.BBDiagnostics?.setEnabled(!window.BBDiagnostics.enabled); snd('toggle'); sheetKeyVal = ''; renderSheet(true); return; }
   if (a === 'fps') { setFPSVisibility(!showFPS); snd('toggle'); sheetKeyVal = ''; renderSheet(true); return; }
   if (a === 'homeTheme') {
     const mode=b.dataset.mode;
@@ -16605,11 +16610,16 @@ let simulationAcc = 0;
 const fpsCounter=document.getElementById('fpsCounter');
 let fpsStart=null,fpsFrames=0;
 function sampleFPS(t){
-  if(!showFPS){fpsStart=null;fpsFrames=0;return;}
+  if(!showFPS&&!window.BBDiagnostics?.enabled){fpsStart=null;fpsFrames=0;return;}
   if(fpsStart===null){fpsStart=t;fpsFrames=0;return;}
   fpsFrames++;
   const elapsed=t-fpsStart;
-  if(elapsed>=1000){fpsCounter.textContent=Math.round(fpsFrames*1000/elapsed)+' fps';fpsStart=t;fpsFrames=0;}
+  if(elapsed>=1000){
+    const value=Math.round(fpsFrames*1000/elapsed);
+    if(showFPS)fpsCounter.textContent=value+' fps';
+    if(cityMenu.hidden&&!mg)window.BBDiagnostics?.sample(value,PERFORMANCE_FPS[performanceMode]);
+    fpsStart=t;fpsFrames=0;
+  }
 }
 let cityFrameRequest=null,cityFrameTimer=null,lastDrawnFrame=-Infinity;
 function frameInterval(){return 1000/PERFORMANCE_FPS[performanceMode];}
@@ -16648,6 +16658,7 @@ function frame(t) {
   lastDrawnFrame=since<interval*2?lastDrawnFrame+interval:t;
   try{runFrame(t);}
   catch(error){
+    window.BBDiagnostics?.report(error);
     console.error('City frame failed',error);
     cityFailed('The city display stopped ('+(error?.name||'render error')+'). Retry to reopen your latest save.');
   }
@@ -17368,7 +17379,7 @@ async function playRemodelDemo() {
   if (tileAt(27,24)?.lvl===4 && !S.storedBuildings.length)
     caption.textContent='The level 4 cottage is back in town. Placement cost 0 Council Funds.';
 }
-})().catch(error=>{console.error('City startup failed',error);cityFailed('Your city could not open ('+(error?.name||'startup error')+'). Retry to reconnect.');});
+})().catch(error=>{window.BBDiagnostics?.report(error);console.error('City startup failed',error);cityFailed('Your city could not open ('+(error?.name||'startup error')+'). Retry to reconnect.');});
 </script>
 
 <script>
