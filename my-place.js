@@ -243,14 +243,25 @@ const finishes=[
  ['Sage','#93B493'],['Eucalypt','#42766D'],['Sky','#92C7DA'],['Harbour','#426689'],
  ['Lilac','#AD9BC3'],['Rose','#E29B90'],['Zinc','#A6B2BA'],['Slate','#454957']
 ];
-const names={base:['Female','Male'],...options,style:['Bay Cottage','Fig Tree Loft','Solar Terrace']};
+// Save IDs are positions. Keep the cottage, loft and modern home in slots 0–2.
+const designs=[
+ {name:'Wattle House',wall:3,roof:5,trim:0},
+ {name:'Palm Court',wall:0,roof:2,trim:9},
+ {name:'Reef Edge',wall:11,roof:7,trim:0},
+ {name:'Ironbark',wall:1,roof:11,trim:5},
+ {name:'Star Point',wall:6,roof:7,trim:3},
+ {name:'Blossom Keep',wall:8,roof:9,trim:0}
+];
+const names={base:['Female','Male'],...options,style:designs.map(d=>d.name)};
 for(const key of ['wall','roof','trim'])names[key]=finishes.map(f=>f[0]);
 const fields={character:{base:'Start with',skin:'Skin tone',hair:'Haircut',colour:'Hair colour',eyes:'Eyes',face:'Face'},
  home:{style:'Design',wall:'Walls',roof:'Roof',trim:'Trim'},tower:{paint:'Mural'}};
 const valid=(list,v)=>Number.isInteger(v)&&v>=0&&v<list.length;
 function normal(kind,value,murals){
  const base=value?.base===1?1:0;
- const draft=kind==='character'?{base,...preset(base)}:kind==='home'?{style:0,wall:4,roof:2,trim:0}:{paint:5};
+ const style=valid(designs,value?.style)?value.style:0;
+ const {wall,roof,trim}=designs[style];
+ const draft=kind==='character'?{base,...preset(base)}:kind==='home'?{style,wall,roof,trim}:{paint:5};
  for(const key of Object.keys(fields[kind])){
   if(valid(key==='paint'?murals:names[key],value?.[key]))draft[key]=value[key];
  }
@@ -267,6 +278,7 @@ function portrait(canvas,value){
 }
 function paint({kind,value,murals,action='Save',note='',remove,preview,rotate,commit,finish}){
  const home=kind==='home',draft=normal(kind,value,murals);
+ const drafts=new Map();
  const panel=document.createElement('dialog');
  panel.className='city-paint';
  panel.setAttribute('aria-label',home?'Customise home':'Paint water tower');
@@ -300,7 +312,10 @@ function paint({kind,value,murals,action='Save',note='',remove,preview,rotate,co
    else button.textContent=labels[n];
    button.onclick=()=>{
     reset();
-    draft[key]=n;
+    if(key==='style'){
+     drafts.set(draft.style,{...draft});
+     Object.assign(draft,drafts.get(n)||normal('home',{style:n}));
+    }else draft[key]=n;
     if(swatch)label.textContent=labels[n];
     for(const b of choices.children)b.setAttribute('aria-pressed',b===button);
     preview(panel,draft);
@@ -413,5 +428,5 @@ function open({value,commit,action='Save changes'}){
  panel.onclose=()=>{clearInterval(timer);panel.remove();};
  update(null);preview();panel.showModal();
 }
-return {open,portrait,materials,normal,paint};
+return {open,portrait,materials,normal,paint,designs};
 })();

@@ -2,7 +2,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm'),crypto=require('node:crypto');
 const read=file=>fs.readFileSync(require('node:path').join(__dirname,'..',file),'utf8');
 const sandbox={window:{}};
-vm.runInNewContext(read('my-place.js').replace('return {open,portrait,materials,normal,paint}', 'return {open,portrait,materials,normal,person,drawResident,options}'),sandbox);
+vm.runInNewContext(read('my-place.js').replace('return {open,portrait,materials,normal,paint,designs}', 'return {open,portrait,materials,normal,designs,person,drawResident,options}'),sandbox);
 const {normal,person,materials,drawResident,options}=sandbox.window.BBPlace;
 const pixels=Buffer.alloc(800*64*4);
 const ctx={fillRect(x,y,w,h){
@@ -35,6 +35,27 @@ for(const base of [0,1]){
 assert.equal(crypto.createHash('sha256').update(pixels).digest('hex'),'da6448a9a09e13e98c1e1856e8a5ad96c34cfe7e0c14da7aee8e68923d606d5f');
 assert.equal(materials({style:9,wall:-1}).style,0);
 assert.equal(materials({wall:0}).wall,'#FFF2D7');
+const {designs}=sandbox.window.BBPlace;
+assert.equal(designs.length,6);
+assert.equal(new Set(designs.map(d=>d.name)).size,6);
+for(const [style,d] of designs.entries()){
+ const colours=['wall','roof','trim'];
+ const initial=normal('home',{style});
+ assert.equal(initial.style,style);
+ for(const key of colours){
+  assert.equal(initial[key],d[key]);
+  const palette=new Set();
+  for(let i=0;i<12;i++){
+   const custom=JSON.parse(JSON.stringify({...initial,[key]:i}));
+   const restored=materials(custom);
+   assert.equal(restored.style,style);
+   palette.add(restored[key]);
+   for(const untouched of colours.filter(k=>k!==key))assert.equal(restored[untouched],materials(initial)[untouched]);
+  }
+  assert.equal(palette.size,12);
+ }
+}
+console.log('PASS: six house presets, independent paint channels and save round trips');
 assert.equal(normal('tower',{paint:0},Array(6)).paint,0);
 assert.equal(normal('tower',{paint:6},Array(6)).paint,5);
 const html=read('index.html'),worker=read('service-worker.js');

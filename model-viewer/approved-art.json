@@ -1,5 +1,5 @@
 {
-  "rendererSha256": "2d6619b16eba237b365e9ca8df169a1ab4a2b0d0180e00d4369e2450e3da3a41",
-  "source": "My Place adds three player home variants. All four views are in docs/my-place/houses.png. The existing renderer outside this addition is unchanged.",
-  "previousRendererSha256": "da92cae43637c13fd692773143b53b46d15d1d1c7d59327cb9739f46d5d220f6"
+  "rendererSha256": "72492c297ce7cba18e40dbbabc562928544ba9f86c67c16a48f0a551a8b3a919",
+  "source": "Six player home designs in docs/my-place/houses.png. Only playerHomeView and its render bounds changed within the renderer.",
+  "previousRendererSha256": "2d6619b16eba237b365e9ca8df169a1ab4a2b0d0180e00d4369e2450e3da3a41"
 }
