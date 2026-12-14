@@ -26,7 +26,7 @@ def render(page):
         g.fillStyle=c;g.font=sz+'px BB';g.textAlign=align;g.fillText(s,x,y);
       }
       const files={},save=(name,c)=>{files[name+'.png']=c.toDataURL().split(',')[1]};
-      function check(el,other,solid=false){
+      function check(el,other,kind){
         const {width:w,height:h}=el,read=c=>c.getContext('2d').getImageData(0,0,w,h).data;
         const pix=read(el),flipped=other&&read(other),occupied=new Set();
         for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -36,18 +36,25 @@ def render(page):
               throw Error('pose is not mirrored');
           }else if(pix[idx+3]){
             if(pix[idx+3]!==255)throw Error('non-pixel edge');
+            if(kind==='tablet'&&(pix[idx]!==pix[idx+1]||pix[idx+1]!==pix[idx+2]))
+              throw Error('colour on a neutral tablet back');
             occupied.add(y*w+x);
           }
         }
         if(other)return;
-        if(solid)for(let y=0;y<h;y++){
+        for(let y=0;y<h;y++){
           const line=Array.from({length:w},(_,x)=>occupied.has(y*w+x)?'X':' ').join('').trim();
-          if(line.includes(' '))throw Error('gap in tablet case');
+          if(line.includes(' '))throw Error('gap in '+kind);
+          if(kind==='radar'&&line.length>0&&line.length<w/2-3)
+            throw Error('narrow projection on meter');
         }
         const pending=[occupied.keys().next().value];
         while(pending.length){
           const p=pending.pop();
-          if(occupied.delete(p))pending.push(p-1,p+1,p-w,p+w);
+          if(!occupied.delete(p))continue;
+          if(p%w>0)pending.push(p-1);
+          if(p%w<w-1)pending.push(p+1);
+          pending.push(p-w,p+w);
         }
         if(occupied.size)throw Error('detached pixels on prop');
       }
@@ -59,7 +66,7 @@ def render(page):
         for(let i=0;i<3;i++){
           const id=(j?'T':'R')+(i+1),y=base+72+256*i;
           const item=BBDeviceStudy[kind](i),right=BBDeviceStudy.held(kind,i),left=BBDeviceStudy.held(kind,i,'left');
-          check(item,null,kind==='tablet');check(right,left);
+          check(item,null,kind);check(right,left);
           save(id,item);save('held/'+id+'-right',right);save('held/'+id+'-left',left);
           fill(0,y,456,256,j?'#e1edf6':'#ddf1eb');
           fill(456,y,408,256,'#fcf5e4');
