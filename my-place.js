@@ -456,92 +456,219 @@ function streetActor(value){
  }
  return costumes.get(value);
 }
-// Profile art is drawn on the walking grid, in the right-facing position.
-// Paint the near hand last so it wraps the device in both directions.
-const cameraPoses={
- carry:{x:11,y:11,
-   arm:['KHHFDK','KHFDDK','KTTDDK','KDFDDK','KJJJJK']},
- raise:{x:14,y:9,
-   arm:['KHHFDK','KHFFDK','KTTFFDK','KDFDDDK','KJJJJK']},
- aim:{x:15,y:8,
-   arm:['KHHTHFFK','KFFFFFDK','KTTDDKKK','KDFDDK','KJJJJK']},
- lower:{x:13,y:10,
-   arm:['KHHFDK','KHFDDK','KTTFDK','KDFDDK','KJJJJK']}
+// R1 and T1 use three small pixels per citizen pixel. Keep the extra
+// detail in the cached poses, including the officer's hands and sleeves.
+const gearPoses={
+ carry:[-9,11],lower:[-6,7],raise:[-3,4],aim:[0,0],caught:[0,0],
+ tabletRaise:[-3,3],tablet:[0,0],tabletTap:[0,0],tabletLower:[-5,5]
 };
-const tabletPoses={
- tabletRaise:{x:13,y:8,lean:3},
- tablet:{x:14,y:7,lean:4},
- tabletTap:{x:14,y:7,lean:4},
- tabletLower:{x:13,y:9,lean:2}
+const meterInk={
+  k:'0c101b',n:'161d2b',d:'232c3d',p:'313f52',m:'465569',e:'60738b',h:'91a4b8',
+  o:'102143',b:'193b68',c:'19639c',u:'2a9ddd',f:'71ddf3',i:'c5f8ff',
+  K:'201c2c',B:'23354c',F:'32566f',D:'2b465e',T:'bce3ff',H:'678294',
+  M:'ad6f47',S:'d88a51',L:'f0ad71',X:'744c3a',E:'241c30',N:'142039'
 };
-function drawEquipment(ctx,actor,pose,y,stage){
- const caught=stage==='caught',tablet=tabletPoses[stage];
- // Separate the rubber corners, anodised rails and recessed glass even
- // against the navy uniform. The status LEDs are the only bright accents.
- const colors={...actor.colors,T:'#bce3ff',O:'#090c11',A:'#171c23',G:'#292f37',
-   V:'#414c59',R:'#66727d',S:caught?'#81ffbc':'#3997af',U:'#24769b',C:'#c7fcff',
-   I:'#8bd6ee',N:'#336283',Z:'#78ebbe'};
- const stamp=(x,v,lines)=>lines.forEach((line,j)=>{
-   for(let i=0;i<line.length;i++){
-     const ch=line[i];
-     if(ch==='.')continue;
-     ctx.fillStyle=colors[ch];
-     ctx.fillRect(pose==='left'?15-x-i:x+i,y+v+j,1,1);
+const caseInk={
+  k:'101010',n:'1b1b1b',d:'262626',p:'343434',m:'484848',e:'606060',h:'959595'
+};
+const meterBody=[
+   '...kkkkkkkkkkkkkkkk...',
+   '..khhhheeeemeeemmmkk..',
+   '.kepppppppppppnppmmkk.',
+   'kmddddddddddddkpnnnnnk',
+   'kpkknnnnnnnkkdkknbbnnk',
+   'kdknnnnnnnnknknbifubnk',
+   'kdknnnnnnnnknknficconk',
+   'kdknnnnnnnnknknuccbonk',
+   'kdknnnnnnnnknknbbboonk',
+   'kdknnnnnnnnknkknooonnk',
+   'knkknnnnnnnkkdkpnnnnnk',
+   'knndddddddddnndkppppk.',
+   '.knnppnnppnnnnnnnnnk..',
+   '..kkkkkkkkkkkkkkkkk...'
+  ];
+const tabletBack=[
+   '......kkkk...........',
+   '.....kmheeekk........',
+   '.....knepppeeeekkk...',
+   '.....knmkkkppppeeekk.',
+   '....kndmkhkddddppppnk',
+   '....kndmkkkddddddddnk',
+   '....kndpdddddddddddnk',
+   '...kndpddddddddddddnk',
+   '...kndpdddddddddddnk.',
+   '...kndpdddddddddddnk.',
+   '..kndpddddddddddddnk.',
+   '..kndpdddddddddddnk..',
+   '..kndpddddddddddnnk..',
+   '.kndpddddddddddnnnk..',
+   '.kndpddddddddnnnnk...',
+   '.kndpdddddddnnnnnk...',
+   'kndpddddddnnnnnnnk...',
+   'knnpdddddnnnnnnnk....',
+   '.knnnmnmnmnnnnnnk....',
+   '...kkknnnnnnnnnnk....',
+   '......kkknnnnnnk.....',
+   '.........kkkkkk......'
+  ];
+const digits=[0x7b6f,0x2492,0x73e7,0x73cf,0x5bc9,0x79cf,0x79ef,0x7249,0x7bef,0x7bcf];
+function drawEquipment(ctx,left,bob,stage,speed,over){
+ const [dx,dy]=gearPoses[stage],reading=stage.startsWith('tablet');
+ const faceX=(x,w)=>left?48-x-w:x;
+ const rect=(x,y,w,h,ch)=>{
+   ctx.fillStyle='#'+meterInk[ch];ctx.fillRect(faceX(x,w),bob+y,w,h);
+ };
+ function stamp(x,y,rows,palette=meterInk){
+   rows.forEach((row,j)=>{
+     for(let i=0;i<row.length;i++){
+       if(row[i]==='.')continue;
+       ctx.fillStyle='#'+palette[row[i]];
+       ctx.fillRect(faceX(x+i,1),bob+y+j,1,1);
+     }
+   });
+ }
+ // Replace only the swinging arms and tunic. Keep head, gait and heels.
+ ctx.clearRect(faceX(12,30),bob+39,30,15);
+ rect(18,39,18,15,'K');rect(21,39,12,9,'F');rect(21,45,15,3,'T');
+ rect(21,48,12,6,'B');
+ if(reading){
+   rect(33,27,3,3,'S');rect(32,30,3,3,'E');rect(39,21,9,2,'N');
+   // The far index finger taps the inward-facing side of the tablet.
+   if(stage==='tabletTap'){
+     stamp(33,35,[
+       '............KKK.',
+       '...........KLSLK',
+       '..........KLSSK.',
+       '.........KSSMK..',
+       '........KMSMK...',
+       '......KKMSSMK...',
+       '...KKKDMMMSSK...',
+       'KKKDDDBKMMMK....',
+       'FFFDDDBKKKK.....',
+       'DDDBBKK.........',
+       'BBKKK...........'
+     ]);
+   }else{
+     stamp(33+dx,39+dy,[
+      '.........KKK..',
+      '........KLSSK.',
+      '.......KMSLLSK',
+      'KKKKKKKMMSMMK.',
+      'FFDDBBKMSSMK..',
+      'DDBBBBKMMXK...',
+      'BBKKKKKKKK....'
+     ]);
    }
- });
- ctx.clearRect(pose==='left'?2:4,y+12,10,5);
- if(tablet){
-   const {x,y:top,lean}=tablet,tap=stage==='tabletTap';
-   // Lower the gaze and dip the peak of the cap towards the glass.
-   stamp(11,8,['s','o']);
-   stamp(13,6,['KKK']);
-   stamp(6,12,['KHHFDK','KHFFFDK','KTTFFDDDK','KDFDDDDDK','KJJJJK']);
-   // The officer sees the display. From the street only the inside edge
-   // catches the light. Shift the top away from the supporting palm.
-   const lines=['.OOOOO.','ORVGAGO','ONNAAOO','OINAOVO','ONIAGAO',
-     'OINAAAO','ONNAAAO',tap?'OZZAGAO':'OINGGAO','ONNAGAO','OVGGAAO','.OOOOO.'];
-   // Foreshorten the case as the officer tips it down to stow it.
-   lines.splice(5,top-7);
-   const height=lines.length-1;
-   lines.forEach((row,j)=>stamp(x+Math.round(lean*(height-j)/height),top+j,[row]));
-   stamp(x-2,top+height-2,['KmslO','KKmmmsO']);
-   if(tap)stamp(8,13,['KHHFFKmsl','KFDDFmsK','KDDDmmK','.KKKK']);
-   else stamp(8,13,['KHHFDK','KFDDmsl','KDDmmK','.KKKK']);
+   stamp(44+dx,30+dy,tabletBack,caseInk);
  }else{
-   const {x,y:top,arm}=cameraPoses[caught?'aim':stage];
-   stamp(6,12,arm);
-   // Recessed rear display, ribbed housing, rubber grip and glass lens.
-   stamp(x,top,stage==='carry'?[
-     '..OOO....',
-     '.ORVGOO..',
-     'OAGAGVGO.',
-     'OSOAAOAOO',
-     'OGOOOGOUC',
-     '.OAO.OANU',
-     '.OOO..OO.'
-   ]:[
-     '..OOO....',
-     '.ORVGOOO.',
-     'OAGVGOORO',
-     'OSAGAGOUC',
-     'OGOOOAOUI',
-     '.OAO.OOOO',
-     '.OOO.....'
+   stamp(33+dx,39+dy,[
+    '......................KKKKK..',
+    '.....................KKSLSSK.',
+    '...................KKSSMSMMK.',
+    '..KKKKKKKKKKKKKKKKKSSSMMSMK..',
+    'DFFFFFFFDDDBBMMSSSSMMMMMXK...',
+    'DDDDDDDBBBBKKXXXXXXKKKKKK....',
+    'KKKKKKKKKKK..KKKKKK..........'
    ]);
-   stamp(x-1,top+4,['mslO','KmmO']);
+   const x=44+dx,y=28+dy;
+   stamp(x,y,meterBody);
+   // Mirror the housing, never the speed. Standby shows the town limit.
+   const start=faceX(x+4,7);
+   ctx.fillStyle=over?'#ffb168':'#5ef2ba';
+   for(let col=0;col<2;col++){
+     const bits=digits[col?speed%10:Math.floor(speed/10)];
+     for(let i=0;i<15;i++)if(bits&(1<<(14-i)))
+       ctx.fillRect(start+col*4+i%3,bob+y+5+Math.floor(i/3),1,1);
+   }
+ }
+ stamp(19,39,[
+   '..KKKKKKKKK......',
+   '.KHHHFFFFFDK.....',
+   '.KHHHFFFFFDDKK...',
+   '.KFFFFFFFFFFDDK..',
+   '.KDFFFFFFFFDDDBK.',
+   '.KDFFFFFFDDDTTTK.',
+   '.KDDFFFDDTTTTTDK.',
+   '..KDDDTTTTTDDDDK.',
+   '..KKTTTTDDDDDBBK.',
+   '....KKDDDDDBBBBK.',
+   '......KKBBBBBBBK.',
+   '........KKKKKKK..'
+ ]);
+ if(reading){
+   // Shorten the visible sleeve as the wrist drops toward the waist.
+   stamp(29+dx,44+dy,[
+    '...............KKKK......',
+    '..............KLSSSK.....',
+    '............KKMSSMMK.....',
+    '...........KSSSSSMMKKK...',
+    '....KKKKKKKSSSSSSSLLLSK..',
+    '...KHHFFFDSMMMMSSSSSMK...',
+    '..KDFFFFFDSMMMMMMMSSSK...',
+    '.KDDFFFFFDBKXXXXMMMSK....',
+    '.KDDDDDDDBBKKKKKKKKK.....',
+    '..KBBBBBBKK..............',
+    '...KKKKKK................'
+   ].slice(0,13-dy));
+ }else{
+   // Bend the forearm at the elbow as the meter comes down. The
+   // shoulder and cuff must meet even at the bottom of the stride.
+   const lowered=stage==='carry'||stage==='lower';
+   if(lowered){
+     const carry=stage==='carry';
+     stamp(carry?19:22,carry?47:45,[
+      '..KTTTTDDDDK.....',
+      '..KDDDDDDDDDK....',
+      '..KDDFFFFFDDDDBK.',
+      '..KDDDFFFFFDDDBBK',
+      '..KDDDDHHFFFDDDBK',
+      '...KDDDFHHFFFDDBK',
+      '....KBBBDDDDDDBK.',
+      '.....KKBBBBBBKK..',
+      '.......KKKKKK....'
+     ]);
+   }
+   stamp(29+dx,36+dy,[
+    '..............KKK............',
+    '.............KSLMK...........',
+    '.............KSSMK...........',
+    '.............KMSSK...........',
+    '.............KMSSSKKKKK......',
+    '............KMMSSSLSSLKKKK...',
+    '...........KSMSSSSSSMSLSSSK..',
+    '..........KSSSSSMMMMMSSSMK...',
+    '........KKMSSMMXXXXXMMMMK....'
+   ]);
+   if(lowered)stamp(39+dx,45+dy,['KXXXKKKKKKKKK']);
+   else stamp(29+dx,45+dy,[
+    '......KKHFDXMMKKKKKKKKK......',
+    '....KKHHFFDBKK...............',
+    '...KHFFFFFDBK................',
+    '..KDFFFFFDBK.................',
+    '.KDDFFFDBBK..................',
+    '.KDDDDDBBK...................',
+    '..KBBBBKK....................',
+    '...KKKK......................'
+   ]);
  }
 }
-function streetFrame(value,pose,phase,night,radar){
+function streetFrame(value,pose,phase,night,gear,reading){
  const {actor,poses}=streetActor(value);
  const n=pose==='idle'?0:phase%walkTicks;
- const stage=value==='officer'&&(pose==='right'||pose==='left')&&
-   (radar==='caught'||Object.hasOwn(cameraPoses,radar)||Object.hasOwn(tabletPoses,radar))?radar:'';
+ const stage=value==='officer'&&(pose==='right'||pose==='left')&&Object.hasOwn(gearPoses,gear)?gear:'';
  const id=pose+n+(night?'n':'d')+stage;
- if(poses.has(id))return poses.get(id);
- const pad=tabletPoses[stage]?9:stage?8:0;
- const canvas=document.createElement('canvas');canvas.width=16+2*pad;canvas.height=24;
+ // A new reading replaces the previous entry for this pose. Never grow
+ // the cache by a frame per speed, walking phase and lighting condition.
+ const meter=stage&&!stage.startsWith('tablet');
+ const speed=meter&&Number.isInteger(reading?.speed)?Math.max(0,Math.min(99,reading.speed)):50;
+ const over=!!(meter&&(stage==='caught'||reading?.over));
+ const cached=poses.get(id);
+ if(cached&&(!meter||cached.speed===speed&&cached.over===over))return cached;
+ const scale=stage?3:1,pad=stage?24:0;
+ const canvas=document.createElement('canvas');
+ canvas.width=16*scale+2*pad;canvas.height=24*scale;
  const ctx=canvas.getContext('2d');
- if(pad)ctx.translate(pad,0);
+ if(stage){ctx.translate(pad,0);ctx.scale(scale,scale);}
  spriteShadow(ctx,8,23);
  drawResident(ctx,actor,8,23,pose,n);
  if(value==='officer'||value==='paramedic'||value==='firefighter'){
@@ -556,10 +683,14 @@ function streetFrame(value,pose,phase,night,radar){
    }
    const x=pose==='right'?7:pose==='left'?4:5;
    ctx.fillStyle=blue?'#bce3ff':'#e8fc89';ctx.fillRect(x,y+14,pose==='right'||pose==='left'?5:6,1);
-   if(stage)drawEquipment(ctx,actor,pose,y,stage);
+   if(stage){
+     ctx.setTransform(1,0,0,1,pad,0);
+     drawEquipment(ctx,pose==='left',-rise[n]*scale,stage,speed,over);
+     if(meter){canvas.speed=speed;canvas.over=over;}
+   }
  }
  if(night){
-   ctx.globalCompositeOperation='source-atop';ctx.fillStyle='#28396955';ctx.fillRect(-pad,0,canvas.width,24);
+   ctx.globalCompositeOperation='source-atop';ctx.fillStyle='#28396955';ctx.fillRect(-pad,0,canvas.width,canvas.height);
  }
  poses.set(id,canvas);return canvas;
 }

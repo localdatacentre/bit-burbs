@@ -4,14 +4,16 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 function createElement(){
  const canvas={getContext(){
    const rows=canvas.rows=Array.from({length:canvas.height},()=>Array(canvas.width).fill(''));
-   let offset=0;
+   let offset=0,scale=1;
    function paint(x,y,w,h,ink){
-     x+=offset;
+     x=x*scale+offset;y*=scale;w*=scale;h*=scale;
      assert(x>=0&&y>=0&&x+w<=canvas.width&&y+h<=canvas.height,'frame is unclipped');
      for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)rows[j][i]=ink;
    }
    return {
-     translate(x){offset+=x;},clearRect(...args){paint(...args,'');},
+     translate(x){offset+=x;},scale(x,y){assert.equal(x,y);scale*=x;},
+     setTransform(a,b,c,d,e,f){assert.deepEqual([a,b,c,d,f],[1,0,0,1,0]);scale=1;offset=e;},
+     clearRect(...args){paint(...args,'');},
      fillRect(...args){
        assert.match(this.fillStyle,/^#[0-9a-f]{6}([0-9a-f]{2})?$/i);
        if(this.globalCompositeOperation==='source-atop')canvas.tint=[args[0]+offset,...args.slice(1)];
@@ -35,33 +37,43 @@ for(let n=0;n<12;n++){
    const right=streetFrame('officer','right',n,false,stage);
    const left=streetFrame('officer','left',n,false,stage);
    assert.equal(streetFrame('officer','right',n+12,false,stage),right);
-   assert.equal(right.width,stage.startsWith('tablet')?34:32);
+   assert.equal(right.width,96);
+   assert.equal(right.height,72);
    assert.deepEqual(streetFrame('officer','right',n,true,stage).tint,[0,0,right.width,right.height]);
-   assert.deepEqual(left.rows,right.rows.map(r=>r.slice().reverse()));
-   const pad=(right.width-bare.width)/2;
-   for(const y of [20,21,22,23])assert.deepEqual(right.rows[y].slice(pad,pad+bare.width),bare.rows[y],stage+' feet stay anchored');
+   // The LCD reads left to right on both sides. Only mask the lit digits
+   // before comparing everything else, including the two hands.
+   const blank=row=>row.map(c=>['#5ef2ba','#ffb168'].includes(c)?'#161d2b':c);
+   assert.deepEqual(left.rows.map(blank),right.rows.map(r=>blank(r).reverse()));
+   const pad=(right.width-bare.width*3)/2;
+   for(let y=60;y<72;y++){
+     const expected=bare.rows[Math.floor(y/3)].flatMap(c=>[c,c,c]);
+     assert.deepEqual(right.rows[y].slice(pad,pad+48),expected,stage+' feet stay anchored');
+   }
    return right;
  }
  const frames=['carry','raise','aim','caught','lower'].map(stage=>{
-   const right=render(stage);
-   assert(right.rows.some(r=>r.includes('#c7fcff')),'camera lens');
-   assert.equal(right.rows.some(r=>r.includes('#81ffbc')),stage==='caught');
-   assert(right.rows.flat().filter(c=>c==='#090c11').length>=12,'black housing');
-   assert(!right.rows.flat().includes('#ffcb33'));
-   return right.rows.findIndex(row=>row.includes('#66727d'));
+   const right=render(stage),pixels=right.rows.flat();
+   assert(pixels.includes('#c5f8ff'),'recessed lens');
+   assert.equal(pixels.includes('#ffb168'),stage==='caught','amber speed alert');
+   assert(pixels.filter(c=>c==='#0c101b').length>=45,'black housing');
+   return right.rows.findIndex(row=>row.includes('#91a4b8'));
  });
  const [carry,raise,aim,caught,lower]=frames;
- assert(aim>0&&aim===caught&&aim<raise&&raise<lower&&lower<carry,'display follows the hand');
+ assert(aim>0&&aim===caught&&aim<raise&&raise<lower&&lower<carry,'meter follows the hand');
  const tablets=['tabletRaise','tablet','tabletTap','tabletLower'].map(stage=>{
    const {rows}=render(stage);
-   const rim=rows.filter(r=>r.includes('#090c11'));
-   assert(rim.length===(stage==='tabletLower'?9:stage==='tabletRaise'?10:11),'black case');
-   assert(rim[0].indexOf('#090c11')-rim.at(-1).indexOf('#090c11')>=2,'tilts towards officer');
-   const glass=rows.map(row=>row.filter(c=>['#336283','#8bd6ee','#78ebbe'].includes(c)).length);
-   assert(Math.max(...glass)===2,'only the inner edge of the screen shows');
-   assert.equal(rows.some(r=>r.includes('#78ebbe')),stage==='tabletTap','input feedback');
+   const rim=rows.filter(r=>r.includes('#101010'));
+   assert.equal(rim.length,22,'case keeps the same height');
+   assert(rim[5].lastIndexOf('#101010')-rim[20].lastIndexOf('#101010')>=5,'tilts towards officer');
+   assert(!rows.flat().some(c=>['#336283','#8bd6ee','#78ebbe'].includes(c)),'no screen glow');
    return rows;
  });
  assert.equal(new Set(tablets.map(rows=>JSON.stringify(rows))).size,4,'distinct tablet poses');
 }
-console.log('PASS: speed camera and tablet poses, both directions, officer-only cache, night tint and footfalls');
+const read=speed=>streetFrame('officer','right',3,false,'aim',{speed,over:speed>50});
+const first=read(47);
+assert.equal(first,read(47),'identical readings reuse one pose');
+assert.notDeepEqual(first.rows,read(48).rows,'normal readings also refresh');
+assert(read(54).rows.flat().includes('#ffb168'));
+assert.deepEqual(read(47).rows,first.rows,'meter leaves the alert state');
+console.log('PASS: R1 meter, T1 case, poses, cache, night tint and footfalls');

@@ -88,8 +88,8 @@ if(testCity) window.testPatrolView = {
     const gear=tablet?o.tablet:o.radar;
     if(!gear)throw Error('No handheld device');
     const pose=['right','left','left','right'][(o.dir+ROT)%4];
-    const sp=BBPlace.streetFrame(o.role,pose,3,false,gear);
-    const p=P(o.x,o.y),h=Math.round(13*V.z),w=Math.round(h*sp.width/24);
+    const sp=BBPlace.streetFrame(o.role,pose,3,false,gear,o.reading);
+    const p=P(o.x,o.y),h=Math.round(13*V.z),w=Math.round(h*sp.width/sp.height);
     const visible=p.x>w/2&&p.x<W-w/2&&p.y>hudBottom+h&&p.y<H;
     // Include all of the handheld and the officer's hands. Foreground
     // shrubs may legitimately cover the last four rows at the shoes.
