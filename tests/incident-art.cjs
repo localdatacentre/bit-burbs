@@ -6,6 +6,7 @@ const vm = require('node:vm');
 
 // Use an integer raster here so a fractional anchor or a clipped lamp is a
 // deterministic failure even when the browser's canvas implementation differs.
+const {crop,streetArt}=require('./fixtures/street-atlas.cjs');
 const window = {};
 const document = {
   createElement(tag) {
@@ -16,6 +17,12 @@ const document = {
         assert.equal(type, '2d');
         const canvas = this;
         return {
+          clearRect(){},
+          drawImage(src,x,y,w,h){
+            assert.equal(src,streetArt);
+            this.source=crop(x,y,w,h);
+          },
+          getImageData(){return {data:this.source};},
           fillRect(x, y, w, h) {
             assert([x, y, w, h].every(Number.isInteger));
             if(x<=0||y<=0||x+w>=canvas.width||y+h>=canvas.height)canvas.clipped=true;
@@ -30,7 +37,9 @@ const document = {
   }
 };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','incident-art.js'),'utf8'), {window,document});
-const {sprite} = window.BBIncidentArt;
+const {sprite,useStreetAtlas} = window.BBIncidentArt;
+assert.equal(sprite('police'),null,'no substitute patrol before the street sheet loads');
+useStreetAtlas(streetArt);
 assert.equal(sprite('unknown'), null);
 for(const old of ['crash','civilian'])assert.equal(sprite(old),null,'removed stand-in');
 for(const kind of ['police','ambulance','firetruck']){

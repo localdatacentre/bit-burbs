@@ -62,7 +62,7 @@ assert.equal(map.staticScenery({renderObjects: [building]}, 0, 2, 0, 1).length, 
 // A zoomed cache must cover the viewport and keep the ground under the actors.
 let baked, paints = 0, placement;
 Object.assign(map, {
-  PX: 1.5, DARK: 0, ISL: {}, placing: false, zoomAnim: {}, pinchC: null,
+  PX: 1.5, DARK: 0, ISL: {}, placing: false, zoomAnim: {}, pinchC: null, patrolView: null,
   groundCanvas: {}, groundSpare: {}, BBStreetArt: {bakes: 0},
   groundContext: {setTransform() {}, clearRect() {}, save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, drawImage() {}},
   groundSpareContext: {setTransform() {}, clearRect() {}, save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, drawImage() {}},

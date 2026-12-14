@@ -14,8 +14,110 @@ window.BBIncidentArt = (() => {
     }
     return palette.get(ink);
   }
+  // Build the marked unit directly from the front and rear views of the
+  // production sedan. Keep the atlas sampling grid, wheel centres and glass.
+  const sedan=[];
+  function useStreetAtlas(atlas){
+    if(sedan.length||!atlas.naturalWidth)return;
+    const sheet=document.createElement('canvas');
+    sheet.width=64;sheet.height=44;
+    const c=sheet.getContext('2d',{willReadFrequently:true});
+    for(const row of [0,1]){
+      c.clearRect(0,0,64,44);
+      c.drawImage(atlas,80,64+row*144,64,44,0,0,64,44);
+      sedan.push(c.getImageData(0,0,64,44).data);
+    }
+  }
+  function patrolBody(dir,phase,night,flashing,active,brake,ctx,rect,pix,disc){
+    const rear=dir>1,source=sedan[+rear];
+    const pulse=active?(flashing?[1,.84,.34,.12,0,0][phase%6]:.38):0;
+    const hot=phase<6?'#FF4346':'#26ADFF';
+    const front=night?'#FFFFDE':'#FFF3C7',tail=brake?'#FF6243':night?'#F55041':'#B53139';
+    if(night){
+      // Reflected light stays below the tyres and the bodywork.
+      for(let j=0;j<14;j++){
+        ctx.globalAlpha=(14-j)*.013;
+        for(const v of [-7,7]){
+          const t=(rear?-1:1)*(22+j);
+          rect(68+t+v,56+Math.floor((t-v)/2),4+Math.floor(j/2),2,'#FFE0A0',true);
+        }
+      }
+      if(pulse){
+        ctx.globalAlpha=.12*pulse;
+        for(let j=0;j<36;j++){
+          rect(40+j,54+Math.floor(j/2),6,3,hot,true);
+          rect(59+j,45+Math.floor(j/2),6,3,hot,true);
+        }
+      }
+      ctx.globalAlpha=1;
+    }
+    for(let i=0;i<source.length;i+=4){
+      if(!source[i+3])continue;
+      const x=(i/4)%64,y=(i/4)>>6;
+      const rgb=(source[i]<<16)|(source[i+1]<<8)|source[i+2];
+      let ink,lit=false;
+      const belt=y-11-Math.floor((x-4)/2);
+      switch(rgb){
+        case 0xcc6c54:ink='#F9FFFF';break;
+        case 0xba624c:ink='#F5F7F3';break;
+        case 0xa85945:{
+          const band=x+2*y;
+          ink=band>(rear?98:90)&&band<(rear?104:97)?'#1F5CAA':'#DBE5E7';
+          break;
+        }
+        case 0x9b5240:case 0x8b4939:ink='#B4C7D2';break;
+        case 0x894838:case 0x794032:
+          ink=belt>=0&&belt<4&&((Math.floor(x/4)+Math.floor(belt/2))%2===0)?blue:'#A6BCCB';
+          break;
+        case 0x5d3126:ink='#254162';break;
+        case 0x723c2f:ink=rear?'#6B859E':navy;break;
+        case 0x71909b:ink=(x>=38&&x<=41)?'#89B2C2':'#567F94';break;
+        case 0x4d6974:ink='#3A566D';break;
+        case 0x38474d:case 0x333f43:ink=navy;break;
+        case 0x293039:ink=tyre;break;
+        case 0xa2a5a1:ink=silver;break;
+        case 0x737c7c:ink=steel;break;
+        case 0xfaeabe:ink=front;lit=night;break;
+        case 0xbe554a:ink=tail;lit=night||brake;break;
+        default:ink=tyre;
+      }
+      ctx.globalAlpha=source[i+3]/255;
+      pix(36+x,32+y,ink,lit);
+    }
+    ctx.globalAlpha=1;
+    // Lenses sit on the slope of the original bumpers.
+    for(const j of [1,2,3,4,12,13,14,15]){
+      const y=62-Math.floor(j/2);
+      rect(81+j,y,1,2,rear?tail:front,night||rear&&brake);
+    }
+    rect(87,60,2,2,'#FFD474');rect(89,59,2,2,'#FFD474');
+    if(rear&&brake){rect(78,55,2,1,'#FF572F',true);rect(80,54,2,1,'#FF572F',true);}
+    if(!rear)rect(41,44,2,2,tail,night||brake);
+    // The light bar runs crosswise over the actual roof. Lenses stay fixed
+    // on every pulse, including the steady reduced-motion version.
+    const cx=rear?71:64,cy=rear?45:42;
+    for(let j=-8;j<8;j++){
+      const x=cx+j,y=cy-Math.floor(j/2);
+      rect(x,y,1,5,navy);
+      rect(x,y,1,2,steel);
+    }
+    if(pulse&&night&&flashing){
+      const side=phase<6?1:-1;
+      ctx.globalAlpha=.17*pulse;disc(cx+side*5,cy-side*2,6,hot,true);ctx.globalAlpha=1;
+    }
+    for(let j=-7;j<7;j++){
+      const isRed=j>0,isBlue=j< -1,on=(isRed?phase<6:phase>=6)||!flashing;
+      const power=on?pulse:0;
+      const x=cx+j,y=cy-Math.floor(j/2);
+      const tint=isRed?'#FF4346':'#26ADFF',base=isRed?'#D3223D':'#1658B4';
+      if(!isBlue&&!isRed){rect(x,y,1,3,silver);pix(x,y,ice);continue;}
+      rect(x,y,1,3,power>.3?tint:base,power>0);
+      pix(x,y,power>.75?'#FFFFDF':isRed?'#FF7D76':'#70CFFF',power>0);
+    }
+  }
   function sprite(kind, direction=0, seconds=0, night=false, flashing=true, options={}){
     const vehicle=vehicles.has(kind);
+    if(kind==='police'&&!sedan.length)return null;
     if(!vehicle&&!Object.hasOwn(boxes,kind))return null;
     const dir=vehicle?direction&3:kind==='speed'?direction&1:0;
     const active=vehicle&&options.lights!==false;
@@ -27,7 +129,7 @@ window.BBIncidentArt = (() => {
     const key=[kind,dir,+!!night,phase,!!flashing,+active,+brake].join('/');
     if(frames.has(key))return frames.get(key);
     const canvas=document.createElement('canvas');
-    [canvas.width,canvas.height]=vehicle?[68,56]:boxes[kind];
+    [canvas.width,canvas.height]=(kind==='police'?[136,112]:vehicle?[68,56]:boxes[kind]);
     const ctx=canvas.getContext('2d');
     const mirror=vehicle&&(dir===1||dir===3);
     const rect=(x,y,w,h,c,luminous=false)=>{
@@ -41,9 +143,11 @@ window.BBIncidentArt = (() => {
         rect(x-w,y+dy,2*w+1,1,ink,lit);
       }
     }
-    if(vehicle){
-      const rear=dir>1,truck=kind==='firetruck',medic=kind==='ambulance';
-      const van=truck||medic,length=truck?29:medic?24:21,width=truck?12:10;
+    if(kind==='police'){
+      patrolBody(dir,phase,night,flashing,active,brake,ctx,rect,pix,disc);
+    }else if(vehicle){
+      const rear=dir>1,truck=kind==='firetruck';
+      const length=truck?29:24,width=truck?12:10;
       const ox=canvas.width/2-Math.floor((length-width)/2),oy=canvas.height/2-Math.floor((length+width)/4);
       // u runs towards the viewer. Keep every face on the same 2:1 staircase.
       const x=(u,v=width)=>ox+u-v, y=(u,v=width,z=0)=>oy+Math.floor((u+v)/2)-z;
@@ -90,18 +194,13 @@ window.BBIncidentArt = (() => {
       function wheel(u){
         // The last row of tread always lands on the ground plane. Keep the hub
         // clear of both the sill and the adjoining wheel on the tandem axle.
-        const a=x(u)-2,b=y(u)-(van?5:4);
-        if(van){
-          rect(a+1,b,4,6,tyre);rect(a,b+1,6,4,tyre);
-          rect(a+1,b+2,4,2,steel);rect(a+2,b+1,2,4,steel);
-        }else{
-          rect(a+1,b,3,5,tyre);rect(a,b+1,5,3,tyre);
-          rect(a+1,b+1,2,2,steel);
-        }
+        const a=x(u)-2,b=y(u)-(5);
+        rect(a+1,b,4,6,tyre);rect(a,b+1,6,4,tyre);
+        rect(a+1,b+2,4,2,steel);rect(a+2,b+1,2,4,steel);
         rect(a+2,b+2,2,2,silver);pix(a+2,b+2,ice);
       }
       function bumper(){
-        const level=van?4:3,hood=rear?0:length-1,tail=rear?length-1:0;
+        const level=4,hood=rear?0:length-1,tail=rear?length-1:0;
         const front=night?'#FFFFDE':'#FFF1C6';
         const back=brake?'#FF6243':night?'#F55041':'#B33637';
         side(hood,width,level,1,1,front,night);
@@ -111,7 +210,7 @@ window.BBIncidentArt = (() => {
         end(length,1,2,width-2,1,rear?silver:navy);
         end(length,3,2,width-6,level-1,navy);
         end(length,width/2-1,2,2,1,'#F1D573');
-        if(rear&&brake)end(length,width/2-1,van?10:6,2,1,'#FF572F',true);
+        if(rear&&brake)end(length,width/2-1,10,2,1,'#FF572F',true);
         for(const j of [0,width-3]){
           const a=x(length,j+2),b=y(length,j+2,level+1);
           spill(a,b,2,rear?back:'#FFE29B',rear?(brake?.32:.11):.19);
@@ -142,7 +241,7 @@ window.BBIncidentArt = (() => {
       ctx.globalAlpha=.23;roof(-1,0,0,length+2,width+1,navy);
       ctx.globalAlpha=.41;roof(1,1,0,length-1,width-1,tyre);ctx.globalAlpha=1;
       block(1,1,0,length-2,width-2,3,steel,tyre,tyre);
-      if(van){
+      {
         const cab=truck?11:9,n=length-cab,front=rear?0:n,back=rear?cab:0;
         const panel=truck?'#CC3535':'#E9F0E8',dark=truck?'#992934':'#AFBEC4',top=truck?'#EE5141':'#FFFBEA';
         const gold='#FFCF54',green='#168675';
@@ -223,34 +322,6 @@ window.BBIncidentArt = (() => {
         wheel(front+(rear?4:cab-4));
         wheel(back+(rear?n-5:5));
         if(truck)wheel(back+(rear?n-12:12));
-      }else{
-        const paint=ice,top='#FCFAED',dark='#BACADA';
-        block(0,0,1,length,width,4,top,paint,dark);
-        side(0,width,1,length,1,steel);
-        const a=rear?5:3,b=rear?18:16;
-        block(a,1,5,b-a,width-2,3,glass,navy,glass);
-        side(a+1,width-1,5,b-a-2,2,glass);
-        side(a+3,width-1,5,1,2,shine);
-        for(let i=0;i<3;i++){
-          side(b-3+i,width-1,5,1,3-i,navy);
-          for(let j=1;j<width-1;j++){
-            const colour=j===1||j===width-2?navy:rear?(j===3?glass:steel):j===2||j===3?shine:glass;
-            rect(x(b-3+i,j),y(b-3+i,j,8-i),1,2,colour);
-          }
-        }
-        roof(a+1,1,8,b-a-4,width-2,top);
-        side(a+1,width-1,7,b-a-4,1,navy);
-        side(a,width-1,5,1,2,paint);
-        side(a+6,width-1,5,1,3,navy);
-        side(a+(rear?1:10),width+1,5,2,1,steel);
-        // Both fenders share the same belt line as the doors.
-        side(0,width,2,length,1,navy);
-        for(let i=0;i<length;i+=3)side(i,width,3+(i/3)%2,Math.min(3,length-i),1,blue);
-        if(!rear)roof(17,1,5,2,8,blue);
-        else end(length,0,4,width,1,blue);
-        lightbar(a+5,8);
-        if(rear)roof(18,2,5,1,6,navy);
-        bumper();wheel(4);wheel(length-4);
       }
     }else if(kind==='cone'){
       rect(0,5,6,1,navy);rect(1,4,4,1,'#DD481E');
@@ -312,5 +383,5 @@ window.BBIncidentArt = (() => {
     frames.set(key,canvas);
     return canvas;
   }
-  return {sprite};
+  return {sprite,useStreetAtlas};
 })();

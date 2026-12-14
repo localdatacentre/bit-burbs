@@ -65,7 +65,7 @@ for (const opts of [{navigator:{doNotTrack:'1'}},{navigator:{globalPrivacyContro
   assert.equal(init.redirect,'error');
   assert.equal(init.method,'POST');
   assert.match(init.headers['Content-Type'],/^text\/plain/);
-  const common = {v:1,device:'iphone',display:'standalone',build:'20261214-8'};
+  const common = {v:1,device:'iphone',display:'standalone',build:'20261214-9'};
   assert.deepEqual(data,{...common,type:'error',kind:'error',name:'TypeError',
     file:'index.html',line:140,column:91});
   x.emit('unhandledrejection',{reason:{name:'RangeError',message,
@@ -104,7 +104,7 @@ for (const opts of [{navigator:{doNotTrack:'1'}},{navigator:{globalPrivacyContro
   for(let i=0;i<9;i++)api.sample(30,30);
   assert.equal(posts.length,0);
   api.sample(20,30);
-  assert.deepEqual(posts[0].data,{v:1,type:'perf',device:'ipad',display:'browser',build:'20261214-8',
+  assert.deepEqual(posts[0].data,{v:1,type:'perf',device:'ipad',display:'browser',build:'20261214-9',
     fps:29,cap:30,loadMs:921});
   for(let i=0;i<500;i++)api.sample(20,30);
   assert.equal(posts.length,1);
@@ -120,8 +120,8 @@ for (const opts of [{navigator:{doNotTrack:'1'}},{navigator:{globalPrivacyContro
   assert.equal(posts[1].data.fps,50);
   assert.equal(posts[1].data.loadMs,0);
 }
-const script = './studio-diagnostics.js?v=20261214-8';
+const script = './studio-diagnostics.js?v=20261214-9';
 assert.ok(html.includes('async src="'+script+'"')&&sw.includes("'"+script+"'"));
-assert.ok(sw.includes('index.html?v=20261214-8'));
+assert.ok(sw.includes('index.html?v=20261214-9'));
 assert.ok(html.includes("toggle('diagnostics'")&&html.includes("a === 'diagnostics'"));
 console.log('PASS: Studio diagnostics privacy, controls, bounded errors, FPS sampling and precache');

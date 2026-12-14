@@ -126,7 +126,7 @@ const phaseNames={
  merge:'Returning to patrol',chase:'Police pursuit',talk:'Traffic stop',leave:'Back on patrol'
 };
 // Lengths on the vehicle sprite grid (32 units per road tile).
-const carLengths=Object.freeze([18,14,20,19]);
+const carLengths=Object.freeze([22,18,24,23]);
 function streetCar(random){
  const base=16*Math.floor(random()*4);
  return {base,finish:Math.floor(random()*4),frames:16};
@@ -138,6 +138,12 @@ function pullOver(d,waiting,leaving,time){
  const steer=leaving?(d>.14&&d<.72?1:0):(d>-.85&&d<-.19?-1:0);
  return {braking:!leaving&&(waiting||d>-.64),steer,lamps,signal:time% .72<.38?lamps:0};
 }
+function detailsPose(t,duration){
+ if(t<0||t>duration)return null;
+ if(t<.32)return 'tabletRaise';
+ if(t>duration-.34)return 'tabletLower';
+ return (t>1.02&&t<1.31)||(t>2.45&&t<2.73)?'tabletTap':'tablet';
+}
 function speedPatrol(site,options){
  const {x,y,dx,dy,dir,rear,front}=site;
  const along=p=>(p.x-x)*dx+(p.y-y)*dy;
@@ -146,9 +152,9 @@ function speedPatrol(site,options){
  const parked=-.69,post=.045,door=parked+.07,finish=front-1.44;
  const ease=t=>t*t*(3-2*t);
  const mix=(a,b,t)=>lerp(a,b,ease(clamp(t)));
- // Straddle the kerb while parked. Hold a straight path until the back
- // of the longest car clears the 21 px unit, plus a small rounding margin.
- const kerb=.48,clearance=(21+Math.max(...carLengths))/(2*32)+.04;
+ // The marked car shares the atlas sedan. Hold the passing lane until
+ // both bumpers clear, including a small rounding margin.
+ const kerb=.48,clearance=(carLengths[0]+Math.max(...carLengths))/(2*32)+.04;
  const bypass=d=>1-ease(progress(Math.abs(d-parked),clearance,clearance+.83));
  const unit={...point(site,-rear,.19),half:.35,angle:dir*Math.PI/2};
  const checked=new WeakSet(),reserved=[unit];
@@ -195,11 +201,11 @@ function speedPatrol(site,options){
   if(target&&phase!=='leave'&&!traffic.includes(target)){done=true;return;}
   const others=traffic.filter(same);
   function near(lo,hi){return others.some(c=>c!==target&&along(c)>lo&&along(c)<hi);}
-  function person(a,heading,walk,travel,radar,alpha=1,display=null){
+  function person(a,heading,walk,travel,radar,alpha=1,display=null,tablet=null){
    // Use the footpath side of the parked unit on the walk to and from the post.
-   const path=phase==='talk' ? .45 : mix(kerb+.18,.45,progress(a,parked+.35,post));
+   const path=phase==='talk' ? mix(.45,.62,progress(a,u+.72,u+1.36)) : mix(kerb+.18,.45,progress(a,parked+.35,post));
    if(alpha>0)actors.push({kind:'person',role:'officer',...point(site,a,path),
-    dir:(dir+heading)%4,alpha,walking:walk,travel,radar,reading:display});
+    dir:(dir+heading)%4,alpha,walking:walk,travel,radar,reading:display,tablet,roadAt:point(site,a,.19)});
   }
   function drive(speed,max){
    rate=Math.min(speed,rate+dt*1.08);
@@ -257,8 +263,8 @@ function speedPatrol(site,options){
    else if(at>13)done=true;
   }else if(phase==='talk'){
    const t=progress(at,.24,2.61),back=progress(at,6.48,8.85);
-   person(u+.04+1.055*(t-back),back>0?2:t===1?1:0,(t>0&&t<1)||(back>0&&back<1),
-    1.055*(t+back),null,fade(at,.12,9.25,.35));
+   person(u+.04+1.365*(t-back),back>0?2:t===1?1:0,(t>0&&t<1)||(back>0&&back<1),
+    1.365*(t+back),null,fade(at,.12,9.25,.35),null,detailsPose(at-2.65,3.72));
    if(at>=9.55){light=false;sounds.push('passby');enter('leave');}
   }else if(phase==='leave'){
    const from=target?finish-.96:parked;
@@ -277,9 +283,9 @@ function speedPatrol(site,options){
    Object.assign(unit,point(site,u,.19));
    reserved[0]=unit;
   }
-  if(alpha>0)actors.push({kind:'police',...point(site,u,v),dir,time,alpha,lights:light,
+  if(alpha>0)actors.push({kind:'police',...point(site,u,v),roadAt:point(site,u,.15),dir,time,alpha,lights:light,
     brake:(phase==='patrol'&&driveTime-at<.88)||(phase==='chase'&&rate<.62)||phase==='talk'});
-  if(site.cover)actors.push({kind:'shrub',...point(site,post+.074,.515),dir,time,alpha:Math.min(1,time*2,phase==='leave'?progress(front-u,0,.68):1)});
+  if(site.cover)actors.push({kind:'shrub',...point(site,post+.28,.57),roadAt:point(site,post+.28,.19),dir,time,alpha:Math.min(1,time*2,phase==='leave'?progress(front-u,0,.68):1)});
   const focus=target&&phase!=='leave'?(along(target)+u)/2:['watch','setup','pack'].includes(phase)?-.2:u;
   cam=lerp(cam,focus,Math.min(1,dt*4.5));
  }
@@ -301,7 +307,7 @@ function choreography(scene){
  const {site,time:t,kind}=scene;
  const objects=[];
  const add=(kind,u,v,alpha,props)=>{
-  if(alpha>0)objects.push({kind,...point(site,u,v),dir:site.dir,alpha,time:t,...props});
+  if(alpha>0)objects.push({kind,...point(site,u,v),roadAt:point(site,u,.19),dir:site.dir,alpha,time:t,...props});
  };
  function arrive(kind,u,enter,stop,leave,exit,offset=.21){
   const a=progress(t,enter,stop),d=progress(t,leave,exit);
@@ -364,7 +370,7 @@ function choreography(scene){
  }else if(kind==='arrest'){
   arrive('police',-.64,.25,4,18,22);
   pedestrian('driver',[[0,1.24],[4,.41],[12,.41,2],[16,-.44]]);
-  pedestrian('officer',[[4,-.8],[8,.02],[12,.02],[16,-.83],[17,-.83]]);
+  pedestrian('officer',[[4,-.8],[8,.02],[12,.02],[16,-.83],[17,-.83]],{tablet:detailsPose(t-8,3.9)});
  }else{
   const a=progress(t,0,3.5),out=progress(t,17.5,20.45);
   const d=-(Math.min(2.5,site.rear)+.74)*(1-a)**1.46+(site.front-.74)*out*out;

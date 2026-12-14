@@ -38,7 +38,7 @@ function fixture(dir,cover=true){
 }
 for(const dir of [0,1,2,3]){
  const {add,tick,traffic,scene,along,across}=fixture(dir);
- const passed=new Set();
+ const passed=new Set(),devices=new Set();
  const hz=[60,30,15,10][dir],phases=new Set(),poses=new Set(),sounds=[],numbers=new Set();
  let normal,fast,behind,oncoming,stopped=false,queued=false,otherPassed=false,released=false,covered=false;
  for(let i=0;i<hz*46;i++){
@@ -55,6 +55,10 @@ for(const dir of [0,1,2,3]){
    assert(!actors.some(v=>v.kind==='civilian'),'no stand-in for the real driver');
    const officer=actors.find(v=>v.role==='officer'),police=actors.find(v=>v.kind==='police');
    if(officer?.radar)poses.add(officer.radar);
+   if(officer?.tablet){
+     assert(state.phase==='talk'&&!officer.walking&&!officer.radar);
+     devices.add(officer.tablet);
+   }
    if(actors.some(v=>v.kind==='shrub'))covered=true;
    if(police)assert.equal(police.lights,['chase','talk'].includes(state.phase),'lightbar phase');
    if(state.phase==='watch')assert.equal(scene.blockers().length,0,'checks leave the carriageway clear');
@@ -63,7 +67,7 @@ for(const dir of [0,1,2,3]){
      for(const car of [normal,fast]){
        if(!car)continue;
        const distance=along(car)-along(police);
-       const end=(21+carLengths[car.base/16])/(2*32);
+       const end=(carLengths[0]+carLengths[car.base/16])/(2*32);
        if(Math.abs(distance)>end)continue;
        // Leave at least 15 native pixels between centres. Ten cover body
        // widths, the rest prevent a visible sprite switch at equal depth.
@@ -86,6 +90,7 @@ for(const dir of [0,1,2,3]){
  }
  assert.deepEqual([...phases],['patrol','setup','watch','pack','chase','talk','leave']);
  assert.deepEqual([...numbers],[47,54]);
+ assert.deepEqual([...devices],['tabletRaise','tablet','tabletTap','tabletLower']);
  assert.deepEqual([...poses],['carry','raise','aim','caught','lower']);
  assert.deepEqual(sounds,['coast','radar','passby','radar','passby','stow','chirp','pullaway','police','passby']);
  assert(passed.has(normal)&&passed.has(fast),'both drivers clear the patrol');

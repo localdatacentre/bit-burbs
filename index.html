@@ -12,7 +12,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <script>if(location.pathname==='/beta/play.html')document.write('<base href="/">');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bit-Burbs — Build Your Block</title>
-<script async src="./studio-diagnostics.js?v=20261214-8"></script>
+<script async src="./studio-diagnostics.js?v=20261214-9"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="https://localdatacentre.github.io/bit-burbs/icons/bit-burbs-180.png?v=fresh2">
 <meta name="apple-mobile-web-app-title" content="Bit-Burbs">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3147,11 +3147,11 @@ function cityFailed(message){
 #roadHandles button:hover .road-arrow,#roadHandles button:focus-visible .road-arrow{fill:#fff2a6;stroke:#283725}
 #roadHandles button:focus-visible{outline:2px solid #ffe591;outline-offset:-2px;border-radius:7px}
 </style>
-<link rel="stylesheet" href="./my-place.css?v=20261214-8">
-<script src="./my-place.js?v=20261214-8"></script>
-<script src="./city-people.js?v=20261214-8"></script>
-<script src="./incident-art.js?v=20261214-8"></script>
-<script src="./city-incidents.js?v=20261214-8"></script>
+<link rel="stylesheet" href="./my-place.css?v=20261214-9">
+<script src="./my-place.js?v=20261214-9"></script>
+<script src="./city-people.js?v=20261214-9"></script>
+<script src="./incident-art.js?v=20261214-9"></script>
+<script src="./city-incidents.js?v=20261214-9"></script>
 <script src="./road-roundabout.js?v=6"></script>
 <script src="./road-art.js?v=9"></script>
 <script src="./road-signals.js?v=3"></script>
@@ -11895,6 +11895,7 @@ function spriteBox(i, j, id, turned=tileAt(i,j)?.turned, stop=tileAt(i,j)) {
 }
 // Frames are rendered from the approved models at the same metres-per-tile scale.
 const streetArt = new Image();
+streetArt.addEventListener('load',()=>BBIncidentArt.useStreetAtlas(streetArt));
 const stopSprites = new Map();
 const stopLights=new Map([
   [0xf4edd7,0xe7d9af],[0xffd05b,0xdfc78f],[0xdce4d7,0xced3b6],
@@ -11926,186 +11927,103 @@ const carFinishes=[
    ['Shiraz','#AF5677','#842E56','#591C3E','#3D1C32'],
    ['Olive','#ADBA81','#87945F','#63704A','#384533']]
 ];
+// The indexed ramps are the actual body panels in binlink-streets.png,
+// from roof glint to sill. Glass, tyres, chrome, tray and rack stay intact.
+const bodyRamps=[
+ [0xcc6c54,0xba624c,0xa85945,0x9b5240,0x8b4939,0x894838,0x794032,0x723c2f,0x5d3126],
+ [0x4f94aa,0x48879b,0x417a8c,0x3c7081,0x366474,0x356372,0x2f5765,0x2c535f,0x24434e],
+ [0xfffee0,0xefe7cc,0xd8d1b8,0xc8c1aa,0xb2ad98,0xb0ab96,0x9b9684,0x938e7d,0x787466],
+ [0x87a078,0x7b926d,0x6f8463,0x677a5b,0x5c6d52,0x5b6c51,0x505f47,0x4c5a43,0x3e4937]
+];
+const bodyPalettes=carFinishes.map((finishes,m)=>finishes.map(finish=>{
+  const [roof,paint,side,sill]=finish.slice(1).map(v=>parseInt(v.slice(1),16));
+  const mix=(a,b,t)=>[16,8,0].reduce((n,s)=>n|(Math.round(((a>>s)&255)*(1-t)+((b>>s)&255)*t)<<s),0);
+  const ramp=[mix(roof,0xffffff,.23),roof,paint,mix(paint,side,.3),mix(paint,side,.57),
+    mix(paint,side,.73),side,mix(side,sill,.42),sill];
+  return new Map(bodyRamps[m].map((rgb,i)=>[rgb,ramp[i]]));
+}));
+// Read each original cell only once, even when lighting or paint changes.
+// Small vehicles only need the central rectangle of the padded atlas cell.
+const streetCells=new Map();
+function streetCell(frame){
+  if(streetCells.has(frame))return streetCells.get(frame);
+  const bus=frame>=64&&frame<72;
+  const x=bus?0:64,y=bus?0:40,w=224-2*x,h=bus?144:80;
+  const source=document.createElement('canvas');
+  source.width=w;source.height=h;
+  const ctx=source.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(streetArt,(frame%8)*224+x,Math.floor(frame/8)*144+y,w,h,0,0,w,h);
+  const cell={x,y,w,h,data:ctx.getImageData(0,0,w,h).data};
+  streetCells.set(frame,cell);
+  return cell;
+}
 function vehicleFrame(frame,stage,braking=false,finish=0,motion=null){
   const lightingStage=stage*2+Number(lightsOn);
   if(lightingStage!==vehicleStage){vehicleStage=lightingStage;shadedVehicles.clear();}
-  const bus=frame>=64&&frame<72,long=bus&&frame>=68,truck=frame>=80;
-  const model=bus?5:truck?4:frame>>4;
   const damage=motion?.damage||0,steer=motion?.steer||0,signal=motion?.signal||0;
-  // Cache discrete poses only. Steam and impact particles are drawn separately.
   const key=frame+128*(Number(braking)+2*((finish&3)+4*(signal+4*(damage+3*(steer+1)))));
   if(shadedVehicles.has(key))return shadedVehicles.get(key);
-  const [len,roof,paint,side,trim]=bus
-    ?(long?[92,'#B3C6BB','#397E80','#226E72','#144B5A']:[45,'#E7E4D0','#FFD05B','#DDDCC7','#226E72'])
-    :truck?[22,'#9DCEBD','#82B7AA','#508D84','#355F60']
-    :[BBIncidents.carLengths[model],...carFinishes[model][finish&3].slice(1)];
-  const width=truck?12:10,mid=width/2;
-  const angle=(frame%(bus?4:16))*Math.PI/(bus?2:8)+steer*Math.PI/20,cs=Math.cos(angle),sn=Math.sin(angle);
-  const dx=+(cs-sn).toFixed(6),dy=+(cs+sn).toFixed(6),front=dy>0,near=dx>0?width:0;
   const c=document.createElement('canvas');
-  c.width=long?124:bus?76:truck?60:56;c.height=long?88:bus?58:truck?48:44;
-  const g=c.getContext('2d'),cx=c.width/2,cy=c.height/2;
-  function p(u,v,z=0){
-    // Shorten only the struck end, leaving the wheelbase and cabin intact.
-    if(damage===1&&u>len-3)u-=.48*(u-len+3);
-    if(damage===2&&u<2)u+=.48*(2-u);
-    return [cx+(u-len/2)*dx-(v-mid)*dy,cy+((u-len/2)*dy+(v-mid)*dx)/2-z];
-  }
-  // No anti-aliased seams. Rasterise each convex panel into horizontal spans
-  // only once per orientation and time-of-day shade.
-  const shade=new Map(),f=stage*.031;
-  function colour(ink){
-    if(!stage||ink[0]!=='#')return ink;
-    if(!shade.has(ink)){
-      const rgb=parseInt(ink.slice(1),16);
-      const tint=(v,sky)=>Math.round((v&255)*(1-f)+sky*f);
-      shade.set(ink,'rgb('+tint(rgb>>16,22)+','+tint(rgb>>8,32)+','+tint(rgb,74)+')');
+  c.width=224;c.height=144;
+  if(!streetArt.naturalWidth)return c;
+  const g=c.getContext('2d'),cell=streetCell(frame),im=g.createImageData(cell.w,cell.h),d=im.data;
+  d.set(cell.data);
+  const bus=frame>=64&&frame<72,car=frame<64,model=frame>>4;
+  const ramp=car&&bodyPalettes[model][finish&3],f=stage*.031;
+  // Atlas coordinates use two pixels per world pixel. At cardinal headings
+  // the projected bumper centres therefore sit one body length from x=112.
+  const dir=bus?frame%4:(frame%16)/4,front=dir<2,sign=dir%2===0?1:-1;
+  const len=car?BBIncidents.carLengths[model]:25;
+  for(let i=0;i<d.length;i+=4){
+    if(!d[i+3])continue;
+    const rgb=(d[i]<<16)|(d[i+1]<<8)|d[i+2];
+    const body=ramp&&ramp.get(rgb);
+    let ink=body||rgb,lit=0;
+    if(lightsOn){
+      if(rgb===0xfaeabe||rgb===0xfff4ca)lit=0xffffde;
+      if(rgb===0x507883)lit=0x839a98;
+      if(rgb===0x668b91)lit=0xabad97;
+      if(rgb===0x60898d)lit=0x849d98;
     }
-    return shade.get(ink);
-  }
-  function face(ink,...pts){
-    g.fillStyle=colour(ink);
-    let lo=Infinity,hi=-Infinity;
-    for(const point of pts){lo=Math.min(lo,point[1]);hi=Math.max(hi,point[1]);}
-    for(let y=Math.round(lo);y<Math.round(hi);y++){
-      let l=Infinity,r=-Infinity,a=pts.at(-1);
-      for(const b of pts){
-        if((a[1]<y+.5)!==(b[1]<y+.5)){
-          const x=a[0]+(y+.5-a[1])*(b[0]-a[0])/(b[1]-a[1]);
-          l=Math.min(l,x);r=Math.max(r,x);
+    if(rgb===0xbe554a||rgb===0xc95848)lit=braking?0xff6243:lightsOn?0xf55041:0;
+    if(!bus&&Number.isInteger(dir)&&d[i+3]===255&&(signal||steer||damage||braking||lightsOn)){
+      const x=((i/4)%cell.w+cell.x-112+.5)*sign,y=Math.floor(i/(4*cell.w))+cell.y-88+.5;
+      const offset=x-len,side=offset*(front?1:-1)*sign>0?1:2;
+      // The two lamps occupy the outer corners of the visible end face.
+      // Some original lens pixels are only one dot wide at this angle.
+      const lens=Math.abs(Math.abs(offset)-5.5)<=2&&Math.abs(y+x/2-len+(car?6:8))<=1.35;
+      if(lens){
+        if(signal&side)lit=0xffbb2c;
+        else if(front&&lightsOn)lit=0xffffde;
+        else if(!front&&(braking||lightsOn))lit=braking?0xff6243:0xf55041;
+      }
+      // The atlas has 22.5° turns. During the smaller kerb adjustment only
+      // turn the front tyre, avoiding a sudden sideways jump of the body.
+      if(steer&&rgb===0xa2a5a1&&x*(front?1:-1)>-7&&((x+y*2)*steer*sign)%4<1)ink=0x526067;
+      if(damage){
+        const hitEnd=(damage===1)===front,edge=hitEnd?x:-x;
+        // Creases and a broken lens stay on the struck end of the same car.
+        if(hitEnd&&side===1&&(lens||rgb===0xfaeabe||rgb===0xbe554a)){
+          ink=0x4a4644;lit=0;
+        }else if(body&&edge>len-8){
+          // Fold the bonnet along an uneven ridge traced across the panel.
+          const inset=len-edge/2-(hitEnd?y+9:-y-9),v=Math.round(edge+inset-len);
+          const fold=v<-5?1:v<-2?2:v<0?4:v<2?3:v<5?6:v<7?4:2;
+          if(Math.abs(inset-fold)<.85)ink=0x3d4350;
+          else if(inset>fold&&inset<fold+1.7)ink=0xb6bdc0;
+          else if(edge>len+3&&(!hitEnd||v>4))ink=0x636677;
         }
-        a=b;
-      }
-      if(r>l)g.fillRect(Math.round(l),y,Math.round(r)-Math.round(l),1);
-    }
-  }
-  const top=(a,b,j,k,z,col)=>face(col,p(a,j,z),p(b,j,z),p(b,k,z),p(a,k,z));
-  const flank=(a,b,z,h,col,v=near)=>face(col,p(a,v,z),p(b,v,z),p(b,v,h),p(a,v,h));
-  const end=(j,k,z,h,col,u=front?len:0)=>face(col,p(u,j,z),p(u,k,z),p(u,k,h),p(u,j,h));
-  const tyre='#1D2430',steel='#49596B',rim='#C1CFCE',ink='#253746',glass='#375A6B',sky='#709BAB',glint='#ACD0D1';
-  const lamp=lightsOn?'rgb(255,255,222)':'#FFF1C6';
-  const tail=braking?'rgb(255,98,67)':lightsOn?'rgb(245,80,65)':'#B33637';
-  const amber=lightsOn?'rgb(255,181,58)':'#E59940';
-  top(-.5,len+.5,-.5,width+.5,0,'rgba(15,24,37,.35)');
-  if(lightsOn&&!damage)for(const j of [1.7,width-1.7]){
-    for(let i=0;i<4;i++)top(len+2*i,len+2*i+2,j-2-i*.35,j+2+i*.35,0,'rgba(255,222,159,'+(.2-.05*i)+')');
-    if(braking)top(-3,0,j-2,j+2,0,'rgba(255,57,34,.16)');
-  }
-  function wheels(points){
-    for(const u of points){
-      const [x,y]=p(u,near),h=bus||truck?6:5,w=Math.round((h-1)*Math.abs(dx))+1;
-      const a=Math.round(x-w/2),b=Math.round(y)-h;
-      const rect=(x,y,w,h,col)=>{g.fillStyle=colour(col);g.fillRect(a+x,b+y,w,h);};
-      if(w<=1)continue;
-      rect(0,1,w,h-2,tyre);rect(1,0,w-2,h,tyre);
-      rect(1,1,w-3,h-3,steel);
-      rect(Math.floor((w-1)/2),2,Math.ceil((w-2)/2),2,rim);
-      rect(Math.floor((w-1)/2),2,1,1,'#EDF4EE');
-    }
-  }
-  function fascia(z){
-    end(0,width,1,2,steel);
-    end(.8,2.3,0,1,tyre);end(width-2.3,width-.8,0,1,tyre);
-    end(1,width-1,2,z,ink);
-    end(mid-1.5,mid+1.5,2,3,'#E1C879');
-    for(const j of [0,width-3]){
-      end(j,j+3,z-1,z,front?lamp:tail);
-      if(front&&lightsOn)end(j+1,j+2,z-2,z-1,'rgb(255,217,145)');
-      if(!front)end(j,j+2,z-2,z-1,braking?tail:'#923236');
-    }
-    flank(0,1,z-1,z,tail);flank(len-1,len,z-1,z,amber);
-  }
-  const height=bus?13:truck?11:5;
-  flank(0,len,1,height,side);end(0,width,1,height,paint);
-  top(0,len,0,width,height,roof);
-  flank(0,len,1,2,trim);
-  if(bus){
-    // BinLink and the articulated Riverlink share the same cab and stop door.
-    const inside=lightsOn?'rgb(190,185,145)':sky;
-    flank(0,len,5,12,ink);
-    flank(0,len,4,5,'#FFD05B');
-    for(let a=1;a<len-1;a+=5){
-      const b=Math.min(len-1,a+4);
-      flank(a,b,6,11,lightsOn?'rgb(139,154,148)':glass);
-      flank(a,b,9,11,inside);
-      flank(a,a+1,7,11,inside);
-    }
-    if(!near)for(const a of [len-6,len-25]){
-      flank(a,a+5,1,12,ink);
-      for(const j of [a+.5,a+3])flank(j,j+1.5,2,11,sky);
-    }
-    for(const a of long?[5,36,67]:[5]){
-      flank(a,a+10,height,height+1,'#839D9D',near?9:1);end(1,9,height,height+1,'#839D9D',front?a+10:a);
-      top(a,a+10,1,9,height+1,'#CDDAD0');
-      for(const j of [1,5])top(a+j,a+j+3,2,8,height+1,'#96AEAE');
-    }
-    if(long)for(const a of [30,60]){
-      flank(a,a+2,1,height,steel);top(a,a+2,0,width,height,steel);
-    }
-    end(0,width,5,12,ink);end(1,9,6,10,front?sky:glass);
-    if(front)for(const j of [1,3,4,7])end(j,j+1,11,12,amber);
-    fascia(5);wheels(long?[8,37,67,84]:[7,38]);
-  }else if(truck){
-    // Cab and ribbed cargo box.
-    const box=14;
-    flank(0,box,3,14,'#C7BD9C');top(0,box,0,width,14,'#E2D6AD');
-    if(front)end(0,width,height,14,'#A59F8C',box);
-    for(const a of [1,5,9,13])flank(a,a+1,5,14,'#A59F8C');
-    flank(box+1,len-1,6,10,ink);flank(box+2,len-1,7,10,sky);
-    if(front){
-      end(0,width,5,10,ink);end(1,width-1,6,10,sky);end(2,4,7,10,glint);
-    }else{
-      end(0,width,3,14,'#A59F8C');
-      for(const j of [1,6.5])end(j,j+4.5,4,13,'#C7BD9C');
-    }
-    fascia(5);wheels([3,18]);
-  }else{
-    // The sedan, hatch, ute and wagon have different cabin profiles.
-    const [rear,nose,rise,backSlope]=[[3,14,3,2],[1,10,4,1],[9,16,4,0],[1,14,4,1]][model];
-    const crest=5+rise,r=rear+backSlope,n=nose-2;
-    top(0,len,.7,width-.7,5,paint);
-    if(model===2){
-      top(.5,rear,1,9,5,steel);
-      for(const j of [2,6])top(1,rear-1,j,j+2,5,'#69747A');
-    }
-    const v=near;
-    face(ink,p(rear,near,5),p(nose,near,5),p(n,v,crest),p(r,v,crest));
-    face(glass,p(rear+.75,near,5.5),p(nose-.75,near,5.5),p(n-.25,v,crest),p(r+.25,v,crest));
-    face(sky,p(nose-2,near,5.5),p(nose-1,near,5.5),p(n-.25,v,crest),p(n-1.25,v,crest));
-    if(model!==2){
-      const post=(r+n)/2;
-      flank(post-.5,post+.5,5,crest,ink,v);flank(post-1.5,post-.5,4,5,rim);
-    }
-    const u=front?nose:rear,a=front?n:r;
-    const pane=(j,k,col)=>face(col,p(u,j,5),p(u,k,5),p(a,k,crest),p(a,j,crest));
-    pane(0,width,ink);pane(1,width-1,front?sky:glass);pane(2,4,front?glint:sky);
-    top(r,n,0,width,crest,roof);
-    if(!front&&braking)end(mid-1,mid+1,crest-1,crest,tail,r);
-    if(model===3)for(const j of [1,8])top(r,n,j,j+1,crest,trim);
-    fascia(5);
-    if(damage===1){
-      // A creased bonnet, broken lamp and dark exposed grille.
-      const fold=len-2;
-      face(side,p(nose,1,5),p(fold,1,7),p(fold,9,6),p(nose,9,5));
-      face(roof,p(fold,1,7),p(len,1,4),p(len,9,3),p(fold,9,6));
-      top(fold,len,4,5,6,trim);
-      flank(len-2,len,2,4,steel);
-      if(front){end(1,8,1,4,ink);end(3,7,2,3,steel);end(1,4,1,2,rim);}
-    }else if(damage===2){
-      flank(0,2,1,3,trim);
-      if(!front){end(2,8,1,3,steel);end(4,7,2,3,ink);end(1,5,0,1,trim);}
-    }
-    wheels([3,len-3]);
-    // v=0 is the left side on the lane's local axes.
-    for(const bit of [1,2])if(signal&bit){
-      const j=bit===1?0:width-2,hot='rgb(255,187,44)';
-      end(j,j+2,3,5,hot);
-      if(near===(bit===1?0:width)){
-        flank(0,1.5,3,5,hot);flank(len-1.5,len,3,5,hot);
       }
     }
+    d[i]=lit?lit>>16:(ink>>16)*(1-f)+22*f;
+    d[i+1]=lit?(lit>>8)&255:((ink>>8)&255)*(1-f)+32*f;
+    d[i+2]=lit?lit&255:(ink&255)*(1-f)+74*f;
   }
-  shadedVehicles.set(key,c);return c;
+  g.putImageData(im,cell.x,cell.y);
+  // Bound the number of full-size canvases retained on mobile.
+  if(shadedVehicles.size>=96)shadedVehicles.delete(shadedVehicles.keys().next().value);
+  shadedVehicles.set(key,c);
+  return c;
 }
 const directions = [[1,0],[0,1],[-1,0],[0,-1]];
 const stopInterval = 600;
@@ -13122,6 +13040,7 @@ function drawCarImpact(c,v,pose){
   c.globalAlpha=base;
 }
 function drawVehicle(v){
+  if(!streetArt.naturalWidth)return;
   const c=V.ctx,p=P(v.x,v.y),frames=v.frames;
   const padX=56*V.z+4,padY=44*V.z+4;
   if(p.x < -padX||p.x>W+padX||p.y < -padY||p.y>H+padY)return;
@@ -13131,9 +13050,21 @@ function drawVehicle(v){
   const motion=v.motion||(patrol?.driver===v?patrol.driverMotion():null);
   const pose=motion&&reducedMotion.matches?{...motion,signal:motion.lamps,steer:0}:motion;
   const brake=pose?.braking??(v.speed<.12&&!v.parking);
-  const body=vehicleFrame(v.base+index,Math.round(DARK*20),brake,v.finish,pose);
-  const w=body.width*V.z,h=body.height*V.z;
-  blitWorld(c,body,0,0,body.width,body.height,p.x-w/2,p.y-h/2,w,h);
+  const frame=v.base+index,body=vehicleFrame(frame,Math.round(DARK*20),brake,v.finish,pose);
+  const {x,y,w,h}=streetCell(frame),scale=V.z/2;
+  if(lightsOn&&!pose?.damage){
+    // Pixel-stepped spill behind the sprite, leaving the atlas itself intact.
+    const angle=index*2*Math.PI/frames,dx=Math.cos(angle)-Math.sin(angle),dy=Math.cos(angle)+Math.sin(angle);
+    const len=frame<64?BBIncidents.carLengths[v.base/16]:frame>=80?25:frame<68?46:93;
+    const z=V.z,size=Math.ceil(3*z);
+    for(const side of [-3,3])for(let i=0;i<5;i++){
+      const u=i===0?-len/2-1:len/2+2*i-1;
+      if(i===0&&!brake)continue;
+      c.fillStyle=i===0?'rgba(255,57,34,.16)':'rgba(255,222,159,'+(.25-.05*i)+')';
+      c.fillRect(Math.round(p.x+(u*dx+side*dy)*z-size/2),Math.round(p.y+(u*dy-side*dx)*z/2-z),size,Math.ceil(2*z));
+    }
+  }
+  blitWorld(c,body,x,y,w,h,p.x+(x-112)*scale,p.y+(y-88)*scale,w*scale,h*scale);
   if(pose?.damage===1)drawCarImpact(c,v,pose);
   c.restore();
 }
@@ -13180,7 +13111,7 @@ const scaledArt=new WeakMap();
 // The pre-scaled copy of an art cell, or null where it is drawn directly.
 function scaledWorldArt(c,src,sx,sy,sw,sh,dw,dh){
   const k=worldScale;
-  if(c!==lowCtx||!k||zoomAnim||pinchC||(src instanceof HTMLImageElement&&!src.complete))return null;
+  if(c!==lowCtx||!k||zoomAnim||pinchC||patrolView?.moving||(src instanceof HTMLImageElement&&!src.complete))return null;
   const w=Math.round(dw*k),h=Math.round(dh*k);
   // Close zooms make big models; drawing those directly saves the memory.
   if(w<1||h<1||w*h>480000)return null;
@@ -13482,7 +13413,7 @@ function drawGroundLayer(network,lw,lh,replace=false){
   let scale=c?V.z/c.zoom:1;
   let x=c?V.cx-(c.x+margin)*scale:0,y=c?V.cy-(c.y+margin)*scale:0;
   // Scale around the map origin. Repaint at rest and when road detail changes.
-  const reuseZoom=scale===1||((pinchC||zoomAnim)&&scale>=.85&&scale<=1.2&&(c.zoom>1)===(V.z>1));
+  const reuseZoom=scale===1||((pinchC||zoomAnim||patrolView?.moving)&&scale>=.85&&scale<=1.2&&(c.zoom>1)===(V.z>1));
   const stale=!c||c.network!==network||c.island!==ISL||!reuseZoom||c.rotation!==ROT||
      c.shade!==shade||c.nightShallows!==(DARK>.5)||c.grid!==grid||c.pixel!==PX||
      groundCanvas.width!==width||groundCanvas.height!==height;
@@ -13695,7 +13626,8 @@ function render() {
   while(staticIndex<scenery.length||dynamicIndex<objs.length){
     const fixed=scenery[staticIndex],moving=objs[dynamicIndex];
     // At equal depth, props precede traffic, then plants, then wildlife.
-    if(!moving||(fixed&&(fixed.d<moving.d||(fixed.d===moving.d&&(!fixed.native||moving.animal))))){
+    const depth=moving?.lotDepth??moving?.d;
+    if(!moving||(fixed&&(fixed.d<depth||(fixed.d===depth&&(!fixed.native||moving.animal))))){
       // Strips of one building with nothing drawn between them share a draw.
       // A strip can also join an earlier draw of its building when nothing
       // drawn since then reaches its screen columns, so a car or person
@@ -13724,12 +13656,24 @@ function render() {
   const watched=patrolCam&&!sel&&!placing&&!livePaint&&incidentDirector.patrol();
   const watchPoints=watched?[...watched.actors,watched.driver]
     .filter(v=>v&&v.kind!=='shrub'&&v.alpha>.01)
-    .map(v=>({...P(v.x,v.y),d:vdepth(v.x,v.y),radius:v.kind==='person'?5:13})):null;
+    .map(v=>({...P(v.x,v.y),d:Math.max(vdepth(v.x,v.y),v.roadAt?vdepth(v.roadAt.x,v.roadAt.y):-Infinity),radius:v.kind==='person'?5:13})):null;
+  // A faded foreground facade must never tint the marked car, hands or
+  // screen. Composite the followed street group once, preserving the sort
+  // order of passing vehicles and people within the group.
+  const foreground=watched?[]:null;
   const tracking=self&&visitor.following()&&!sel&&!livePaint&&!placing&&self.alpha>.01;
   const drawnBuildings=new Set();
   const visibleCats=[];
   const signalSeconds=performance.now()/1000;
   ordered.forEach(o => {
+    if(foreground){
+      const v=o.vehicle;
+      if(o.incident||(v&&!v.parking&&!v.visit&&!v.gateTail&&
+        (v===watched.driver||watched.actors.some(a=>a.kind==='police'&&Math.abs(a.x-v.x)+Math.abs(a.y-v.y)<1.65)))){
+        foreground.push(o);
+        return;
+      }
+    }
     if(o.native){drawNativePlot(o.native);return;}
     if(o.animal){drawNativeAnimal(o.animal);return;}
     if(o.lamp){drawStreetLamp(o.lamp,false,strength);return;}
@@ -13793,6 +13737,10 @@ function render() {
     if (sb) hulls.push({ i: o.i, j: o.j, x0: sb.x, x1: sb.x + sb.w, y0: sb.y, y1: sb.groundY, box:sb, multi: true });
     else { const hgt = (d.h || 16) * hFac(o.t) * V.z; const dm = diamond(o.i, o.j); const xs = dm.map(q => q.x), ys = dm.map(q => q.y); hulls.push({ i: o.i, j: o.j, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys) - hgt, y1: Math.max(...ys) }); }
   });
+  if(foreground)for(const o of foreground){
+    if(o.incident)drawIncident(o.incident);
+    else drawVehicle(o.vehicle);
+  }
   if(incidentDirector.current()?.kind==='fire')drawHose();
   // Keep foreground X-ray silhouettes from tinting the selected paint.
   if(livePaint&&selBox){
@@ -17071,8 +17019,8 @@ $('#turnView').addEventListener('click',()=>{
 $('#eyeTool').addEventListener('click',()=>{
   transparency=!fadedBuildings();syncMapTools();
 });
-$('#zin').addEventListener('click', () => snapZoom(W / 2, mapCenterY, 1));
-$('#zout').addEventListener('click', () => snapZoom(W / 2, mapCenterY, -1));
+$('#zin').addEventListener('click', () => {stopPatrolCam();snapZoom(W / 2, mapCenterY, 1);});
+$('#zout').addEventListener('click', () => {stopPatrolCam();snapZoom(W / 2, mapCenterY, -1);});
 
 /* ================= loop ================= */
 let dirty = false, hudDirty = false;
@@ -17394,8 +17342,36 @@ function updateWalkers(dt){
 }
 const eventChip=$('#cityEvent');
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-let announcedScene=null,patrolCam=false;
-function stopPatrolCam(){patrolCam=false;}
+let announcedScene=null,patrolCam=false,patrolView=null;
+function stopPatrolCam(){
+ if(!patrolCam)return;
+ patrolCam=false;
+ // Finish the temporary close-up before the next map gesture.
+ if(V.z>maxZoom){
+   const focus=screenToWorld(W/2,mapCenterY);
+   V.z=maxZoom;centerOn(focus.x,focus.y);
+ }
+ patrolView=null;
+}
+function followPatrol(scene,dt){
+ const officer=incidentDirector.objects().find(o=>o.role==='officer'&&(o.radar||o.tablet));
+ const close=officer&&!officer.walking&&officer.radar!=='carry'&&officer.radar!=='lower';
+ const tablet=close&&scene.phase==='talk';
+ const view=patrolView;
+ const wide=Math.min(5,Math.max(3.2,W/123));
+ // Hold the driver and officer together at the window. At the speed check
+ // leave room on the approach side for the next car and the speed display.
+ const target=close?Math.min(tablet?13:10,Math.max(5,Math.min(W/(tablet?32:46),(2*(mapCenterY-hudBottom))/25))):wide;
+ const k=dt&&!reducedMotion.matches?1-Math.exp(-dt*5):1;
+ const mix=(a,b)=>Math.abs(b-a)<.004?b:a+(b-a)*k;
+ const weight=close ? (tablet ? .85 : .68) : 0;
+ view.x=mix(view.x,scene.x+(close?(officer.x-scene.x)*weight:0));
+ view.y=mix(view.y,scene.y+(close?(officer.y-scene.y)*weight:0));
+ view.lift=mix(view.lift,close?6:3);
+ V.z=mix(V.z,target);view.moving=V.z!==target;
+ centerOn(view.x,view.y);
+ V.cy+=view.lift*V.z;
+}
 for(const gesture of ['pointerdown','wheel'])cv.addEventListener(gesture,stopPatrolCam,{passive:true});
 function incidentOptions(){
  return {
@@ -17411,7 +17387,7 @@ function updateIncidents(dt){
  if(!scene){if(!eventChip.hidden)eventChip.hidden=true;announcedScene=null;stopPatrolCam();return;}
  const hidden=!!(sel||placing||pickingMove||mg||livePaint||cityNeedsOpen);
  if(hidden||visitor.following())stopPatrolCam();
- if(patrolCam&&scene.kind==='speed')centerOn(scene.x,scene.y);
+ if(patrolCam&&scene.kind==='speed')followPatrol(scene,dt);
  const label=eventChip.querySelector('span');
  if(label.textContent!==scene.label)label.textContent=scene.label;
  const entered=announcedScene!==scene.kind;
@@ -17433,11 +17409,15 @@ function updateIncidents(dt){
 eventChip.onclick=()=>{
  const scene=incidentDirector.current();
  if(!scene||placing||livePaint)return;
+ stopPatrolCam();
  patrolCam=scene.kind==='speed';
  visitor.follow(false);clearTimeout(wheelSnapT);zoomAnim=camAnim=null;
  V.z=Math.max(V.z,2.8);
  const burning=incidentDirector.objects().find(o=>o.building);
- centerOn(scene.x,scene.y);
+ if(patrolCam){
+   patrolView={x:scene.x,y:scene.y,lift:3,moving:false};
+   followPatrol(scene,0);
+ }else centerOn(scene.x,scene.y);
  if(burning){
    const roof=roofPoint(burning.building);
    const shift=Math.min(.5,(W*.36)/Math.max(1,Math.abs(roof.x-W/2)));
@@ -17458,7 +17438,10 @@ function incidentObjects(list){
      d=vdepth(b.i+w/2,b.j+h/2)+(w+h)*.5+.001;
    }
    if(item.kind==='breath')d+=.4;
-   list.push({incident:item,d});
+   // The lawn is baked into adjacent lots. Compare the road-side anchor
+   // with those lots, while sorting moving sprites by their actual feet.
+   const anchor=item.roadAt;
+   list.push({incident:item,d,lotDepth:anchor?Math.max(d,vdepth(anchor.x,anchor.y)+.04):d});
  }
 }
 function drawIncident(item){
@@ -17469,7 +17452,9 @@ function drawIncident(item){
  const p=building?roofPoint(building):P(item.x,item.y);
  const zoom=V.z,scale=zoom*(item.scale??1);
  const img=BBIncidentArt.sprite(kind,(dir+ROT)%4,time,lightsOn,!reducedMotion.matches,item);
- const h=img.height*scale,w=img.width*scale,c=V.ctx;
+ if(!img)return;
+ const pitch=kind==='police'?scale/2:scale;
+ const h=img.height*pitch,w=img.width*pitch,c=V.ctx;
  const lift=kind==='breath'?4:kind==='smoke'?6:0;
  if(p.x+w<0||p.x-w>W||p.y+h<0||p.y-h>H)return;
  c.save();c.globalAlpha*=alpha;c.imageSmoothingEnabled=false;
@@ -17552,7 +17537,7 @@ function drawWalker(w){
  const costume=w.player?(S.resident||null):w.skin??w.role;
  // Shorter sprites take slightly more steps over the same distance.
  const phase=w.walking===false?3:Math.floor(w.travel*(w.player?36:50))%12;
- const sprite=BBPlace.streetFrame(costume,pose,phase,lightsOn,w.radar);
+ const sprite=BBPlace.streetFrame(costume,pose,phase,lightsOn,w.tablet||w.radar);
  const c=V.ctx,p=P(w.x,w.y),m=c.getTransform();
  // Lock the heels to the same ground pixel as cars and buildings.
  const height=Math.max(10,Math.round((w.player||w.role==='officer'?13:11)*V.z*m.a));

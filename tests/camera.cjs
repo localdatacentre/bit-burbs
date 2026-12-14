@@ -38,6 +38,7 @@ const run = code => vm.runInContext(code, game);
 run('let W=0,H=0,DPR=1,ROT=0,hudBottom=80,camAnim=null,placing=null; function layoutUI() {}');
 run(section('function rotXY(', 'const vdepth') +
     section('let mapCenterY=', '/* ================= primitives') +
+    section('let announcedScene=', 'function followPatrol(') +
     section('const pointers = new Map()', 'function pickTile(') +
     section("$('#zin').addEventListener", '/* ================= loop'));
 run('resize()');
