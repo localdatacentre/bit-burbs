@@ -1,5 +1,5 @@
 {
-  "rendererSha256": "e232048d79c11f94adb7e6d63b36ae6fd559390988b58afd8ec70486a6691154",
-  "source": "Four player home designs in docs/my-place/houses.png. Only playerHomeView changed within the renderer.",
-  "previousRendererSha256": "72492c297ce7cba18e40dbbabc562928544ba9f86c67c16a48f0a551a8b3a919"
+  "rendererSha256": "d8270fac5fdcd1d954f41c276f8ca08ffb85dc646e8502d0a412589e4862bf0a",
+  "source": "Player home railings, approaches and entrance anchors in docs/my-place/houses.png. Only playerHomeView changed within the renderer.",
+  "previousRendererSha256": "e232048d79c11f94adb7e6d63b36ae6fd559390988b58afd8ec70486a6691154"
 }

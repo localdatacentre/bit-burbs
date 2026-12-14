@@ -25,7 +25,11 @@
 .mp-grid button[aria-pressed=true]::after{content:'✓';color:#12644a}
 .mp-grid canvas{height:62px;width:100%;object-fit:contain;image-rendering:pixelated}
 .mp-entry{background:#e3f9ef;border-color:#4d9d97;margin:6px 0}
-.mp-entry canvas{width:32px;height:40px;image-rendering:pixelated}
+/* The top 16 rows of the standing sprite are the player's portrait. */
+#cityMenu button.mp-portrait:not([hidden]),#sheet button.mp-portrait{display:block;flex:none;width:52px;height:52px;padding:0;border:2px solid #102842;border-radius:4px;background:#aee6dc;box-shadow:inset 0 2px #d6fff1;cursor:pointer;touch-action:manipulation}
+.mp-portrait canvas{display:block;width:48px;height:48px;object-fit:cover;object-position:50% 0;image-rendering:pixelated}
+#sheet .mp-portrait:focus-visible{outline:3px solid #ffdc88;outline-offset:2px}
+#sheet .mp-entry{margin:0}
 .mp-entry svg{width:23px;height:23px;fill:currentColor}
 @media(max-height:530px){.my-place[open]{grid-template-columns:38% 62%;grid-template-rows:auto 1fr auto;width:94vw;height:92dvh}.my-place header,.my-place footer{grid-column:1/-1;padding:4px 10px}.my-place small{display:none}.mp-stage{padding:0 3px}.mp-stage canvas{width:calc(100% - 102px)}}
 /* Use the same pixel lettering and bevels as the city controls. */
@@ -74,3 +78,11 @@
 #card .mp-entry[data-paint]{display:flex;gap:8px;background:#224e67;border:2px solid #0b1c31;color:#fff;box-shadow:inset 0 2px #437692,inset 0 -3px #14354d;font:20px VT323,monospace}
 #card .mp-entry[data-paint] strong,#card .mp-entry[data-paint] svg{color:#ffda6a}
 @media(max-width:355px){.cp-head output{font-size:16px}}
+
+#card .chead>div:first-child{min-width:0;flex:1;overflow-wrap:anywhere}
+#card .chead button[data-act=visitPlace]{flex:none;background:#14675f;color:#f4fff6;min-width:60px}
+#cityEvent{position:fixed;z-index:8;bottom:calc(78px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);display:flex;gap:9px;align-items:center;min-height:42px;padding:5px 12px;border:2px solid #0a192c;background:#193757;color:white;box-shadow:inset 0 2px #47688a,0 3px #0b172ba8;font:20px VT323,monospace;white-space:nowrap;touch-action:manipulation;cursor:pointer}
+#cityEvent i{display:block;box-sizing:content-box;width:8px;height:8px;background:#ff625b;border-right:8px solid #69cfff;box-shadow:0 3px #0a1b36}
+#cityEvent b{font:24px VT323,monospace;color:#ffdb67}
+#cityEvent[hidden],.sheet-open #cityEvent,.painting-city #cityEvent,body:has(#cityMenu:not([hidden]),#modal.show,#mg.show,#card.show,#toast.show) #cityEvent{display:none}
+@media(max-height:520px){#cityEvent{bottom:calc(56px + env(safe-area-inset-bottom,0px))}}

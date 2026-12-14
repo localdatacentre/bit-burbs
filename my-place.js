@@ -426,5 +426,62 @@ function open({value,commit,action='Save changes'}){
  panel.onclose=()=>{clearInterval(timer);panel.remove();};
  update(null);preview();panel.showModal();
 }
-return {open,portrait,materials,normal,paint,designs};
+// One set of footfalls for the creator, citizens and emergency crews. Cache
+// costumes and rasterised poses so walking costs one drawImage per person.
+const neighbours=[
+ [0,4,4,'e5a95b'],[1,7,2,'4b9691'],[6,2,6,'bd6156'],[3,3,13,'98aa63'],
+ [4,0,1,'5f9bbe'],[2,5,8,'a18cbb'],[5,7,5,'659cab'],[2,6,16,'df8881']
+];
+const uniforms={officer:[3,4,2,'32566f'],firefighter:[5,0,5,'e7a92e'],
+ paramedic:[2,1,7,'217c78'],driver:[4,3,9,'be6243']};
+const costumes=new Map();
+let lastResident,localActor;
+function streetActor(value){
+ if(typeof value!=='string'&&typeof value!=='number'){
+   if(!localActor||lastResident!==value){
+     lastResident=value;
+     localActor={actor:person(normal('character',value)),poses:new Map()};
+   }
+   return localActor;
+ }
+ if(!costumes.has(value)){
+   const [skin,hair,colour,shirt]=uniforms[value]||neighbours[value%neighbours.length];
+   const actor=person(normal('character',{skin,hair,colour}));
+   for(const [ch,shade] of Object.entries({H:.26,F:0,D:-.23,B:-.46}))actor.colors[ch]=tint(shirt,shade);
+   if(uniforms[value]&&value!=='driver'){
+     const denim=value==='firefighter'?'876037':'23354c';
+     for(const [ch,shade] of Object.entries({J:0,j:-.22,Y:.25}))actor.colors[ch]=tint(denim,shade);
+   }
+   costumes.set(value,{actor,poses:new Map()});
+ }
+ return costumes.get(value);
+}
+function streetFrame(value,pose,phase,night){
+ const {actor,poses}=streetActor(value);
+ const n=pose==='idle'?0:phase%walkTicks;
+ const id=pose+n+(night?'n':'d');
+ if(poses.has(id))return poses.get(id);
+ const canvas=document.createElement('canvas');canvas.width=16;canvas.height=24;
+ const ctx=canvas.getContext('2d');
+ spriteShadow(ctx,8,23);
+ drawResident(ctx,actor,8,23,pose,n);
+ if(value==='officer'||value==='paramedic'||value==='firefighter'){
+   // A service cap / safety helmet and reflective shirt stripe.
+   const y=23-actor.idle.length+((pose==='left'||pose==='right')?-rise[n]:0);
+   const helmet=value==='firefighter',blue=value==='officer';
+   if(helmet||blue){
+     ctx.fillStyle='#222942';ctx.fillRect(2,y+2,12,3);ctx.fillRect(3,y+1,10,1);
+     ctx.fillStyle=helmet?'#ffd762':'#365778';ctx.fillRect(3,y+2,10,2);
+     ctx.fillStyle=helmet?'#ae6334':'#142039';ctx.fillRect(pose==='left'?0:pose==='right'?3:1,y+5,13,1);
+     ctx.fillStyle=helmet?'#fff4b0':'#a4d2e2';ctx.fillRect(5,y+3,6,1);
+   }
+   const x=pose==='right'?7:pose==='left'?4:5;
+   ctx.fillStyle=blue?'#bce3ff':'#e8fc89';ctx.fillRect(x,y+14,pose==='right'||pose==='left'?5:6,1);
+ }
+ if(night){
+   ctx.globalCompositeOperation='source-atop';ctx.fillStyle='#28396955';ctx.fillRect(0,0,16,24);
+ }
+ poses.set(id,canvas);return canvas;
+}
+return {open,portrait,materials,normal,paint,designs,streetFrame};
 })();

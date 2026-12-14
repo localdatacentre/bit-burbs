@@ -2,7 +2,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm'),crypto=require('node:crypto');
 const read=file=>fs.readFileSync(require('node:path').join(__dirname,'..',file),'utf8');
 const sandbox={window:{}};
-vm.runInNewContext(read('my-place.js').replace('return {open,portrait,materials,normal,paint,designs}', 'return {open,portrait,materials,normal,designs,person,drawResident,options}'),sandbox);
+vm.runInNewContext(read('my-place.js').replace('return {open,portrait,materials,normal,paint,designs,streetFrame}', 'return {open,portrait,materials,normal,designs,person,drawResident,options}'),sandbox);
 const {normal,person,materials,drawResident,options}=sandbox.window.BBPlace;
 const pixels=Buffer.alloc(800*64*4);
 const ctx={fillRect(x,y,w,h){
@@ -73,7 +73,7 @@ console.log('PASS: starter palettes, shoe ink, 100 default frames, paint bounds 
 const old={id:'house',lvl:4,rent:200},lot={id:'house',lvl:1},tower={id:'wtower',towerPaint:0};
 let dialog,saves=0;
 const city={tiles:[null,null,tower]};
-const scope={S:city,N:2,sheet:null,save(){saves++},changed(){},renderCard(){},BBPlace:{open:d=>dialog=d}};
+const scope={S:city,N:2,walkers:[],sheet:null,save(){saves++},changed(){},renderCard(){},BBPlace:{open:d=>dialog=d}};
 vm.runInNewContext(html.slice(html.indexOf('const towerMurals='),html.indexOf("card.addEventListener('click',event=>",html.indexOf('function editPlace('))),scope);
 scope.cityPaint=(target,at,editor)=>{dialog=editor};
 scope.editPlace();
