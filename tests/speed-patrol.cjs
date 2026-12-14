@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const {create}=require('../city-incidents.js');
+const {create,carLengths}=require('../city-incidents.js');
 const html=fs.readFileSync('index.html','utf8');
 const cars=html.slice(html.indexOf('function carSegment('),html.indexOf('function drawParkedApproach('));
 const directions=[[1,0],[0,1],[-1,0],[0,-1]],N=40;
@@ -33,14 +33,16 @@ function fixture(dir,cover=true){
    ctx.updateCars(dt,time+=dt,scene.blockers(),scene.patrol());
    return scene.current();
  }
- return {add,tick,traffic,scene,map,options,along,ctx};
+ const across=o=>(o.x-16.5)*dy-(o.y-16.5)*dx;
+ return {add,tick,traffic,scene,map,options,along,across,ctx};
 }
 for(const dir of [0,1,2,3]){
- const {add,tick,traffic,scene,along}=fixture(dir);
+ const {add,tick,traffic,scene,along,across}=fixture(dir);
+ const passed=new Set();
  const hz=[60,30,15,10][dir],phases=new Set(),poses=new Set(),sounds=[],numbers=new Set();
  let normal,fast,behind,oncoming,stopped=false,queued=false,otherPassed=false,released=false,covered=false;
  for(let i=0;i<hz*46;i++){
-   if(i===7*hz)normal=add(-4,16,.65);
+   if(i===7*hz)normal=add(-4,((dir+2)%4)*16,.65);
    if(i===11.2*hz)fast=Object.assign(add(-4,dir*16,.75),{finish:3-dir});
    if(i===10*hz)oncoming=add(1,32,.68,(dir+2)%4);
    if(i===16*hz)behind=add(-4,48,.70);
@@ -56,6 +58,19 @@ for(const dir of [0,1,2,3]){
    if(actors.some(v=>v.kind==='shrub'))covered=true;
    if(police)assert.equal(police.lights,['chase','talk'].includes(state.phase),'lightbar phase');
    if(state.phase==='watch')assert.equal(scene.blockers().length,0,'checks leave the carriageway clear');
+   if(police&&['setup','watch','pack'].includes(state.phase)){
+     assert(across(police)>.44&&across(police)<.5,'patrol straddles the kerb');
+     for(const car of [normal,fast]){
+       if(!car)continue;
+       const distance=along(car)-along(police);
+       const end=(21+carLengths[car.base/16])/(2*32);
+       if(Math.abs(distance)>end)continue;
+       // Leave at least 15 native pixels between centres. Ten cover body
+       // widths, the rest prevent a visible sprite switch at equal depth.
+       assert((across(police)-across(car))*32>=15,'clearance until rear bumper passes');
+       if(distance>0)passed.add(car);
+     }
+   }
    if(oncoming&&along(oncoming)<-2)otherPassed=true;
    if(normal&&state.reading===47)assert.equal(normal.speed,.65,'ordinary driver keeps going');
    if(state.phase==='chase'||state.phase==='talk'){
@@ -73,6 +88,7 @@ for(const dir of [0,1,2,3]){
  assert.deepEqual([...numbers],[47,54]);
  assert.deepEqual([...poses],['carry','raise','aim','caught','lower']);
  assert.deepEqual(sounds,['coast','radar','passby','radar','passby','stow','chirp','pullaway','police','passby']);
+ assert(passed.has(normal)&&passed.has(fast),'both drivers clear the patrol');
  assert(covered&&stopped&&otherPassed&&queued&&released);
  assert(!scene.current()&&!scene.blockers().length&&!scene.patrol());
 }

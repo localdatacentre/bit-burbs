@@ -146,6 +146,10 @@ function speedPatrol(site,options){
  const parked=-.69,post=.045,door=parked+.07,finish=front-1.44;
  const ease=t=>t*t*(3-2*t);
  const mix=(a,b,t)=>lerp(a,b,ease(clamp(t)));
+ // Straddle the kerb while parked. Hold a straight path until the back
+ // of the longest car clears the 21 px unit, plus a small rounding margin.
+ const kerb=.48,clearance=(21+Math.max(...carLengths))/(2*32)+.04;
+ const bypass=d=>1-ease(progress(Math.abs(d-parked),clearance,clearance+.83));
  const unit={...point(site,-rear,.19),half:.35,angle:dir*Math.PI/2};
  const checked=new WeakSet(),reserved=[unit];
  let phase='patrol',at=0,u=-rear,v=.19,rate=.73,light=false,time=0,done=false;
@@ -176,13 +180,13 @@ function speedPatrol(site,options){
   if(car===target){
    // Ease back to the kerb when the driver sees the flashing lights.
    const pullIn=ease(progress(d,finish-.95,finish-.08)),out=ease(progress(d,finish+.02,finish+.92));
-   Object.assign(car,point(site,d,.19-.19*(1-ease(progress(d,parked+.43,parked+1.22)))+.074*pullIn*(1-out)));
+   Object.assign(car,point(site,d,.19*(1-bypass(d))+.074*pullIn*(1-out)));
   }else if(canPass()||phase==='patrol'||car.seg.inDir===(dir+2)%4){
    // The parked unit leaves a narrow gap. Both lanes give it clearance.
    const opposite=(dir+2)%4,withFlow=car.seg.inDir===dir;
    if(!withFlow&&car.seg.inDir!==opposite)return;
-   const bend=1-ease(progress(Math.abs(d-parked),.46,1.29));
-   const factor=withFlow?progress(v,.19,.32):1-ease(progress(u,parked,parked+.85));
+   const bend=bypass(d);
+   const factor=withFlow?progress(v,.19,kerb):1-ease(progress(u,parked,parked+.85));
    if(bend>0&&factor>0)Object.assign(car,point(site,d,withFlow?.19-.19*bend*factor:-.19-.136*bend*factor));
   }
  }
@@ -192,7 +196,9 @@ function speedPatrol(site,options){
   const others=traffic.filter(same);
   function near(lo,hi){return others.some(c=>c!==target&&along(c)>lo&&along(c)<hi);}
   function person(a,heading,walk,travel,radar,alpha=1,display=null){
-   if(alpha>0)actors.push({kind:'person',role:'officer',...point(site,a,.45),
+   // Use the footpath side of the parked unit on the walk to and from the post.
+   const path=phase==='talk' ? .45 : mix(kerb+.18,.45,progress(a,parked+.35,post));
+   if(alpha>0)actors.push({kind:'person',role:'officer',...point(site,a,path),
     dir:(dir+heading)%4,alpha,walking:walk,travel,radar,reading:display});
   }
   function drive(speed,max){
@@ -204,7 +210,7 @@ function speedPatrol(site,options){
    const toGo=Math.max(0,driveTime-at);
    if(toGo<=1.5&&toGo+dt>1.5)sounds.push('coast');
    u=toGo>.88?-rear+at*.73:parked-.73*toGo*toGo/1.76;
-   v=mix(.19,.326,progress(u,parked-.98,parked));
+   v=mix(.19,kerb,progress(u,parked-1.25,parked));
    if(at>=driveTime){rate=0;enter('setup');}
   }else if(phase==='setup'){
    const t=progress(at,.32,2.24);
@@ -246,7 +252,7 @@ function speedPatrol(site,options){
    if(at>=.39&&at-dt<.39)sounds.push('pullaway','police');
    const stop=finish-.96,behind=Math.max(u,Math.min(stop,along(target)-.89));
    if(at>.26)drive(Math.min(1.4,Math.sqrt(3*Math.max(0,behind-u))),behind);
-   v=mix(.326,.19,progress(u,parked,parked+.78))+.075*ease(progress(u,stop-.78,stop));
+   v=mix(kerb,.19,progress(u,parked,parked+1.05))+.075*ease(progress(u,stop-.78,stop));
    if(u>=stop-.002&&target.speed<.02){rate=0;enter('talk');}
    else if(at>13)done=true;
   }else if(phase==='talk'){
@@ -259,7 +265,7 @@ function speedPatrol(site,options){
    if(!target||at>.93){
     const leader=Math.min(front,...others.map(c=>along(c)).filter(d=>d>u).map(d=>d-.83));
     drive(.77,Math.max(u,leader));
-    v=mix(target?.265:.326,.19,progress(u,from,from+.8));
+    v=mix(target ? .265 : kerb,.19,progress(u,from,from+(target ? .8 : 1.05)));
    }
    if(u>=front-.005||at>11)done=true;
   }
