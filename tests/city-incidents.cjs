@@ -18,9 +18,9 @@ const homes=[{i:3,j:1,t:{id:'house'}},{i:3,j:3,t:{id:'house'}},
              {i:3,j:4,t:{id:'house'}},{i:1,j:4,t:{id:'house'}}];
 const scenes={
  // The live speed patrol is exercised with moving cars in speed-patrol.cjs.
- breath:['police','civilian','breath','officer','driver'],
+ breath:['police','motorist','breath','officer','driver'],
  arrest:['police','officer','driver'],
- crash:['ambulance','crash','paramedic','driver'],
+ crash:['ambulance','motorist','paramedic','driver'],
  fire:['firetruck','fire','smoke','firefighter']
 };
 
@@ -148,3 +148,42 @@ assert(passing.x<8,'opposite lane passes');
 scene.reset();drive();
 assert(waiting.x>3.2&&context.traffic.length===2,'normal flow resumes after clearing');
 console.log('PASS: response lane yields and releases, opposite lane stays open');
+
+for(const kind of ['crash','breath'])for(let m=0;m<4;m++)for(let paint=0;paint<4;paint++){
+ const map=roadRun(),scene=create();
+ let count=0;
+ scene.start(kind,map,{random:()=>{count++;return .93;}});
+ scene.reset();
+ const picks=[(m+.25)/4,(paint+.25)/4];
+ if(kind==='crash')picks.push(((m+1)%4+.25)/4,.31);
+ let skip=count-picks.length;
+ const opts={random:()=>skip-- > 0 ? .93 : picks.shift()};
+ assert(scene.start(kind,map,opts));
+ const turns=new Set(),signals=new Set();
+ let braking=false;
+ for(let i=1;i<=400;i++){
+   scene.update(.05,map,opts);
+   const cars=scene.objects().filter(o=>o.kind==='motorist');
+   const driver=cars.at(-1);
+   assert.equal(driver.base,m*16);
+   assert.equal(driver.finish,paint);
+   const {motion}=driver;
+   if(motion.braking)braking=true;
+   turns.add(motion.steer);
+   signals.add(motion.signal);
+   if(kind==='crash'){
+     assert.equal(cars.length,2);
+     assert.equal(cars[0].base,((m+1)%4)*16);
+     assert.equal(motion.damage,motion.age>=0?1:0);
+     assert.equal(cars[0].motion.damage,motion.age>=0?2:0);
+     if(i===53){
+       const lengths=require('../city-incidents.js').carLengths;
+       const gap=Math.hypot(driver.x-cars[0].x,driver.y-cars[0].y);
+       assert(Math.abs(gap-(lengths[m]+lengths[(m+1)%4])/64)<.001);
+     }
+   }
+ }
+ assert(braking&&turns.has(-1)&&signals.has(0));
+ if(kind==='crash')assert(signals.has(3));
+ else assert(turns.has(1)&&signals.has(1)&&signals.has(2));
+}

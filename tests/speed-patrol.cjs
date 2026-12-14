@@ -41,7 +41,7 @@ for(const dir of [0,1,2,3]){
  let normal,fast,behind,oncoming,stopped=false,queued=false,otherPassed=false,released=false,covered=false;
  for(let i=0;i<hz*46;i++){
    if(i===7*hz)normal=add(-4,16,.65);
-   if(i===11.2*hz)fast=add(-4,0,.75);
+   if(i===11.2*hz)fast=Object.assign(add(-4,dir*16,.75),{finish:3-dir});
    if(i===10*hz)oncoming=add(1,32,.68,(dir+2)%4);
    if(i===16*hz)behind=add(-4,48,.70);
    const state=tick(1/hz);
@@ -59,7 +59,7 @@ for(const dir of [0,1,2,3]){
    if(oncoming&&along(oncoming)<-2)otherPassed=true;
    if(normal&&state.reading===47)assert.equal(normal.speed,.65,'ordinary driver keeps going');
    if(state.phase==='chase'||state.phase==='talk'){
-     assert(traffic.includes(fast)&&fast.base===0,'same sedan and paint for entire pursuit');
+     assert(traffic.includes(fast)&&fast.base===dir*16&&fast.finish===3-dir,'same car and paint for entire pursuit');
      assert(along(fast)>along(police)+.8,'unit follows, never overtakes');
    }
    if(state.phase==='talk'){

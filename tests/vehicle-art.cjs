@@ -4,7 +4,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync(require('node:path').join(__dirname,'..','index.html'),'utf8');
 const renderer=html.slice(html.indexOf('const shadedVehicles='),html.indexOf('const directions =',html.indexOf('const shadedVehicles=')));
-const scene=vm.createContext({lightsOn:false,document:{
+const scene=vm.createContext({BBIncidents:require('../city-incidents.js'),lightsOn:false,document:{
   createElement(type){
     assert.equal(type,'canvas');
     const canvas={pixels:new Map(),getContext:()=>({
@@ -41,3 +41,21 @@ for(const night of [false,true]){
   }
 }
 console.log('PASS pixel bounds, rotations, brake and headlight caches for all road vehicles');
+for(const night of [false,true]){
+ scene.lightsOn=night;
+ const paints=new Set();
+ for(const base of [0,16,32,48])for(let finish=0;finish<4;finish++){
+   const pose=(dir,motion)=>scene.vehicleFrame(base+dir*4,night?20:0,true,finish,motion);
+   paints.add(JSON.stringify([...pose(0).pixels]));
+   for(let dir=0;dir<4;dir++){
+     const normal=pose(dir);
+     for(const motion of [{damage:1},{damage:2},{signal:3},{steer:-1,signal:1},{steer:1,signal:2}]){
+       const variant=pose(dir,motion);
+       assert.notDeepEqual(variant.pixels,normal.pixels);
+       assert.equal(variant,pose(dir,motion));
+     }
+     assert.equal(normal,pose(dir));
+   }
+ }
+ assert.equal(paints.size,16);
+}

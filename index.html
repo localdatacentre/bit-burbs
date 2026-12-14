@@ -12,7 +12,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <script>if(location.pathname==='/beta/play.html')document.write('<base href="/">');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bit-Burbs — Build Your Block</title>
-<script async src="./studio-diagnostics.js?v=20261214-6"></script>
+<script async src="./studio-diagnostics.js?v=20261214-7"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="https://localdatacentre.github.io/bit-burbs/icons/bit-burbs-180.png?v=fresh2">
 <meta name="apple-mobile-web-app-title" content="Bit-Burbs">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3147,11 +3147,11 @@ function cityFailed(message){
 #roadHandles button:hover .road-arrow,#roadHandles button:focus-visible .road-arrow{fill:#fff2a6;stroke:#283725}
 #roadHandles button:focus-visible{outline:2px solid #ffe591;outline-offset:-2px;border-radius:7px}
 </style>
-<link rel="stylesheet" href="./my-place.css?v=20261214-6">
-<script src="./my-place.js?v=20261214-6"></script>
-<script src="./city-people.js?v=20261214-6"></script>
-<script src="./incident-art.js?v=20261214-6"></script>
-<script src="./city-incidents.js?v=20261214-6"></script>
+<link rel="stylesheet" href="./my-place.css?v=20261214-7">
+<script src="./my-place.js?v=20261214-7"></script>
+<script src="./city-people.js?v=20261214-7"></script>
+<script src="./incident-art.js?v=20261214-7"></script>
+<script src="./city-incidents.js?v=20261214-7"></script>
 <script src="./road-roundabout.js?v=6"></script>
 <script src="./road-art.js?v=9"></script>
 <script src="./road-signals.js?v=3"></script>
@@ -11906,28 +11906,51 @@ const stopLights=new Map([
 // down. Shared faces use the same pixel centres, including mid-turn frames.
 const shadedVehicles=new Map();
 let vehicleStage=-1;
-function vehicleFrame(frame,stage,braking=false){
+// Roof, sunlit panel, shadow panel and sill. Names are shared by the
+// review sheet and the actual traffic colours. Body order follows the atlas.
+const carFinishes=[
+  [['Redline','#F56666','#CC343F','#982539','#571E30'],
+   ['Phantom','#586171','#353E4E','#262D3E','#191D2A'],
+   ['Nickel','#E4EAEC','#B9C5CE','#8895A5','#576473'],
+   ['Mulberry','#A373A1','#764976','#522E58','#35253E']],
+  [['Eucalypt','#81B7A6','#499682','#2B685F','#20444A'],
+   ['Porcelain','#FFFEF6','#F0F0E8','#C1C9CB','#717E88'],
+   ['Raspberry','#F28AA3','#D94C75','#A02A54','#672541'],
+   ['Champagne','#FFEDBE','#DFBF87','#AD885C','#705446']],
+  [['Glacier','#F3FAFF','#D7E8F2','#A0B6C6','#677D90'],
+   ['Garnet','#C65362','#992640','#6C1C35','#431A2C'],
+   ['Graphite','#9EA6AE','#707B88','#475668','#303848'],
+   ['Sandstone','#F4DCB1','#C4A67D','#937453','#624C3D']],
+  [['Alpine','#5E9C79','#307956','#1F5341','#193936'],
+   ['Titanium','#C9CCCD','#A29FA5','#777783','#484653'],
+   ['Shiraz','#AF5677','#842E56','#591C3E','#3D1C32'],
+   ['Olive','#ADBA81','#87945F','#63704A','#384533']]
+];
+function vehicleFrame(frame,stage,braking=false,finish=0,motion=null){
   const lightingStage=stage*2+Number(lightsOn);
   if(lightingStage!==vehicleStage){vehicleStage=lightingStage;shadedVehicles.clear();}
-  const key=frame+128*Number(braking);
-  if(shadedVehicles.has(key))return shadedVehicles.get(key);
   const bus=frame>=64&&frame<72,long=bus&&frame>=68,truck=frame>=80;
   const model=bus?5:truck?4:frame>>4;
-  const [len,roof,paint,side,trim]=[
-    [18,'#D37A60','#BA624C','#984839','#723844'],
-    [14,'#69A9BB','#48879B','#396F85','#274556'],
-    [20,'#FFF9DE','#EFE7CC','#C9C4B2','#89887F'],
-    [19,'#95AA7A','#7B926D','#546E53','#37483F'],
-    [22,'#9DCEBD','#82B7AA','#508D84','#355F60'],
-    long?[92,'#B3C6BB','#397E80','#226E72','#144B5A']:[45,'#E7E4D0','#FFD05B','#DDDCC7','#226E72']
-  ][model];
+  const damage=motion?.damage||0,steer=motion?.steer||0,signal=motion?.signal||0;
+  // Cache discrete poses only. Steam and impact particles are drawn separately.
+  const key=frame+128*(Number(braking)+2*((finish&3)+4*(signal+4*(damage+3*(steer+1)))));
+  if(shadedVehicles.has(key))return shadedVehicles.get(key);
+  const [len,roof,paint,side,trim]=bus
+    ?(long?[92,'#B3C6BB','#397E80','#226E72','#144B5A']:[45,'#E7E4D0','#FFD05B','#DDDCC7','#226E72'])
+    :truck?[22,'#9DCEBD','#82B7AA','#508D84','#355F60']
+    :[BBIncidents.carLengths[model],...carFinishes[model][finish&3].slice(1)];
   const width=truck?12:10,mid=width/2;
-  const angle=(frame%(bus?4:16))*Math.PI/(bus?2:8),cs=Math.cos(angle),sn=Math.sin(angle);
+  const angle=(frame%(bus?4:16))*Math.PI/(bus?2:8)+steer*Math.PI/20,cs=Math.cos(angle),sn=Math.sin(angle);
   const dx=+(cs-sn).toFixed(6),dy=+(cs+sn).toFixed(6),front=dy>0,near=dx>0?width:0;
   const c=document.createElement('canvas');
   c.width=long?124:bus?76:truck?60:56;c.height=long?88:bus?58:truck?48:44;
   const g=c.getContext('2d'),cx=c.width/2,cy=c.height/2;
-  const p=(u,v,z=0)=>[cx+(u-len/2)*dx-(v-mid)*dy,cy+((u-len/2)*dy+(v-mid)*dx)/2-z];
+  function p(u,v,z=0){
+    // Shorten only the struck end, leaving the wheelbase and cabin intact.
+    if(damage===1&&u>len-3)u-=.48*(u-len+3);
+    if(damage===2&&u<2)u+=.48*(2-u);
+    return [cx+(u-len/2)*dx-(v-mid)*dy,cy+((u-len/2)*dy+(v-mid)*dx)/2-z];
+  }
   // No anti-aliased seams. Rasterise each convex panel into horizontal spans
   // only once per orientation and time-of-day shade.
   const shade=new Map(),f=stage*.031;
@@ -11964,7 +11987,7 @@ function vehicleFrame(frame,stage,braking=false){
   const tail=braking?'rgb(255,98,67)':lightsOn?'rgb(245,80,65)':'#B33637';
   const amber=lightsOn?'rgb(255,181,58)':'#E59940';
   top(-.5,len+.5,-.5,width+.5,0,'rgba(15,24,37,.35)');
-  if(lightsOn)for(const j of [1.7,width-1.7]){
+  if(lightsOn&&!damage)for(const j of [1.7,width-1.7]){
     for(let i=0;i<4;i++)top(len+2*i,len+2*i+2,j-2-i*.35,j+2+i*.35,0,'rgba(255,222,159,'+(.2-.05*i)+')');
     if(braking)top(-3,0,j-2,j+2,0,'rgba(255,57,34,.16)');
   }
@@ -12059,7 +12082,28 @@ function vehicleFrame(frame,stage,braking=false){
     top(r,n,0,width,crest,roof);
     if(!front&&braking)end(mid-1,mid+1,crest-1,crest,tail,r);
     if(model===3)for(const j of [1,8])top(r,n,j,j+1,crest,trim);
-    fascia(5);wheels([3,len-3]);
+    fascia(5);
+    if(damage===1){
+      // A creased bonnet, broken lamp and dark exposed grille.
+      const fold=len-2;
+      face(side,p(nose,1,5),p(fold,1,7),p(fold,9,6),p(nose,9,5));
+      face(roof,p(fold,1,7),p(len,1,4),p(len,9,3),p(fold,9,6));
+      top(fold,len,4,5,6,trim);
+      flank(len-2,len,2,4,steel);
+      if(front){end(1,8,1,4,ink);end(3,7,2,3,steel);end(1,4,1,2,rim);}
+    }else if(damage===2){
+      flank(0,2,1,3,trim);
+      if(!front){end(2,8,1,3,steel);end(4,7,2,3,ink);end(1,5,0,1,trim);}
+    }
+    wheels([3,len-3]);
+    // v=0 is the left side on the lane's local axes.
+    for(const bit of [1,2])if(signal&bit){
+      const j=bit===1?0:width-2,hot='rgb(255,187,44)';
+      end(j,j+2,3,5,hot);
+      if(near===(bit===1?0:width)){
+        flank(0,1.5,3,5,hot);flank(len-1.5,len,3,5,hot);
+      }
+    }
   }
   shadedVehicles.set(key,c);return c;
 }
@@ -12940,7 +12984,7 @@ function updateCars(dt,seconds,blocks=[],patrol){
       const fraction=end ? .5 : 0,p=seg.point(fraction);
       if((!patrol||patrol.canStart(p))&&!traffic.concat(buses,blocks).some(v=>Math.hypot(p.x-v.x,p.y-v.y)<(v.half||.32)+.55))
         traffic.push({...p,seg,travel:seg.length*fraction,speed:0,cruise:.63+Math.random()*.13,half:.36,
-          frames:16,base:16*Math.floor(Math.random()*4),alpha:end?0:1});
+          frames:16,base:16*Math.floor(Math.random()*4),finish:Math.floor(Math.random()*4),alpha:end?0:1});
     }
   }
   const vehicles=traffic.concat(buses,blocks);
@@ -13051,15 +13095,46 @@ function drawParkedApproach(v){
  }
  c.setTransform(original);drawVehicle(v);c.restore();
 }
+function drawCarImpact(c,v,pose){
+  const age=pose.age,z=V.z;
+  const hood=pose.nose/32;
+  const at=P(v.x+hood*Math.cos(v.angle),v.y+hood*Math.sin(v.angle));
+  const px=(x,y,w,h,colour)=>{
+    c.fillStyle=colour;
+    c.fillRect(Math.round(at.x+x*z),Math.round(at.y+y*z),Math.max(1,Math.round(w*z)),Math.max(1,Math.round(h*z)));
+  };
+  if(!reducedMotion.matches&&age<.37){
+    const t=age/.37;
+    for(const d of [-1,1])for(let i=0;i<3;i++){
+      const x=d*(1+Math.round(t*(4+i*3))),y=-5-Math.round((10+i*4)*t-11*t*t);
+      px(x,y,2,1,i===1?'#FFF7CF':'#F2C566');
+    }
+  }
+  if(age<.25)return;
+  const base=c.globalAlpha;
+  for(let i=0;i<4;i++){
+    const t=((reducedMotion.matches?.19:age*.58)+i*.25)%1;
+    const r=1+Math.floor(3*t),x=Math.round(Math.sin(t*7)*2+4*t),y=-7-Math.round(t*16);
+    c.globalAlpha=base*(1-t)*.83;
+    px(x-r,y-r+1,2*r+1,2*r-1,'#B1BBC2');
+    px(x-r+1,y-r,2*r-1,r+1,'#EFF1EB');
+  }
+  c.globalAlpha=base;
+}
 function drawVehicle(v){
   const c=V.ctx,p=P(v.x,v.y),frames=v.frames;
   const padX=56*V.z+4,padY=44*V.z+4;
   if(p.x < -padX||p.x>W+padX||p.y < -padY||p.y>H+padY)return;
   const index=(Math.round((v.angle+ROT*Math.PI/2)*frames/(2*Math.PI))%frames+frames)%frames;
   c.save();c.globalAlpha*=v.alpha;c.imageSmoothingEnabled=false;
-  const body=vehicleFrame(v.base+index,Math.round(DARK*20),v.speed<.12&&!v.parking);
+  const patrol=incidentDirector.patrol();
+  const motion=v.motion||(patrol?.driver===v?patrol.driverMotion():null);
+  const pose=motion&&reducedMotion.matches?{...motion,signal:motion.lamps,steer:0}:motion;
+  const brake=pose?.braking??(v.speed<.12&&!v.parking);
+  const body=vehicleFrame(v.base+index,Math.round(DARK*20),brake,v.finish,pose);
   const w=body.width*V.z,h=body.height*V.z;
   blitWorld(c,body,0,0,body.width,body.height,p.x-w/2,p.y-h/2,w,h);
+  if(pose?.damage===1)drawCarImpact(c,v,pose);
   c.restore();
 }
 document.addEventListener('visibilitychange',()=>{serviceClock=null;});
@@ -16023,6 +16098,11 @@ function streetSound(type){
         [.96,129,.036],[1.25,155,.019],[1.53,149,0]],[1,.87,.65,.3,.23,.08,.09]);
       voice([[0,218,0],[.18,335,.064],[.55,805,.058],[1.1,632,.04],[1.5,440,0]],null);
       break;
+    case 'bump':
+      voice([[0,171,0],[.01,127,.063],[.12,75,.022],[.32,56,0]],[1,.72,.57,.22]);
+      voice([[0,1480,0],[.008,1010,.15],[.083,560,.06],[.27,308,0]],null);
+      voice([[0,1860,0],[.01,2020,.056],[.15,1350,0]],null,.095);
+      break;
     case 'coast':
       // Soft tyre noise and a decelerating motor as the patrol pulls in.
       voice([[0,148,0],[.33,138,.017],[1.38,76,.027],[1.97,70,0]],[.8,.82,.46,.22]);
@@ -16049,6 +16129,7 @@ const SFX = {
   firetruck:()=>streetSound('firetruck'),
   chirp:()=>streetSound('chirp'),
   pullaway:()=>streetSound('pullaway'),
+  bump:()=>streetSound('bump'),
   coast:()=>streetSound('coast'),
   passby:()=>streetSound('passby'),
   radar:()=>streetSound('radar'),
@@ -17342,7 +17423,8 @@ function updateIncidents(dt){
    if(scene.sounds){for(const cue of scene.sounds)snd(cue);}
    else if(entered&&scene.kind==='arrest')snd('police');
    else if(scene.kind!=='arrest'){
-     const start=scene.kind==='breath'?3.1:2;
+     if(scene.kind==='crash'&&scene.time>=2.65&&scene.time-dt<2.65)snd('bump');
+     const start=scene.kind==='breath'?3.1:scene.kind==='crash'?4.25:2;
      if(scene.time>=start&&scene.time-dt<start)snd(scene.kind==='crash'?'ambulance':scene.kind==='fire'?'firetruck':'police');
    }
  }
@@ -17381,8 +17463,9 @@ function incidentObjects(list){
 }
 function drawIncident(item){
  if(item.kind==='person'){drawWalker(item);return;}
+ if(item.kind==='motorist'){drawVehicle(item);return;}
  const {kind,dir,time,alpha,building}=item;
- const vehicle=['police','ambulance','firetruck','civilian','crash'].includes(kind);
+ const vehicle=['police','ambulance','firetruck'].includes(kind);
  const p=building?roofPoint(building):P(item.x,item.y);
  const zoom=V.z,scale=zoom*(item.scale??1);
  const img=BBIncidentArt.sprite(kind,(dir+ROT)%4,time,lightsOn,!reducedMotion.matches,item);

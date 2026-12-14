@@ -2,7 +2,7 @@
 // on the centre of their shadow. Signs, effects and props sit on the baseline.
 window.BBIncidentArt = (() => {
   const frames = new Map();
-  const vehicles = new Set(['police','civilian','crash','ambulance','firetruck']);
+  const vehicles = new Set(['police','ambulance','firetruck']);
   const boxes = {shrub:[14,8],cone:[6,6],speed:[12,18],breath:[6,6],fire:[24,26],smoke:[36,42]};
   const navy='#213349',steel='#476079',glass='#54889C',shine='#94CDD8',ice='#E7F2F0';
   const tyre='#1D2430',silver='#B0BDCA',blue='#2059AD',red='#C63236';
@@ -18,7 +18,7 @@ window.BBIncidentArt = (() => {
     const vehicle=vehicles.has(kind);
     if(!vehicle&&!Object.hasOwn(boxes,kind))return null;
     const dir=vehicle?direction&3:kind==='speed'?direction&1:0;
-    const active=vehicle&&kind!=='civilian'&&options.lights!==false;
+    const active=vehicle&&options.lights!==false;
     const brake=vehicle&&!!options.brake;
     const ticks=kind==='breath'?2:kind==='smoke'?24:kind==='fire'?12:active&&flashing?12:1;
     const hz=kind==='breath'?2:kind==='smoke'?8:kind==='fire'?10:vehicle?12:4;
@@ -42,7 +42,7 @@ window.BBIncidentArt = (() => {
       }
     }
     if(vehicle){
-      const rear=dir>1,truck=kind==='firetruck',medic=kind==='ambulance',police=kind==='police',crash=kind==='crash';
+      const rear=dir>1,truck=kind==='firetruck',medic=kind==='ambulance';
       const van=truck||medic,length=truck?29:medic?24:21,width=truck?12:10;
       const ox=canvas.width/2-Math.floor((length-width)/2),oy=canvas.height/2-Math.floor((length+width)/4);
       // u runs towards the viewer. Keep every face on the same 2:1 staircase.
@@ -63,9 +63,8 @@ window.BBIncidentArt = (() => {
       }
       // One alternating red/blue cycle a second. Within a pulse only the core
       // of the lens reaches white. Reduced motion uses steady running lights.
-      const pulse=active&&!crash?(flashing?[1,.82,.5,.22,0,0][phase%6]:.35):0;
+      const pulse=active?(flashing?[1,.82,.5,.22,0,0][phase%6]:.35):0;
       const redOn=phase<6||!flashing?pulse:0,blueOn=phase>=6||!flashing?pulse:0;
-      const hazard=crash&&active&&(!flashing||phase<6);
       function spill(a,b,r,c,amount){
         if(!night||!amount)return;
         ctx.globalAlpha=amount;disc(a,b,r,c,true);ctx.globalAlpha=1;
@@ -103,10 +102,10 @@ window.BBIncidentArt = (() => {
       }
       function bumper(){
         const level=van?4:3,hood=rear?0:length-1,tail=rear?length-1:0;
-        const front=hazard?'#FFB228':night?'#FFFFDE':'#FFF1C6';
-        const back=hazard?'#FFB228':brake?'#FF6243':night?'#F55041':'#B33637';
-        side(hood,width,level,1,1,front,night||hazard);
-        side(tail,width,level,1,1,back,night||brake||hazard);
+        const front=night?'#FFFFDE':'#FFF1C6';
+        const back=brake?'#FF6243':night?'#F55041':'#B33637';
+        side(hood,width,level,1,1,front,night);
+        side(tail,width,level,1,1,back,night||brake);
         end(length,0,1,width,1,steel);
         end(length,1,0,1,1,tyre);end(length,width-2,0,1,1,tyre);
         end(length,1,2,width-2,1,rear?silver:navy);
@@ -116,7 +115,7 @@ window.BBIncidentArt = (() => {
         for(const j of [0,width-3]){
           const a=x(length,j+2),b=y(length,j+2,level+1);
           spill(a,b,2,rear?back:'#FFE29B',rear?(brake?.32:.11):.19);
-          end(length,j,level,3,1,rear?back:front,night||hazard||rear&&brake);
+          end(length,j,level,3,1,rear?back:front,night||rear&&brake);
           if(night&&!rear)end(length,j+1,level-1,1,1,'#FFD991',true);
         }
       }
@@ -134,9 +133,9 @@ window.BBIncidentArt = (() => {
           ctx.globalAlpha=.14;
           roof(rear?length: -3,0,0,3,width,'#FC4B31',true);
         }
-        if(hazard||pulse){
-          ctx.globalAlpha=hazard?.08:.10*pulse;
-          const tint=hazard?'#FFAE29':phase<6?'#FF3647':'#269DFF';
+        if(pulse){
+          ctx.globalAlpha=.10*pulse;
+          const tint=phase<6?'#FF3647':'#269DFF';
           for(const v of [-3,width])roof(3,v,0,length-6,3,tint,true);
         }
       }
@@ -225,9 +224,7 @@ window.BBIncidentArt = (() => {
         wheel(back+(rear?n-5:5));
         if(truck)wheel(back+(rear?n-12:12));
       }else{
-        const paint=police?ice:crash?'#DF7932':'#2B978F';
-        const top=police?'#FCFAED':crash?'#FCAA4C':'#60C3B2';
-        const dark=police?'#BACADA':crash?'#B0522E':'#277380';
+        const paint=ice,top='#FCFAED',dark='#BACADA';
         block(0,0,1,length,width,4,top,paint,dark);
         side(0,width,1,length,1,steel);
         const a=rear?5:3,b=rear?18:16;
@@ -247,34 +244,13 @@ window.BBIncidentArt = (() => {
         side(a+6,width-1,5,1,3,navy);
         side(a+(rear?1:10),width+1,5,2,1,steel);
         // Both fenders share the same belt line as the doors.
-        if(police){
-          side(0,width,2,length,1,navy);
-          for(let i=0;i<length;i+=3)side(i,width,3+(i/3)%2,Math.min(3,length-i),1,blue);
-          if(!rear)roof(17,1,5,2,8,blue);
-          else end(length,0,4,width,1,blue);
-          lightbar(a+5,8);
-        }else{
-          side(0,width,2,length,1,dark);
-          for(const i of [a+3,a+8])side(i,width,4,2,1,steel);
-        }
+        side(0,width,2,length,1,navy);
+        for(let i=0;i<length;i+=3)side(i,width,3+(i/3)%2,Math.min(3,length-i),1,blue);
+        if(!rear)roof(17,1,5,2,8,blue);
+        else end(length,0,4,width,1,blue);
+        lightbar(a+5,8);
         if(rear)roof(18,2,5,1,6,navy);
         bumper();wheel(4);wheel(length-4);
-        if(crash){
-          const hood=rear?0:16;
-          for(let i=0;i<4;i++){
-            roof(hood+i,1+i,5+(i&1),1,6-i,i&1?'#A44D34':steel);
-            side(hood+i,width,3,1,1+(i&1),navy);
-          }
-          // Wisps of steam curl above the crumpled end whichever way it faces.
-          for(let i=0;i<3;i++){
-            const f=((phase+i*4)%12)/12;
-            const a=x(hood+2,5)+Math.round(2*Math.sin(f*6)),b=y(hood+2,5,8)-Math.round(f*11);
-            ctx.globalAlpha=.92*(1-f);
-            disc(a,b,1+Math.round(2*f),'#BEC6CB');
-            disc(a-1,b-1,1+Math.round(f),'#F3F2ED');
-          }
-          ctx.globalAlpha=1;
-        }
       }
     }else if(kind==='cone'){
       rect(0,5,6,1,navy);rect(1,4,4,1,'#DD481E');

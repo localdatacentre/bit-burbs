@@ -39,7 +39,7 @@ def main():
           });
           return {peak, power, end, pitch};
         }"""
-        for cue, duration in [('coast', 1.97), ('passby', 1.11), ('radar', .20), ('stow', .27), ('chirp', .32),
+        for cue, duration in [('bump', .32), ('coast', 1.97), ('passby', 1.11), ('radar', .20), ('stow', .27), ('chirp', .32),
                               ('pullaway', 1.53), ('police', 1.77),
                               ('ambulance', 1.87), ('firetruck', 2.37)]:
             data = page.evaluate(render, [cue])
@@ -56,7 +56,7 @@ def main():
         assert page.evaluate(render, ['police', 'suspended'])['power'] == 0
         assert page.evaluate(render, ['police', 'interrupted'])['power'] == 0
         browser.close()
-    print('PASS: nine street cues, volume, timing, distinct sirens and audio gating')
+    print('PASS: ten street cues, volume, timing, distinct sirens and audio gating')
 
 
 if __name__ == '__main__':

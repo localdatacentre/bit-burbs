@@ -125,6 +125,19 @@ const phaseNames={
  patrol:'Police patrol',setup:'Setting up radar',watch:'Speed check',pack:'Packing up',
  merge:'Returning to patrol',chase:'Police pursuit',talk:'Traffic stop',leave:'Back on patrol'
 };
+// Lengths on the vehicle sprite grid (32 units per road tile).
+const carLengths=Object.freeze([18,14,20,19]);
+function streetCar(random){
+ const base=16*Math.floor(random()*4);
+ return {base,finish:Math.floor(random()*4),frames:16};
+}
+// The same signal and steering poses apply to a live patrol target and an
+// ordinary driver arriving at a roadside check. Position is in tile units.
+function pullOver(d,waiting,leaving,time){
+ const lamps=leaving?(d<.86?2:0):waiting?0:d> -1.48?1:0;
+ const steer=leaving?(d>.14&&d<.72?1:0):(d>-.85&&d<-.19?-1:0);
+ return {braking:!leaving&&(waiting||d>-.64),steer,lamps,signal:time% .72<.38?lamps:0};
+}
 function speedPatrol(site,options){
  const {x,y,dx,dy,dir,rear,front}=site;
  const along=p=>(p.x-x)*dx+(p.y-y)*dy;
@@ -264,12 +277,16 @@ function speedPatrol(site,options){
   const focus=target&&phase!=='leave'?(along(target)+u)/2:['watch','setup','pack'].includes(phase)?-.2:u;
   cam=lerp(cam,focus,Math.min(1,dt*4.5));
  }
+ function driverMotion(){
+  if(!target)return null;
+  return pullOver(along(target)-finish,phase==='talk',phase==='leave',time);
+ }
  function status(){
   const show=reading&&time<reading.until;
   return {...point(site,cam,.2),phase,label:show?'Radar · '+reading.speed+' km/h':phaseNames[phase],
     reading:show?reading.speed:null,sounds};
  }
- return {room,position,trip,canStart,update,status,reserved,get actors(){return actors;},get driver(){return target;},get done(){return done;}};
+ return {room,position,trip,canStart,update,status,driverMotion,reserved,get actors(){return actors;},get driver(){return target;},get done(){return done;}};
 }
 
 // A path is measured in tile distances along this footpath. Keep the walk
@@ -284,6 +301,9 @@ function choreography(scene){
   const a=progress(t,enter,stop),d=progress(t,leave,exit);
   const position=t<stop?lerp(-site.rear,u,1-(1-a)**2):lerp(u,site.front,d*d);
   add(kind,position,lerp(.19,offset,a-d),fade(t,enter,exit));
+ }
+ function motorist(car,u,v,alpha,motion){
+  add('motorist',u,v,alpha,{...car,angle:site.dir*Math.PI/2,motion});
  }
  function pedestrian(role,path,props){
   const first=path[0][0],last=path.at(-1)[0];
@@ -313,17 +333,38 @@ function choreography(scene){
   const spray=t>=9&&t<18?{building,time:t-9}:null;
   pedestrian('firefighter',[[6,-.46],[9,.32],[18,.32,3],[21,-.46]],{spray});
  }else if(kind==='crash'){
-  add('crash',.72,.20,fade(t,0,21));
-  arrive('ambulance',-.83,2,6,21,25);
-  cone(-1.31,6,20);cone(.26,6,20);cone(1.25,6,20);
-  pedestrian('driver',[[.5,.66],[3,.18],[15,.18,2],[18,-.53]]);
-  pedestrian('paramedic',[[6,-.63],[8,-.16],[15,-.16],[18,-.87],[20,-.87]]);
+  // Nose-to-tail contact is calculated from both cars' real bumper positions.
+  const {driver,lead}=scene,age=t-2.65;
+  const nose=carLengths[driver.base/16]/2;
+  const contact=.86-(nose+carLengths[lead.base/16]/2)/32;
+  const approach=progress(t,0,2.65);
+  const shove=1-(1-progress(age,0,.41))**3;
+  const settle=progress(age,.085,.47);
+  const lamps=age>=.13?3:0;
+  const hit={age,lamps,signal:age%.72<.36?lamps:0,steer:0};
+  const u=age<0?lerp(-Math.min(2,site.rear),contact,approach):
+    contact+.065*progress(age,0,.085)-.125*settle;
+  motorist(lead,.86+.15*shove,.19+.04*shove,fade(t,0,22.5),{
+    ...hit,braking:true,damage:age>=0?2:0
+  });
+  motorist(driver,u,.19+.038*settle,fade(t,0,22.5),{
+    ...hit,nose:nose-1.4,braking:age>-.45,damage:age>=0?1:0,
+    steer:age>=0&&age<.32?-1:0
+  });
+  arrive('ambulance',-.83,4.25,8,22.5,26.5);
+  cone(-1.29,8,21.5);cone(-.23,8,21.5);cone(1.32,8,21.5);
+  pedestrian('driver',[[3.7,contact],[5.5,.14],[16,.14,2],[19,-.53]]);
+  pedestrian('paramedic',[[8,-.63],[10,-.16],[16,-.16],[19,-.87],[21,-.87]]);
  }else if(kind==='arrest'){
   arrive('police',-.64,.25,4,18,22);
   pedestrian('driver',[[0,1.24],[4,.41],[12,.41,2],[16,-.44]]);
   pedestrian('officer',[[4,-.8],[8,.02],[12,.02],[16,-.83],[17,-.83]]);
  }else{
-  arrive('civilian',.74,0,3,17.5,20,.22);
+  const a=progress(t,0,3.5),out=progress(t,17.5,20.45);
+  const d=-(Math.min(2.5,site.rear)+.74)*(1-a)**1.46+(site.front-.74)*out*out;
+  const bend=progress(d,-.98,-.08)*(1-progress(d,.02,.92));
+  motorist(scene.driver,.74+d,.19+.074*bend*bend*(3-2*bend),fade(t,0,20.45),
+    pullOver(d,t>=3.5&&t<17.5,t>=17.5,t));
   arrive('police',-.74,3.1,6,20,23);
   cone(-1.17,6,19);cone(1.16,6,17.5);
   pedestrian('driver',[[4,.72],[6,.15],[15,.15,2],[17,.72]]);
@@ -346,9 +387,13 @@ function create(){
   const site=location(kind,network,options);
   if(!site)return false;
   const patrol=kind==='speed'?speedPatrol(site,options):null;
-  const duration=patrol?72:kind==='arrest'?22:kind==='fire'||kind==='crash'?25:23;
-  const skin=Math.floor((options.random||Math.random)()*8);
-  scene={kind,network,site,skin,duration,time:0,actors:empty,patrol,reserved:patrol?.reserved||reserve(site)};
+  const duration=patrol?72:kind==='arrest'?22:kind==='crash'?26.5:kind==='fire'?25:23;
+  const random=options.random||Math.random;
+  const skin=Math.floor(random()*8);
+  const driver=kind==='crash'||kind==='breath'?streetCar(random):null;
+  const lead=kind==='crash'?streetCar(random):null;
+  if(lead&&lead.base===driver.base)lead.base=(lead.base+16)%64;
+  scene={kind,network,site,skin,driver,lead,duration,time:0,actors:empty,patrol,reserved:patrol?.reserved||reserve(site)};
   previous=kind;
   return true;
  }
@@ -384,7 +429,7 @@ function create(){
  }
  return {current,update,start,reset,patrol:()=>scene?.patrol,objects:()=>scene?.actors||empty,blockers:()=>scene?.reserved||empty};
 }
-const api={create};
+const api={create,carLengths};
 root.BBIncidents=api;
 if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

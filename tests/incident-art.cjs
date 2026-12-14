@@ -32,7 +32,8 @@ const document = {
 vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','incident-art.js'),'utf8'), {window,document});
 const {sprite} = window.BBIncidentArt;
 assert.equal(sprite('unknown'), null);
-for(const kind of ['police','ambulance','firetruck','civilian','crash']){
+for(const old of ['crash','civilian'])assert.equal(sprite(old),null,'removed stand-in');
+for(const kind of ['police','ambulance','firetruck']){
   for(const night of [false,true]){
     for(const dir of [0,1,2,3]){
       const canvas = sprite(kind,dir,0,night);
@@ -45,7 +46,7 @@ for(const kind of ['police','ambulance','firetruck','civilian','crash']){
         assert(x>0&&x<canvas.width-1&&y>0&&y<canvas.height-1, [kind,dir,x,y,night]);
         assert.equal(opposite.pixels.get(y*canvas.width+canvas.width-1-x),colour);
       }
-      if(kind!=='civilian')assert.notDeepEqual(canvas.pixels,sprite(kind,dir,.25,night).pixels);
+      assert.notDeepEqual(canvas.pixels,sprite(kind,dir,.25,night).pixels);
     }
   }
 }
@@ -63,16 +64,11 @@ for(const night of [false,true])for(const dir of [0,1,2,3]){
   assert(stop.has('#FF6243'));
   if(dir>1)assert(stop.has('#FF572F'));
   assert(emissive.every(ink=>!stop.has(ink)));
-  for(const kind of ['police','ambulance','firetruck','crash']){
+  for(const kind of ['police','ambulance','firetruck']){
     const red=colours(sprite(kind,dir,0,night));
     const blue=colours(sprite(kind,dir,.5,night));
-    if(kind==='crash'){
-      assert(red.has('#FFB228')&&!blue.has('#FFB228'));
-      assert(emissive.every(ink=>!red.has(ink)&&!blue.has(ink)));
-    }else{
-      assert(red.has('#FF4346')&&!red.has('#26ADFF'));
-      assert(blue.has('#26ADFF')&&!blue.has('#FF4346'));
-    }
+    assert(red.has('#FF4346')&&!red.has('#26ADFF'));
+    assert(blue.has('#26ADFF')&&!blue.has('#FF4346'));
     const steady=sprite(kind,dir,0,night,false);
     const tread=frame=>[...frame.pixels].filter(([,ink])=>ink===(night?'rgb(25,34,64)':'#1D2430')).map(([k])=>k).sort((a,b)=>a-b);
     const tyre=tread(steady);
