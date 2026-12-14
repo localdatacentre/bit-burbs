@@ -17,7 +17,7 @@ const options={enabled:true,random:()=>.2,buildings:{house:{type:'home'}}};
 const homes=[{i:3,j:1,t:{id:'house'}},{i:3,j:3,t:{id:'house'}},
              {i:3,j:4,t:{id:'house'}},{i:1,j:4,t:{id:'house'}}];
 const scenes={
- speed:['police','civilian','speed','officer','driver'],
+ // The live speed patrol is exercised with moving cars in speed-patrol.cjs.
  breath:['police','civilian','breath','officer','driver'],
  arrest:['police','officer','driver'],
  crash:['ambulance','crash','paramedic','driver'],
@@ -120,7 +120,7 @@ d.update(1,map,{enabled:false});assert.equal(d.current(),null);assert.equal(d.bl
 const visible=roadRun(12);
 assert(d.start('crash',visible,{...options,visible:x=>x===1.5}));
 assert.equal(d.current().x,1.5,'prefer visible road');
-console.log('PASS: five ambient scenes, footpaths, safe sites, single lane reservations, cooldowns and cleanup');
+console.log('PASS: four timed scenes, footpaths, safe sites, single lane reservations, cooldowns and cleanup');
 
 // Exercise the live car-following logic. The current lane queues behind the
 // response team, while the opposite lane stays open. No car is consumed.

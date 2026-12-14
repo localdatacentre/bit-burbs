@@ -456,13 +456,47 @@ function streetActor(value){
  }
  return costumes.get(value);
 }
-function streetFrame(value,pose,phase,night){
+// The hand and speed reader move together on the same grid as the head.
+// Offsets are relative to the top of the walking frame so the grip follows
+// the shoulder through the whole stride. Leave a few spare pixels out front.
+const readerPoses={
+ carry:{x:11,y:13,arm:['KHFDFK','KHFDHK','KTTTTK','KDFDK','KDDmslK'],
+   device:['KKKKK','KGGGK','KSSGK','mslAK','KKKKK']},
+ raise:{x:13,y:10,arm:['KHFDFKKK','KHFFFFmslK','KTTDDmsK','KDDDDKK','KJJJJK'],
+   device:['KKKKK','KLGGGK','KSSGDK','KGAAGK','mslKKK']},
+ aim:  {x:14,y:9,arm:['KHFFFFFmslK','KFFDDDDmmK','KTTTTKKK','KDDDDK','KJJJJK'],
+   device:['.KKKKK','KLGGGK','KSSGDK','KGAAGK','mslKKK']},
+ lower:{x:12,y:12,arm:['KHFDFK','KHFDHK','KTTTmslK','KDFDmsK','KJJKKK'],
+   device:['KKKKK','KLGGGK','KSSGDK','KGGAK','mslGK','KKKKK']}
+};
+function drawReader(ctx,actor,pose,y,stage){
+ const caught=stage==='caught';
+ const {x,y:top,arm,device}=readerPoses[caught?'aim':stage];
+ const colors={...actor.colors,T:'#bce3ff',G:'#ffcb33',A:'#cb7823',L:'#fff1a0',S:caught?'#81ffbc':'#39a5d0'};
+ const row=(u,v,line)=>{
+   for(const ch of line){
+     if(ch==='.'){u++;continue;}
+     ctx.fillStyle=colors[ch];
+     ctx.fillRect(pose==='left'?15-u:u,y+v,1,1);
+     u++;
+   }
+ };
+ // Replace both swinging arms while the reader is in hand.
+ ctx.clearRect(pose==='left'?2:4,y+12,10,5);
+ arm.forEach((line,i)=>row(6,12+i,line));
+ device.forEach((line,i)=>row(x,top+i,line));
+ if(caught){row(x+1,top+1,'SS');row(x+5,top+2,'S');}
+}
+function streetFrame(value,pose,phase,night,radar){
  const {actor,poses}=streetActor(value);
  const n=pose==='idle'?0:phase%walkTicks;
- const id=pose+n+(night?'n':'d');
+ const stage=value==='officer'&&(pose==='right'||pose==='left')&&
+   (radar==='caught'||Object.hasOwn(readerPoses,radar))?radar:'';
+ const id=pose+n+(night?'n':'d')+stage;
  if(poses.has(id))return poses.get(id);
- const canvas=document.createElement('canvas');canvas.width=16;canvas.height=24;
+ const canvas=document.createElement('canvas');canvas.width=stage?24:16;canvas.height=24;
  const ctx=canvas.getContext('2d');
+ if(stage)ctx.translate(4,0);
  spriteShadow(ctx,8,23);
  drawResident(ctx,actor,8,23,pose,n);
  if(value==='officer'||value==='paramedic'||value==='firefighter'){
@@ -477,9 +511,10 @@ function streetFrame(value,pose,phase,night){
    }
    const x=pose==='right'?7:pose==='left'?4:5;
    ctx.fillStyle=blue?'#bce3ff':'#e8fc89';ctx.fillRect(x,y+14,pose==='right'||pose==='left'?5:6,1);
+   if(stage)drawReader(ctx,actor,pose,y,stage);
  }
  if(night){
-   ctx.globalCompositeOperation='source-atop';ctx.fillStyle='#28396955';ctx.fillRect(0,0,16,24);
+   ctx.globalCompositeOperation='source-atop';ctx.fillStyle='#28396955';ctx.fillRect(stage?-4:0,0,canvas.width,24);
  }
  poses.set(id,canvas);return canvas;
 }

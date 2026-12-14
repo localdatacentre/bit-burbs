@@ -11,13 +11,14 @@ const document = {
   createElement(tag) {
     assert.equal(tag, 'canvas');
     return {
-      pixels: new Map(),
+      pixels: new Map(), clipped: false,
       getContext(type) {
         assert.equal(type, '2d');
         const canvas = this;
         return {
           fillRect(x, y, w, h) {
             assert([x, y, w, h].every(Number.isInteger));
+            if(x<=0||y<=0||x+w>=canvas.width||y+h>=canvas.height)canvas.clipped=true;
             for(let i=x;i<x+w;i++)for(let j=y;j<y+h;j++) {
               if(i>=0&&j>=0&&i<canvas.width&&j<canvas.height)
                 canvas.pixels.set(j*canvas.width+i, this.fillStyle);
@@ -48,13 +49,51 @@ for(const kind of ['police','ambulance','firetruck','civilian','crash']){
     }
   }
 }
+// The same patrol unit must run its headlights without signalling, then
+// activate the lightbar without moving its wheels or mutating the cached frame.
+const colours=canvas=>new Set(canvas.pixels.values());
+const emissive=['#FF4346','#26ADFF','#FFFFDF'];
+const quiet={lights:false};
+for(const night of [false,true])for(const dir of [0,1,2,3]){
+  const patrol=sprite('police',dir,0,night,true,quiet);
+  const unlit=colours(patrol);
+  assert(emissive.every(ink=>!unlit.has(ink)));
+  if(night)assert(unlit.has(dir<2?'#FFFFDE':'#F55041'));
+  const stop=colours(sprite('police',dir,.5,night,true,{...quiet,brake:true}));
+  assert(stop.has('#FF6243'));
+  if(dir>1)assert(stop.has('#FF572F'));
+  assert(emissive.every(ink=>!stop.has(ink)));
+  for(const kind of ['police','ambulance','firetruck','crash']){
+    const red=colours(sprite(kind,dir,0,night));
+    const blue=colours(sprite(kind,dir,.5,night));
+    if(kind==='crash'){
+      assert(red.has('#FFB228')&&!blue.has('#FFB228'));
+      assert(emissive.every(ink=>!red.has(ink)&&!blue.has(ink)));
+    }else{
+      assert(red.has('#FF4346')&&!red.has('#26ADFF'));
+      assert(blue.has('#26ADFF')&&!blue.has('#FF4346'));
+    }
+    const steady=sprite(kind,dir,0,night,false);
+    const tread=frame=>[...frame.pixels].filter(([,ink])=>ink===(night?'rgb(25,34,64)':'#1D2430')).map(([k])=>k).sort((a,b)=>a-b);
+    const tyre=tread(steady);
+    assert(tyre.length>15);
+    for(let step=0;step<12;step++){
+      const seconds=step/12;
+      assert.equal(patrol,sprite('police',dir,seconds,night,true,quiet));
+      assert.equal(steady,sprite(kind,dir,seconds,night,false));
+      const frame=sprite(kind,dir,seconds,night);
+      assert(!frame.clipped,[kind,dir,night,step]);
+      assert.deepEqual(tread(frame),tyre);
+    }
+  }
+}
 for(const kind of ['fire','smoke']){
   const cells = new Set();
   for(let n=0;n<300;n++)cells.add(sprite(kind,0,n*.05));
   assert.equal(cells.size,kind==='smoke'?24:12);
   assert.notDeepEqual(sprite(kind).pixels,sprite(kind,0,.5).pixels);
 }
-for(const kind of ['cone','breath','speed']){
+for(const kind of ['cone','breath','speed','shrub']){
   assert(sprite(kind).pixels.size>5);
 }
 assert.notDeepEqual(sprite('speed',0).pixels,sprite('speed',1).pixels);
