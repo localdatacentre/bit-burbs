@@ -37,8 +37,8 @@ function payback(id, p) {
   return +(quotes[id].first / net / 60).toFixed(2);
 }
 // Short supply ladder (10 Dec 2026 evening): batches of 53m/1h with 18-20 min deliveries.
-// Payback counts delivery downtime with no Rush, which is what a Rush (1 Dosh) skips.
-assert.deepEqual([payback('warehouse',oldProfile),payback('warehouse',profile),payback('space',config.space)], [54.66,50.45,46.63]);
+// Payback counts delivery downtime with no Rush, which is what a Rush (2 Dosh) skips.
+assert.deepEqual([payback('warehouse',oldProfile),payback('warehouse',profile),payback('space',config.space)], [54.91,50.69,46.85]);
 
 // V6 used the earlier global multiplier. V7–10 kept the 25% cut.
 // A pre-workforce town still falls back to its original rate calculation.
