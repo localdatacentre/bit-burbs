@@ -20,20 +20,20 @@ assert.equal(ordered[0][1].stock,15);assert.equal(ordered.at(-1)[1].stock,60);
 assert.equal(ordered[0][1].delivery,5);assert.equal(ordered.at(-1)[1].delivery,20);
 for(const [id,p] of ordered){assert(p.stock<=60,`${id} never sells for more than an hour unattended`);assert(Number.isInteger(p.delivery)&&p.delivery<=20,`${id} delivery is whole minutes, at most 20`);}
 
-// Rush prices scale from 1 Dosh (cheapest) to 5 Dosh (dearest), never falling.
-assert.equal(ordered[0][1].rush,1);assert.equal(ordered.at(-1)[1].rush,5);
-for(let i=1;i<ordered.length;i++)assert(ordered[i][1].rush>=ordered[i-1][1].rush,`${ordered[i][0]} never rushes cheaper than ${ordered[i-1][0]}`);
-for(const [id,p] of Object.entries(table))assert.equal(p.rush,laddered[id].rush,`${id} rush price matches the ladder`);
-const sp=laddered.space,M=60000;
-assert.equal(C.rushPrice(sp,sp.delivery*M),5,'a full Space Ex delivery costs 5 Dosh');
-assert.equal(C.rushPrice(sp,sp.delivery*M/2),3,'half way costs half, rounded up');
-assert.equal(C.rushPrice(sp,1000),1,'the last moments still cost 1 Dosh');
-assert.equal(C.rushPrice(sp,0),0,'nothing to rush once delivered');
-assert.equal(C.rushPrice(laddered.bakery,laddered.bakery.delivery*M),1,'Grumbies costs 1 Dosh');
+// The menu, daily task affordability and single-order charges use the same flat price.
+for(const [id,p] of ordered){
+  const price=id==='warehouse'||id==='space'?2:1;
+  assert.equal(table[id].rush,price,id+' catalogue price');
+  assert.equal(p.rush,price,id+' runtime price');
+  for(const left of [p.delivery*60000,p.delivery*30000,1])
+    assert.equal(C.rushPrice(p,left),price,id+' pending delivery');
+  for(const left of [0,-1])assert.equal(C.rushPrice(p,left),0,id+' already delivered');
+}
 assert(html.includes('function rushCost(t,k,tn){return Core.rushPrice(ECON[t.id],t.pr[k].o-tn);}'),'the game charges the ladder price');
 
 // Even a business dearer than any today still caps at an hour.
 const pricier=C.supplyLadder({...JSON.parse(JSON.stringify(table)),mega:{price:9e6}});
+assert.equal(pricier.mega.rush,1,'new businesses default to 1 Dosh regardless of purchase price');
 assert.equal(pricier.mega.stock,60);assert(pricier.space.stock<60);
 
 // Saves timed on the morning's long ladder keep the same fraction left, on the new one.
@@ -53,8 +53,8 @@ const i=neighbours.indexOf(withNew.future);
 assert(withNew.future.stock>neighbours[i-1].stock&&withNew.future.stock<neighbours[i+1].stock,'a new business slots between its price neighbours');
 
 // Restocking costs the same per minute of selling, whatever the batch length.
-assert.equal(C.RESTOCK_SHARE,.085);
-console.log('PASS: stock 15m-1h, delivery 5-20 min and Rush 1-5 Dosh rise with price for every business, including new ones');
+assert(Math.abs(C.RESTOCK_SHARE-.08925)<1e-12);
+console.log('PASS: stock 15m-1h, delivery 5-20 min, flat Rush prices and 5% higher restock costs');
 
 // The top Rush button opens the rush menu (Delivering tab) and never shows a price.
 assert(html.includes("$('#rushAll').addEventListener('click',openRushMenu);"));

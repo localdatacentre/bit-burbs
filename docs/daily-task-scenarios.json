@@ -32,7 +32,7 @@
       "simulation": {
         "taskCount": 4,
         "completeAtMinute": 90,
-        "coinsAfterSession": 102057,
+        "coinsAfterSession": 102051,
         "dailyRewards": {
           "crateVouchers": 4,
           "dosh": 4,
@@ -163,7 +163,7 @@
       "simulation": {
         "taskCount": 10,
         "completeAtMinute": 90,
-        "coinsAfterSession": 113161,
+        "coinsAfterSession": 112941,
         "dailyRewards": {
           "crateVouchers": 10,
           "dosh": 10,
@@ -282,7 +282,7 @@
       "simulation": {
         "taskCount": 10,
         "completeAtMinute": 90,
-        "coinsAfterSession": 465824,
+        "coinsAfterSession": 463875,
         "dailyRewards": {
           "crateVouchers": 10,
           "dosh": 10,
@@ -323,7 +323,7 @@
       "simulation": {
         "taskCount": 9,
         "completeAtMinute": 90,
-        "coinsAfterSession": 113161,
+        "coinsAfterSession": 112941,
         "dailyRewards": {
           "crateVouchers": 9,
           "dosh": 9,

@@ -32,20 +32,17 @@ function baseGross(d,t,employees,p,rates){const full=Number.isFinite(p.baseGross
 const EARNINGS_CATALOGUE_VERSION=7, POWER_CATALOGUE_VERSION=8, UTILITY_CATALOGUE_VERSION=9, WATER_CATALOGUE_VERSION=10, PARCEL_CATALOGUE_VERSION=11;
 const PREVIOUS_EARNINGS_MULTIPLIER=1.2075;
 const BUSINESS_EARNINGS_MULTIPLIER=PREVIOUS_EARNINGS_MULTIPLIER*.75;
-// A restock costs 8.5% of what the batch earns, so restocking costs the same per
-// minute of selling however long a batch lasts: shorter batches cost less each.
-const RESTOCK_SHARE=.085;
+// Raise the previous 8.5% share by 5% before rounding the batch cost to whole Council Funds.
+const RESTOCK_SHARE=.085*1.05;
 // Supply ladder, the rule for every business, current and future: stock time and
 // delivery time rise smoothly with the business's price, so a pricier business never
 // holds stock for less time or delivers faster than a cheaper one.
 // 10 Dec 2026 (evening): no business sells for hours unattended any more. Stock runs
 // 15 minutes (price 1,700) to 1 hour (the dearest business), in whole minutes and
-// strictly rising; delivery runs 5 to 20 minutes, in whole minutes, never falling, so
-// a Rush is still worth it while a business sits empty. A full Rush costs 1 Dosh
-// (cheapest business) to 5 Dosh (dearest), never falling; a part-done delivery
-// costs that share of it, rounded up, at least 1 Dosh.
+// strictly rising. Delivery runs 5 to 20 minutes, in whole minutes, never falling.
+// Rush costs 1 Dosh per delivery unless the business has a fixed price below.
 // Prices above the dearest business still cap at 1 hour (cheaper ones step down).
-const SUPPLY_LADDER={minPrice:1700,maxPrice:2302720,stock:[15,60],stockStep:1,delivery:[5,20],deliveryStep:1,rush:[1,5],rushStep:1};
+const SUPPLY_LADDER={minPrice:1700,maxPrice:2302720,stock:[15,60],stockStep:1,delivery:[5,20],deliveryStep:1,rush:{warehouse:2,space:2}};
 // The morning's ladder (1h 30m to 6h, 3 to 20 min), kept to shorten batches already
 // running when a save first loads under the new ladder.
 const PREVIOUS_SUPPLY_LADDER={minPrice:1700,maxPrice:2302720,stock:[90,360],stockStep:5,delivery:[3,20],deliveryStep:1};
@@ -54,12 +51,12 @@ function ladderValues(config,ladder=SUPPLY_LADDER){
  const lo=Math.log(ladder.minPrice),span=Math.log(ladder.maxPrice)-lo;
  const at=(price,[a,b],step)=>Math.max(step,Math.round((a+(b-a)*clamp((Math.log(price)-lo)/span,0,1))/step)*step);
  const list=Object.entries(config).filter(([,p])=>p&&p.price>0).sort(([,x],[,y])=>x.price-y.price);
- const out={};let stock=0,delivery=0,rush=0;
+ const out={};let stock=0,delivery=0;
  for(const [id,p] of list){
   stock=Math.max(at(p.price,ladder.stock,ladder.stockStep),stock+ladder.stockStep);
   delivery=Math.max(at(p.price,ladder.delivery,ladder.deliveryStep),delivery);
-  if(ladder.rush)rush=Math.max(at(p.price,ladder.rush,ladder.rushStep),rush);
-  out[id]=ladder.rush?{stock,delivery,rush}:{stock,delivery};
+  out[id]={stock,delivery};
+  if(ladder.rush)out[id].rush=ladder.rush[id]??1;
  }
  // Keep the dearest business at the top of the range: step crowded ones back down.
  let cap=ladder.stock[1];
@@ -93,9 +90,8 @@ function resupply(city,config,at=city.economyLab?.settled){
  e.supplyVersion=SUPPLY_VERSION;e.supplyMigration={version:SUPPLY_VERSION,at,adjusted};
  return true;
 }
-// Dosh to finish a delivery now: the business's full Rush price for the share of the
-// delivery still to go, rounded up, never below 1 while it is still on its way.
-function rushPrice(p,left){if(!(left>0))return 0;const full=Math.max(1,p?.rush||1),time=Math.max(1,(p?.delivery||1)*60000);return Math.max(1,Math.min(full,Math.ceil(full*left/time)));}
+// The quote stays fixed until the delivery arrives.
+function rushPrice(p,left){return left>0?(p?.rush??1):0;}
 function gross(d,t,employees,p,rates,multiplier=BUSINESS_EARNINGS_MULTIPLIER){
  return baseGross(d,t,employees,p,rates)*multiplier;
 }

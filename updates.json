@@ -2,6 +2,20 @@
   "note": "Player-facing updates and fixes for the main menu. Game information only: never add player names, usernames, emails or anything about a person. live is when the update reached the live game (Brisbane time); players see it in their own time zone.",
   "updates": [
     {
+      "date": "2026-12-14",
+      "title": "Restock and Rush prices",
+      "items": [
+        {
+          "tag": "balance",
+          "text": "Rush costs 1 Dosh per delivery, or 2 Dosh for Parcel Prime and Space Ex. Rush all keeps its 25% discount, rounded to whole Dosh."
+        },
+        {
+          "tag": "balance",
+          "text": "Restocks cost 5% more Council Funds. A restock voucher still covers one full order."
+        }
+      ]
+    },
+    {
       "date": "2026-12-13",
       "live": "2026-12-13T10:30:00+10:00",
       "title": "Council Funds, rates and G'day Mayor",
