@@ -23,7 +23,7 @@
       fetch(endpoint, {
         method:'POST', credentials:'omit', referrerPolicy:'no-referrer', redirect:'error',
         keepalive:true, headers:{'Content-Type':'text/plain;charset=UTF-8'},
-        body:JSON.stringify({v:1, build:'20261214-9', device, display, ...payload})
+        body:JSON.stringify({v:1, build:'20261214-10', device, display, ...payload})
       }).catch(()=>{});
     } catch {}
   }

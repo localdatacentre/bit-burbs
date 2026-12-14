@@ -35,7 +35,7 @@ for(let n=0;n<12;n++){
    const right=streetFrame('officer','right',n,false,stage);
    const left=streetFrame('officer','left',n,false,stage);
    assert.equal(streetFrame('officer','right',n+12,false,stage),right);
-   assert.equal(right.width,stage.startsWith('tablet')?32:28);
+   assert.equal(right.width,stage.startsWith('tablet')?34:32);
    assert.deepEqual(streetFrame('officer','right',n,true,stage).tint,[0,0,right.width,right.height]);
    assert.deepEqual(left.rows,right.rows.map(r=>r.slice().reverse()));
    const pad=(right.width-bare.width)/2;
@@ -46,14 +46,19 @@ for(let n=0;n<12;n++){
    const right=render(stage);
    assert(right.rows.some(r=>r.includes('#c7fcff')),'camera lens');
    assert.equal(right.rows.some(r=>r.includes('#81ffbc')),stage==='caught');
-   return right.rows.map(row=>row.indexOf('#ffcb33')).findIndex(x=>x>=0);
+   assert(right.rows.flat().filter(c=>c==='#090c11').length>=12,'black housing');
+   assert(!right.rows.flat().includes('#ffcb33'));
+   return right.rows.findIndex(row=>row.includes('#66727d'));
  });
  const [carry,raise,aim,caught,lower]=frames;
  assert(aim>0&&aim===caught&&aim<raise&&raise<lower&&lower<carry,'display follows the hand');
  const tablets=['tabletRaise','tablet','tabletTap','tabletLower'].map(stage=>{
    const {rows}=render(stage);
-   assert(rows.some(r=>r.includes('#d0dcea')),'silver edge');
-   assert(rows.some(r=>r.includes('#277fe7')),'profile header');
+   const rim=rows.filter(r=>r.includes('#090c11'));
+   assert(rim.length===(stage==='tabletLower'?9:stage==='tabletRaise'?10:11),'black case');
+   assert(rim[0].indexOf('#090c11')-rim.at(-1).indexOf('#090c11')>=2,'tilts towards officer');
+   const glass=rows.map(row=>row.filter(c=>['#336283','#8bd6ee','#78ebbe'].includes(c)).length);
+   assert(Math.max(...glass)===2,'only the inner edge of the screen shows');
    assert.equal(rows.some(r=>r.includes('#78ebbe')),stage==='tabletTap','input feedback');
    return rows;
  });

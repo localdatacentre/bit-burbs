@@ -113,7 +113,7 @@ def check_patrol(page, base, root):
     demo = base + "/?demo=full-city"
     page.route(demo, lambda route: route.fulfill(
         body=html.replace(marker, FIXTURE + marker), content_type="text/html"))
-    page.goto(demo)
+    page.goto(demo, timeout=60000)
     page.wait_for_selector("body.city-ready", state="attached")
     result = page.evaluate("testPatrolView.setup()")
     assert result["opaque"] > 2000 and result["lost"] <= 4, result

@@ -461,24 +461,26 @@ function streetActor(value){
 const cameraPoses={
  carry:{x:11,y:11,
    arm:['KHHFDK','KHFDDK','KTTDDK','KDFDDK','KJJJJK']},
- raise:{x:13,y:9,
+ raise:{x:14,y:9,
    arm:['KHHFDK','KHFFDK','KTTFFDK','KDFDDDK','KJJJJK']},
- aim:{x:13,y:8,
+ aim:{x:15,y:8,
    arm:['KHHTHFFK','KFFFFFDK','KTTDDKKK','KDFDDK','KJJJJK']},
- lower:{x:12,y:10,
+ lower:{x:13,y:10,
    arm:['KHHFDK','KHFDDK','KTTFDK','KDFDDK','KJJJJK']}
 };
 const tabletPoses={
- tabletRaise:{x:13,y:8,turn:1},
- tablet:{x:14,y:7,turn:0},
- tabletTap:{x:14,y:7,turn:0},
- tabletLower:{x:12,y:9,turn:2}
+ tabletRaise:{x:13,y:8,lean:3},
+ tablet:{x:14,y:7,lean:4},
+ tabletTap:{x:14,y:7,lean:4},
+ tabletLower:{x:13,y:9,lean:2}
 };
 function drawEquipment(ctx,actor,pose,y,stage){
  const caught=stage==='caught',tablet=tabletPoses[stage];
- const colors={...actor.colors,T:'#bce3ff',G:'#ffcb33',A:'#c78122',L:'#fff1a0',
-   S:caught?'#81ffbc':'#39a5d0',V:'#526886',U:'#49ccf9',C:'#c7fcff',
-   R:'#d0dcea',P:'#849bb3',Q:'#277fe7',I:'#f2faff',N:'#89bada',Z:'#78ebbe',O:'#172942',v:'#22bf86'};
+ // Separate the rubber corners, anodised rails and recessed glass even
+ // against the navy uniform. The status LEDs are the only bright accents.
+ const colors={...actor.colors,T:'#bce3ff',O:'#090c11',A:'#171c23',G:'#292f37',
+   V:'#414c59',R:'#66727d',S:caught?'#81ffbc':'#3997af',U:'#24769b',C:'#c7fcff',
+   I:'#8bd6ee',N:'#336283',Z:'#78ebbe'};
  const stamp=(x,v,lines)=>lines.forEach((line,j)=>{
    for(let i=0;i<line.length;i++){
      const ch=line[i];
@@ -487,54 +489,46 @@ function drawEquipment(ctx,actor,pose,y,stage){
      ctx.fillRect(pose==='left'?15-x-i:x+i,y+v+j,1,1);
    }
  });
- // Replace the swinging sleeves with a fixed shoulder and bent elbow.
  ctx.clearRect(pose==='left'?2:4,y+12,10,5);
  if(tablet){
-   const {x,y:top,turn}=tablet,tap=stage==='tabletTap';
+   const {x,y:top,lean}=tablet,tap=stage==='tabletTap';
+   // Lower the gaze and dip the peak of the cap towards the glass.
+   stamp(11,8,['s','o']);
+   stamp(13,6,['KKK']);
    stamp(6,12,['KHHFDK','KHFFFDK','KTTFFDDDK','KDFDDDDDK','KJJJJK']);
-   // As it comes out, turn the slim aluminium edge to show the profile and fields.
-   stamp(x,top,turn===2?[
-     '.OOVOO.','OCQCCOR','OQQQCOR','OIIIIOR','ONNNIOR','OIIIIOR','ONIvvOR','OOIIOOP','.PPPPP.'
-   ]:turn===1?[
-     '.OOOVOOO.','OCCCCCCOR','OCCQCCCOR','OCQQQCCOR','OIIIIIIOR','ONNNNIIOR','OIIIIIIOR','ONNIvvvOR','OOIIIOOOP','.PPPPPPP.'
-   ]:[
-     '.OOOVOOOO.',
-     'OCCCCCCCOR',
-     'OCCCQCCCOR',
-     'OCCQQQCCOR',
-     'OIIIIIIIOR',
-     'ONNNNNIIOR',
-     'OIIIIIIIOR',
-     tap?'OZZZZZZZOR':'ONNIvvvIOR',
-     'OPPPPPPPOR',
-     'OOOIIIOOOP',
-     '.PPPPPPPP.'
-   ]);
-   stamp(x-1,top+8-turn,['msK','KmmK']);
-   if(tap)stamp(9,13,['KHHFFKmsK','KFDDFmslsl','KDDDmmK','.KKKK']);
-   else stamp(8,13,['KHFmslK','KFDmmK','.KKKK']);
+   // The officer sees the display. From the street only the inside edge
+   // catches the light. Shift the top away from the supporting palm.
+   const lines=['.OOOOO.','ORVGAGO','ONNAAOO','OINAOVO','ONIAGAO',
+     'OINAAAO','ONNAAAO',tap?'OZZAGAO':'OINGGAO','ONNAGAO','OVGGAAO','.OOOOO.'];
+   // Foreshorten the case as the officer tips it down to stow it.
+   lines.splice(5,top-7);
+   const height=lines.length-1;
+   lines.forEach((row,j)=>stamp(x+Math.round(lean*(height-j)/height),top+j,[row]));
+   stamp(x-2,top+height-2,['KmslO','KKmmmsO']);
+   if(tap)stamp(8,13,['KHHFFKmsl','KFDDFmsK','KDDDmmK','.KKKK']);
+   else stamp(8,13,['KHHFDK','KFDDmsl','KDDmmK','.KKKK']);
  }else{
    const {x,y:top,arm}=cameraPoses[caught?'aim':stage];
    stamp(6,12,arm);
-   // A yellow speed camera with a dark lens ring, blue glass and rear LCD.
+   // Recessed rear display, ribbed housing, rubber grip and glass lens.
    stamp(x,top,stage==='carry'?[
-     '..KKK....',
-     '.KLGLKK..',
-     'KSSGGGKK.',
-     'KSSGAAVKK',
-     'KAAAKKVCU',
-     '.KDK.KVUV',
-     '.KKK..KK.'
+     '..OOO....',
+     '.ORVGOO..',
+     'OAGAGVGO.',
+     'OSOAAOAOO',
+     'OGOOOGOUC',
+     '.OAO.OANU',
+     '.OOO..OO.'
    ]:[
-     '...KKKK..',
-     '..KLGGKK.',
-     '.KSSGGKUC',
-     'KSSSGAKUV',
-     'KAAGKKKK.',
-     '.KDK.....',
-     '.KKK.....'
+     '..OOO....',
+     '.ORVGOOO.',
+     'OAGVGOORO',
+     'OSAGAGOUC',
+     'OGOOOAOUI',
+     '.OAO.OOOO',
+     '.OOO.....'
    ]);
-   stamp(x-1,top+4,['mslK','KmmK']);
+   stamp(x-1,top+4,['mslO','KmmO']);
  }
 }
 function streetFrame(value,pose,phase,night,radar){
@@ -544,7 +538,7 @@ function streetFrame(value,pose,phase,night,radar){
    (radar==='caught'||Object.hasOwn(cameraPoses,radar)||Object.hasOwn(tabletPoses,radar))?radar:'';
  const id=pose+n+(night?'n':'d')+stage;
  if(poses.has(id))return poses.get(id);
- const pad=tabletPoses[stage]?8:stage?6:0;
+ const pad=tabletPoses[stage]?9:stage?8:0;
  const canvas=document.createElement('canvas');canvas.width=16+2*pad;canvas.height=24;
  const ctx=canvas.getContext('2d');
  if(pad)ctx.translate(pad,0);
