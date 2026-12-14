@@ -34,7 +34,18 @@ const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 assert.ok(html.includes('const stack=buildingsAt(x,y);'));
 assert.ok(html.includes('if(k>=0){const next=stack[k+1];if(next){snd(\'tap\');select(next.i,next.j);'));
 // Buildings drawn in front of the selected one turn see-through where they overlap it.
-assert.ok(html.includes('const alpha=fadedBuildings()?.22:xray?.3:1;'));
+const projection = html.slice(html.indexOf('    const overPatrol='),html.indexOf('    if(clipped&&alpha===1'));
+assert(projection.includes('const alpha='));
+const opacity = vm.runInNewContext('(props)=>{const {watchPoints,sb,centre,bw,bh,V,buildingTopDepth,o,xray,fadedBuildings}=props;'+projection+'return alpha;}');
+const model = {sb:{y:100,h:160},centre:{x:90,y:220},bw:2,bh:2,V:{z:1},o:{t:{id:'tower'}},
+  buildingTopDepth:()=>13, xray:false,fadedBuildings:()=>false};
+assert.equal(opacity(model),1);
+assert.equal(opacity({...model,xray:true}),.3,'selected building x-ray');
+assert.equal(opacity({...model,fadedBuildings:()=>true}),.22,'eye tool opacity');
+const subject={x:90,y:200,radius:13,d:12};
+assert.equal(opacity({...model,watchPoints:[subject]}),.13,'tower in front of a tracked patrol');
+assert.equal(opacity({...model,watchPoints:[{...subject,d:15}]}),1,'building behind a patrol');
+assert.equal(opacity({...model,watchPoints:[{...subject,x:210}]}),1,'unrelated building');
 assert.ok(html.includes('if(o.t===selTile&&sb)selBox=sb;'));
 
 // The blue-tongue lizard's idle and blink frames show its tongue (atlas v2).

@@ -1,5 +1,5 @@
 {
-  "rendererSha256": "da92cae43637c13fd692773143b53b46d15d1d1c7d59327cb9739f46d5d220f6",
-  "source": "Retired all four Delivery Depot model registrations and their dedicated drawing function.",
-  "previousRendererSha256": "0930efaf3e023f14343ae66ab819ae4ebed4e709a6ae08dd217054b1e154ad85"
+  "rendererSha256": "d8270fac5fdcd1d954f41c276f8ca08ffb85dc646e8502d0a412589e4862bf0a",
+  "source": "Player home railings, approaches and entrance anchors in docs/my-place/houses.png. Only playerHomeView changed within the renderer.",
+  "previousRendererSha256": "e232048d79c11f94adb7e6d63b36ae6fd559390988b58afd8ec70486a6691154"
 }

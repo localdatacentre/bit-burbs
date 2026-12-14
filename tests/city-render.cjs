@@ -12,7 +12,7 @@ function load(context, first, next) {
 }
 
 const map = vm.createContext({
-  N: 192, TW: 64, TH: 32, ROT: 0, V: {z: 1, cx: -12.125, cy: 230.75},
+  livePaint: null, N: 192, TW: 64, TH: 32, ROT: 0, V: {z: 1, cx: -12.125, cy: 230.75},
   tileAt: () => null, isStop: () => false, parkSizes: {}, fourSidedModels: new Set(),
   spriteOf: () => ({w: 110, h: 88, sc: 1.25, gMinX: 8, gMaxX: 90, gMinY: 37}),
   ensureNativeWorld() {}, nativePlots: [{i: 0, j: 0}, {i: 2, j: 1}], nativeRowStart: [0, 1, 2]
@@ -62,7 +62,7 @@ assert.equal(map.staticScenery({renderObjects: [building]}, 0, 2, 0, 1).length, 
 // A zoomed cache must cover the viewport and keep the ground under the actors.
 let baked, paints = 0, placement;
 Object.assign(map, {
-  PX: 1.5, DARK: 0, ISL: {}, placing: false, zoomAnim: {}, pinchC: null,
+  PX: 1.5, DARK: 0, ISL: {}, placing: false, zoomAnim: {}, pinchC: null, patrolView: null,
   groundCanvas: {}, groundSpare: {}, BBStreetArt: {bakes: 0},
   groundContext: {setTransform() {}, clearRect() {}, save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, drawImage() {}},
   groundSpareContext: {setTransform() {}, clearRect() {}, save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, drawImage() {}},
@@ -167,3 +167,18 @@ for (const img of [raster,procedural]) {
   assert.equal(picks.spriteHit(16, 5, box), false);
 }
 console.log('PASS: transparent and mirrored picking for raster and procedural buildings');
+
+// A paint draft must only affect its exact map tile, never a neighbour or an autosave.
+{
+ const tower=Object.freeze({id:'wtower',towerPaint:5});
+ const other={...tower};
+ map.fpOf=()=>[1,1];
+ const sprite=map.spriteOf;
+ map.spriteOf=(id,turn,paint)=>({...sprite(),paint});
+ map.livePaint={tile:tower,visual:{id:'wtower',towerPaint:0}};
+ assert.equal(map.spriteBox(1,2,'wtower',0,tower).sp.paint,0);
+ assert.equal(map.spriteBox(1,3,'wtower',0,other).sp.paint,5);
+ map.livePaint=null;
+ assert.equal(map.spriteBox(1,2,'wtower',0,tower).sp.paint,5);
+ map.spriteOf=sprite;
+}

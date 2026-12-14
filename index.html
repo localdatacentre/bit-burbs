@@ -12,7 +12,7 @@ html:not(:has(#cityMenu[hidden])),html:not(:has(#cityMenu[hidden])) body{backgro
 <script>if(location.pathname==='/beta/play.html')document.write('<base href="/">');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bit-Burbs — Build Your Block</title>
-<script async src="./studio-diagnostics.js?v=20261214-1"></script>
+<script async src="./studio-diagnostics.js?v=20261215-11"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="https://localdatacentre.github.io/bit-burbs/icons/bit-burbs-180.png?v=fresh2">
 <meta name="apple-mobile-web-app-title" content="Bit-Burbs">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2813,10 +2813,10 @@ body{position:fixed!important;inset:auto!important;left:var(--app-left,0px)!impo
 body,button,input,select,textarea{font-family:'VT323',monospace}
 #sheet[data-view="build"] #sheetBody{background:#355783}
 .settings-profile-header{display:flex;align-items:center;gap:14px}
-.settings-profile-header h3{margin:0;font-size:clamp(22px,5vw,32px);line-height:1.2;overflow-wrap:anywhere}
-.settings-profile dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 0}
-.settings-profile dl div{padding:6px 8px;background:#253556}
-.settings-profile dd{margin:2px 0 0;font-size:20px;color:#fff}
+#sheet .settings-profile-header h3{margin:0 auto 0 0;min-width:0;overflow-wrap:anywhere}
+.settings-profile dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:6px 0 0}
+.settings-profile dt{font-size:17px;line-height:1.08;color:#c1d0e0}
+.settings-profile dd{margin:2px 0 0;font-size:21px;line-height:1;color:#fff;overflow-wrap:anywhere}
 #sheet[data-view="settings"] button.pixel-btn.settings-toggle{
  min-width:64px;
  --bb-face:#1CA8DB;--bb-top:#54D4F5;--bb-bottom:#137EB5;--bb-edge:#0E6192;
@@ -2977,7 +2977,9 @@ body #advisor .dot[hidden]{display:none!important}
   </header>
   <section class="mm-card mm-play" aria-label="Play">
     <button id="launchCity" type="button">Play</button>
-    <div class="mm-who"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.3"/><path d="M5 20v-2a7 5 0 0 1 14 0v2"/></svg><span><small id="menuWhoLabel">Signed in as</small><b id="menuProfile">Account</b></span></div>
+    <div class="mm-who">
+      <button id="menuPortrait" class="mp-portrait" type="button" aria-label="Customise your character" aria-haspopup="dialog" hidden><canvas width="16" height="24" aria-hidden="true"></canvas></button>
+      <span><small id="menuWhoLabel">Signed in as</small><b id="menuProfile">Account</b></span></div>
     <div class="title-actions">
       <button id="menuAccount" type="button" aria-haspopup="dialog">Account</button>
       <button id="menuSettings" type="button" aria-haspopup="dialog"><img width="20" height="20" src="./sprites/settings.png" alt="">Settings</button>
@@ -3002,6 +3004,7 @@ body #advisor .dot[hidden]{display:none!important}
   <label hidden>Animate backdrop<input type="checkbox" id="menuMotion"></label>
   <label>Game sounds<input type="checkbox" id="menuAudio"></label>
   <label hidden><span>Share diagnostics<br><small>Errors, FPS, load time &amp; device type</small></span><input type="checkbox" id="menuDiagnostics"></label>
+  <button id="menuCharacter" type="button" aria-haspopup="dialog" hidden>My character</button>
   <button id="menuGameOptions" type="button" hidden>Game settings</button>
 </dialog>
 <dialog id="menuAccountPanel" class="title-dialog" aria-labelledby="menuAccountHeading">
@@ -3022,6 +3025,7 @@ function updateBrowserTint(){
 }
 new MutationObserver(updateBrowserTint).observe(cityMenu,{attributes:true,attributeFilter:['hidden']});
 const menuAccount=document.getElementById('menuAccount'),menuSettings=document.getElementById('menuSettings');
+const menuPortrait=document.getElementById('menuPortrait'),menuCharacter=document.getElementById('menuCharacter');
 const menuPrefs=document.getElementById('menuPrefs'),menuAccountPanel=document.getElementById('menuAccountPanel');
 const menuSound=document.getElementById('menuAudio')||document.getElementById('menuSound');
 const menuMotion=document.getElementById('menuMotion'),menuGameOptions=document.getElementById('menuGameOptions');
@@ -3042,6 +3046,10 @@ menuMotion.onchange=()=>{
 let menuIntent='play';
 const rememberedMayor=menuStored('bit-burbs:roster2:last-username');
 const hasMayor=/^[a-z0-9_-]{1,24}$/.test(rememberedMayor||'');
+function showMenuPortrait(resident){
+ BBPlace.portrait(menuPortrait.querySelector('canvas'),resident);
+ menuPortrait.hidden=menuCharacter.hidden=false;
+}
 function setMenuMayor(name){
  document.getElementById('menuProfile').textContent=name||'Not signed in';
  document.getElementById('menuWhoLabel').textContent=name?'Signed in as':'Account';
@@ -3101,17 +3109,18 @@ document.addEventListener('keydown',event=>{
  }
 });
 function waitForMenuAction(){
- launchCity.disabled=menuAccount.disabled=menuSettings.disabled=false;
+ launchCity.disabled=menuAccount.disabled=menuSettings.disabled=menuPortrait.disabled=false;
  menuStatus.textContent='';
  return new Promise(resolve=>{
    function start(intent){
      if(menuAccountPanel.open)menuAccountPanel.close();
      menuIntent=intent;
-     launchCity.disabled=menuAccount.disabled=menuSettings.disabled=true;
+     launchCity.disabled=menuAccount.disabled=menuSettings.disabled=menuPortrait.disabled=true;
      menuStatus.textContent=intent==='sign-in'?'Opening sign-in…':'Opening your city…';
      resolve();
    }
    launchCity.onclick=()=>start('play');
+   menuPortrait.onclick=menuCharacter.onclick=()=>{menuPrefs.close();start('character');};
    document.getElementById('menuManageAccount').onclick=()=>start('account');
    document.getElementById('menuSignIn').onclick=()=>start('sign-in');
  });
@@ -3121,7 +3130,7 @@ function cityFailed(message){
   for(const panel of [menuPrefs,menuAccountPanel])if(panel.open)panel.close();
   cityMenu.hidden=false;
   menuStatus.textContent=message;
-  menuAccount.disabled=menuSettings.disabled=true;
+  menuAccount.disabled=menuSettings.disabled=menuPortrait.disabled=true;
   document.getElementById('menuSave').hidden=true;
   launchCity.disabled=false;launchCity.textContent='Retry';launchCity.onclick=()=>location.reload();
   launchCity.focus();
@@ -3138,6 +3147,11 @@ function cityFailed(message){
 #roadHandles button:hover .road-arrow,#roadHandles button:focus-visible .road-arrow{fill:#fff2a6;stroke:#283725}
 #roadHandles button:focus-visible{outline:2px solid #ffe591;outline-offset:-2px;border-radius:7px}
 </style>
+<link rel="stylesheet" href="./my-place.css?v=20261215-11">
+<script src="./my-place.js?v=20261215-11"></script>
+<script src="./city-people.js?v=20261215-11"></script>
+<script src="./incident-art.js?v=20261215-11"></script>
+<script src="./city-incidents.js?v=20261215-11"></script>
 <script src="./road-roundabout.js?v=6"></script>
 <script src="./road-art.js?v=9"></script>
 <script src="./road-signals.js?v=3"></script>
@@ -3146,6 +3160,7 @@ function cityFailed(message){
 <script src="./player-account.js?v=cloudflare1"></script>
 <canvas id="game" aria-label="Your city. Drag to move around, pinch to zoom, tap buildings to manage them."></canvas>
 <canvas id="gameOverlay" aria-hidden="true"></canvas>
+<button id="cityEvent" type="button" hidden title="Show on map"><i aria-hidden="true"></i><span></span><b aria-hidden="true">›</b></button>
 
 
 <header id="hud">
@@ -5807,6 +5822,361 @@ function coastalHouse(k,turn){
  k.flush();
 }
 for(let turn=0;turn<4;turn++)Q[turn?'m3-turn'+turn:'m3']={fx:1,fy:1,H:30,name:'Coastal House',d:k=>coastalHouse(k,turn)};
+// Player homes use one lot and a shared local coordinate system. Side 0 faces
+// the front path, 1 faces the right garden. All fixtures turn with the lot.
+function playerHomeView(k,turn){
+ const {point,bounds,groundKit}=houseView(k,turn);
+ const {style,wall,roof,trim}=k.playerPaint;
+ const ivory='#FFF4DB',ink='#293347',wood='#AE6945',stone='#796F67';
+ const plane=Object.create(k);
+ plane.sc=(x,y,z)=>k.sc(...point(x,y),z);
+ const poly=(pts,col)=>polyW(plane,pts,col);
+ const edge=(a,b,col)=>edgeW(plane,a,b,col);
+ const visible=side=>side===turn||side===(turn+1)%4;
+ const queue=(x,y,X,Y,fn)=>k.add(...bounds(x,y,X,Y),fn);
+ const tone=(col,t)=>mix(col,t<1?'#191934':'#FFF8DB',t<1?1-t:t-1);
+ function block(x,y,z,X,Y,Z,c){
+  const [a,b,d,e]=bounds(x,y,X,Y);
+  return k.box(a,b,z,d,e,Z,typeof c==='string'?{top:tone(c,1.18),L:c,R:tone(c,.76)}:c);
+ }
+ // The gate, paving, door and walking target share the same centre line.
+ let entrance;
+ function ground(gate,front,land){
+  const [x,y]=point(gate,front);
+  entrance={x:x/16,y:y/16,gate,side:['front','left','back','right'][turn]};
+  const path=(x,y)=>y>=front&&Math.abs(x-gate)<1.25;
+  groundKit.ground((x,y)=>{
+   if(path(x,y))return (y*2|0)%5===0?'#B4A891':'#E3CFB1';
+   if(land){const pixel=land(x,y);if(pixel)return pixel;}
+   if(x>2&&x<13&&y>2&&y<front+.7)return '#608D54';
+   return k.grass(x,y);
+  },path);
+ }
+ // Deep eaves, skirting and a one-pixel corner catch light at street scale.
+ function room(x,y,z,X,Y,Z,c,facade,texture='siding'){
+  function material(right){
+   const base=right?tone(c,.74):c;
+   const fn=texture==='plain'?()=>base:k[texture](base);
+   return (u,v,b)=>{
+    if(v>=b.h-2)return tone(base,.76);
+    if(v===0)return tone(base,.67);
+    if(u===0||u===(right?b.D:b.W)-1)return tone(base,1.17);
+    return fn(u,v);
+   };
+  }
+  const b=block(x,y,z,X,Y,Z,{Lfn:material(false),Rfn:material(true),top:c});
+  for(const [side,f,w] of [[turn,k.L,b.W],[(turn+1)%4,k.Rf,b.D]]){
+   const rect=(u,v,width,height,col)=>k.rect(f,b,u,v,u+width-1,v+height-1,col);
+   const lamp=(u,v)=>exteriorLamp(k,f,b,u,v);
+   function door(paint=wood,frame=trim){
+    const size=5,u=(entrance.gate-x)*2-size/2;
+    k.door(f,b,u,size,9,paint,{frame,glass:'#6EA7B4'});
+    rect(u+1,4,size-2,3,k.light('#6EA7B4','#FFD795'));
+    rect(u+1,1,size-2,1,tone(paint,.68));
+    f(b,u+size-2,3,'#FFDD73');
+   }
+   function win(u,v,width=6,height=6,frame=trim,arch=false){
+    const right=f===k.Rf;
+    const pane=right?'#5684A1':'#76B6CB';
+    const glow=((u+side*3)%5===1)?'#BA8867':'#FFD680';
+    const shade=tone(frame,.45);
+    rect(u,v-1,width,1,tone(c,.64));
+    for(let i=0;i<width;i++){
+     const rise=arch?Math.max(0,Math.floor(height*.42*(1-Math.sqrt(1-(2*i/(width-1)-1)**2)))):0;
+     const h=height-rise;
+     rect(u+i,v,1,h,frame);
+     if(i===0||i===width-1)continue;
+     rect(u+i,v+1,1,h-2,k.light(pane,glow));
+     rect(u+i,v+h-2,1,1,k.light(shade,'#C08258'));
+     if(i===1||i===width-3)rect(u+i,v+2,1,Math.max(1,h-4),k.light(tone(pane,1.37),'#FFE9AE'));
+     if(width>=7&&i%Math.floor(width/2)===0)rect(u+i,v+1,1,h-2,frame);
+    }
+    rect(u-1,v,width+2,1,frame);
+   }
+   facade({side,f,b,w,win,door,rect,lamp});
+  }
+ }
+ // Rasterise in wall coordinates. The crossbar, glazing and frame all
+ // follow the local horizontal axis, which switches slope as the lot turns.
+ function roundWindow(x,y,z,r,frame){
+  const centre=plane.sc(x,y,z),across=plane.sc(x+1,y,z);
+  const slope=(across.y-centre.y)/(across.x-centre.x);
+  const rx=r*.82,ry=r;
+  const pane=k.light('#77C4D2','#FFD37B');
+  const glint=k.light('#A2E4EC','#FFE5A5');
+  const edge=tone(frame,.63);
+  for(let col=Math.floor(centre.x-rx);col<=Math.ceil(centre.x+rx);col++){
+   const u=col-centre.x,mid=centre.y+slope*u;
+   for(let row=Math.floor(mid-ry);row<=Math.ceil(mid+ry);row++){
+    const v=row-mid,d=(u/rx)**2+(v/ry)**2;
+    if(d>1)continue;
+    const mullion=r>=5&&(Math.abs(u)<.7||Math.abs(v)<.68);
+    const colour=d>.54||mullion?edge:(u<0&&v<0?glint:pane);
+    k.px(col,row,colour);
+   }
+  }
+ }
+ // The gable verge is a folded roof edge. Wall trim stays below it.
+ function gable(x,y,X,Y,z,h,col,face,vent=true){
+  const m=(x+X)/2,L=x-.55,U=X+.55,B=y-.55,F=Y+.55;
+  const front=visible(0),v=front?F:B,right=visible(1),u=right?U:L;
+  const ridge=z+h,base=z-.5;
+  poly([[L,v,base],[U,v,base],[m,v,ridge]],front?face:tone(face,.8));
+  poly([[L,v,base],[U,v,base],[U,v,z-1.5],[L,v,z-1.5]],tone(face,.86));
+  if(vent)roundWindow(m,v,z+h*.4,Math.min(6,h*.48),trim);
+  const colour=right?tone(col,.8):tone(col,1.08);
+  poly([[u,B,base],[u,F,base],[m,F,ridge],[m,B,ridge]],colour);
+  for(let t=B+.7;t<F;t+=1.35)edge([u,t,base],[m,t,ridge],tone(colour,.79));
+  edge([u,F,base],[u,B,base],tone(col,.5));
+  // A row of flashing fills the sub-pixel seam where the ridge meets a wall.
+  if(!vent)edge([m,F,ridge+.5],[m,B,ridge+.5],tone(col,.86));
+  edge([m,F,ridge],[m,B,ridge],tone(col,1.15));
+  for(const a of [L,U])for(let d=0;d<1.5;d+=.5)edge([a,v,base-d],[m,v,ridge-d],tone(col,d===1 ? .48 : .74));
+ }
+ function rail(x,y,X,Y,z,c,glass=false,h=4){
+  const dx=X-x,dy=Y-y,len=Math.ceil(Math.hypot(dx,dy)/(glass?2.5:1.2));
+  for(let n=0;n<=len;n++){
+   const a=x+dx*n/len,b=y+dy*n/len;
+   block(a,b,z,a+.5,b+.5,z+h-1,c);
+  }
+  block(x,y,z+h-1,X+.5,Y+.5,z+h,c);
+  if(!glass&&h>3)block(x,y,z,X+.5,Y+.5,z+1,tone(c,.82));
+ }
+ // Close both balcony ends against the upper wall. Paint the far end first.
+ function balcony(x,y,X,Y,z,c,glass=false){
+  const side=a=>rail(a,y,a,Y,z,c,glass);
+  side(visible(1)?x:X);
+  rail(x,Y,X,Y,z,c,glass);
+  side(visible(1)?X:x);
+ }
+ function flowers(x,y,X,Y){
+  k.planting(...bounds(x,y,X,Y),'correa',0,.86);
+  k.planting(...bounds(x,y+.7,X,Y+.65),'daisy',0,.64);
+ }
+ function chimney(x,y,z){
+  block(x,y,z,x+1.75,y+1.75,z+7,{top:stone,Lfn:k.brick('#AC5B43'),Rfn:k.brick('#784434')});
+  block(x-.25,y-.25,z+7,x+2,y+2,z+8,stone);
+  block(x+.2,y+.2,z+8,x+1.55,y+1.55,z+9,ink);
+ }
+ // The ridge follows the long axis, so the end triangles never fold over.
+ function hip(x,y,X,Y,z,h,col){
+  const a=x-.6,b=y-.6,c=X+.6,d=Y+.6,r=Math.min(c-a,d-b)/2;
+  const u=[a+r,b+r,z+h],v=[c-r,d-r,z+h];
+  const rim=[[a,d,z-1],[c,d,z-1],[c,b,z-1],[a,b,z-1]];
+  const peak=c-a>d-b?[u,v,v,u]:[v,v,u,u];
+  for(const side of [(turn+2)%4,(turn+3)%4,turn,(turn+1)%4]){
+   const i=(side+1)%4,A=rim[side],B=rim[i],C=peak[i],D=peak[side];
+   const face=side===turn?col:tone(col,visible(side) ? .76 : .66);
+   poly([A,B,C,D],face);
+   for(let j=1;j<=h;j++){
+    const p=j/(h+1);
+    const lerp=(P,Q)=>P.map((n,i)=>n+(Q[i]-n)*p);
+    edge(lerp(A,D),lerp(B,C),tone(face,1.12));
+   }
+   edge([A[0],A[1],z-1.5],[B[0],B[1],z-1.5],tone(face,.58));
+   edge(A,B,tone(face,.6));edge(B,C,tone(face,1.24));edge(C,D,tone(col,1.32));
+  }
+ }
+ function wattle(){
+  ground(7.5,12.25);
+  queue(2,2,13,10,()=>{
+   block(2,2,0,13,10,4,{Lfn:k.panel('#8D7462',2),Rfn:k.panel('#65584F',2),top:wood});
+   room(2,2,4,13,10,16,wall,({side,win,door,w,lamp,rect})=>{
+    if(side===0){win(1,2,6,7);win(15,2,6,7);}
+    else {win(2,3,5,7);win(w-7,3,5,7);if(side===2)win(9,3,4,7);}
+    rect(0,10,w,1,trim);
+   });
+   hip(2,2,13,10,17,7,roof);
+  });
+  queue(2,10,13,12.5,()=>{
+   block(2,10,0,13,12.5,4,'#B5845F');
+   if(visible(0)){
+    room(5.75,10,4,9.25,12.25,15,wall,({side,door})=>{
+     if(side===0)door('#A64F38');
+    });
+   }
+   for(const x of [2,5.5,9,12.5]){
+    const column=block(x,12,0,x+.5,12.5,14,trim);
+    if(x===5.5||x===9)for(const f of [k.L,k.Rf]){
+     f(column,0,10,ink);
+     f(column,0,9,k.light('#FDC878','#FFDEA4'));
+     f(column,0,8,k.light('#F6A756','#FFBD67'));
+    }
+    block(x-.25,11.8,12,x+.75,12.6,13,trim);
+   }
+   for(const x of [2,12.5])rail(x,10,x,12,4,trim);
+   rail(2,12,5.5,12,4,trim);rail(9,12,12.5,12,4,trim);
+   block(1.75,10,13,13.25,13,14,tone(roof,.67));
+   block(1.55,9.8,14,13.45,13.15,15,roof);
+   for(let i=2;i<=13;i+=1.25)edge([i,10,15],[i,13,15],tone(roof,.78));
+   gable(5.35,9.6,9.65,12.9,15,5,roof,wall);
+  });
+  // Open gateway centred on the stairs. The pickets wrap back to the
+  // porch posts. Each handrail runs from a gatepost to the veranda.
+  queue(6,12.5,9,14.5,()=>{
+   for(let i=0;i<4;i++)block(6,12.5+i*.5,0,9,13+i*.5,4-i,{L:'#996344',R:'#875337',top:'#D8B184'});
+  });
+  for(const [end,post] of [[2,5.5],[12.5,9]]){
+   const left=Math.min(end,post),right=Math.max(end,post);
+   k.planting(...bounds(left+.5,12.6,right,14),'correa',2,.88);
+   queue(end,12.5,end+.5,14,()=>rail(end,12.5,end,14,0,trim,false,3));
+   queue(left,14,right+.5,14.5,()=>{
+    rail(left,14,right,14,0,trim,false,3);
+    for(const x of [end,post])block(x,14,0,x+.5,14.5,4,trim);
+   });
+   queue(post,12.5,post+.5,14,()=>{
+    for(const x of [post,post+.25,post+.5]){
+     edge([x,12.25,7.5],[x,14.25,3.5],tone(trim,.78));
+     edge([x,12.25,8],[x,14.25,4],trim);
+    }
+   });
+  }
+  k.tree(...point(14,6),.98,0,'wattle');
+ }
+ function palm(){
+  ground(4.25,11);
+  queue(2,2,9,11,()=>{
+   room(2,2,0,9,11,22,wall,({side,w,win,door,rect,lamp})=>{
+    if(side===0){door('#396971',roof);win(8,2,5,7,roof,true);lamp(7,7);}
+    else{win(2,2,5,7,roof,true);win(w-7,2,5,7,roof,true);}
+    for(const u of [1,w-7])win(u,side===0?11:12,6,side===0?9:8,tone(roof,.7),true);
+    rect(0,10,w,1,trim);
+   },'plain');
+   hip(2,2,9,11,23,5,roof);
+   block(3,3,24,4,4.5,28,wall);block(2.8,2.8,28,4.2,4.7,29,roof);
+  });
+  queue(9,4,13.5,11,()=>{
+   room(9,4,0,13.5,11,12,wall,({win,w,side})=>{
+    win(1,2,w-2,8,side===0?trim:tone(roof,.77),true);
+   },'plain');
+   gable(9,4,13.5,11,12,4,roof,wall,false);
+  });
+  queue(2,11,9,12.5,()=>{
+   for(const x of [2,8.5])block(x,12,0,x+.5,12.5,10,wall);
+   block(2,11,10,9,12.5,11,ivory);
+   balcony(2,11,8.5,12,11,'#784C4E');
+   for(const x of [3,8]){
+    block(x-.75,12.5,12,x+.75,13,13,'#9B5B47');
+    placeNative(k,...point(x,12.75),13,'brush',.72);
+   }
+  });
+  flowers(6,13,12,13.7);
+  k.bush(...point(2,13.25),1.6);
+  queue(13,9,14,10,()=>palmTree(13.45,9.5));
+ }
+ function palmTree(x,y){
+  const p=plane.sc(x,y,0);
+  for(let i=0;i<32;i++)for(let a=-1;a<=1;a++)
+   k.px(p.x+a+Math.floor(i*i/320),p.y-i,a===1?'#80553C':i%5?'#B18254':'#815438');
+  for(const [dx,dy] of [[-10,-7],[7,-10],[13,3],[-12,5],[5,9],[-2,10]]){
+   for(let i=0;i<=12;i++){
+    const t=i/12,w=Math.ceil(Math.sin(Math.PI*t)*3);
+    const a=p.x+3+dx*t,b=p.y-31+dy*t-17*t*(1-t);
+    for(let j=-w;j<=w;j++)k.px(a-j*dy/14,b+j*dx/14,j<0?'#99BF50':j<w?'#428959':'#27614E');
+   }
+  }
+ }
+ function reef(){
+  ground(4.25,11,(x,y)=>{
+   // Keep the entire coping inside the footpath on every rotation.
+   const inset=Math.min(x-10,16-footpathWidth-x,y-footpathWidth,16-footpathWidth-y);
+   if(inset<0)return;
+   if(inset<.35)return ivory;
+   if(inset<.55)return '#34899B';
+   return (Math.floor((x+y)*4)%11===0&&k.hash(R(x*2),R(y*2))>.6)?'#BFF8EB':y<5?'#2A9EB0':'#49CECD';
+  });
+  queue(1.5,2,10,11,()=>{
+   room(1.5,2,0,10,11,11,wall,({side,door,win,lamp,rect,w})=>{
+    if(side===0){door(wood,ink);lamp(8,7);win(9,1,7,8,ink);}
+    else win(2,1,w-4,8,ink);
+    if(side===1)for(let u=1;u<6;u+=2)rect(u,0,1,10,'#C4814B');
+   },'panel');
+   const deck=block(1.5,2,11,10.5,12,12,trim);
+   for(const [f,width] of [[k.L,deck.W],[k.Rf,deck.D]])
+    k.rect(f,deck,1,0,width-2,0,k.light(trim,'#FFE2B8'));
+   function terrace(){
+    balcony(2,9,9.5,11.5,12,tone(roof,.65),true);
+    placeNative(k,...point(9,10),12,'pilly',.88);
+   }
+   if(!visible(0))terrace();
+   room(2,2,12,10,9,23,wall,({side,w,rect,win})=>{
+    if(side===0||side===2){
+     win(1,1,9,8,ink);
+     for(let u=10;u<w;u++)rect(u,0,1,11,u%2?'#A7643F':'#D99559');
+    }else win(1,2,w-2,7,ink);
+   },'plain');
+   block(1.45,1.5,23,10.5,10,24,tone(roof,.62));
+   block(2,2,24,10,9.5,25,roof);
+   block(2.5,2.5,25,9.5,9,26,tone(roof,.72));
+   for(let i=0;i<3;i++)for(let j=0;j<2;j++){
+    const x=3+i*2,y=3+j*2.65;
+    block(x,y,26,x+1.8,y+2.4,27,'#354C74');
+    edge([x,y+1.2,27],[x+1.8,y+1.2,27],'#6C8EA9');
+    edge([x+.9,y,27],[x+.9,y+2.4,27],'#507294');
+   }
+   if(visible(0))terrace();
+  });
+  queue(1.5,11,5.5,12.5,()=>{
+   for(let u=0;u<3;u++)block(1.5+u*.5,11,0,2+u*.5,12,11,u%2?'#9F5F3C':'#C48250');
+   block(3,11,0,5.5,12.5,1,stone);
+  });
+  k.planter(...bounds(5.5,12.1,9.8,13.45),'pilly');
+  k.bush(...point(2.2,13.4),1.6);
+  queue(13,2,14,3,()=>palmTree(13.5,2.5));
+ }
+ function ironbark(){
+  ground(5.5,11.5,(x,y)=>x>=9.75&&y>=10?k.walk(x,y):null);
+  queue(1.75,2,9.25,11.5,()=>{
+   block(1.75,2,0,9.25,11.5,2,stone);
+   const pine=mix(wall,'#9A4E2E',.43);
+   room(1.75,2,2,9.25,11.5,13,pine,({side,w,win,rect,door,lamp})=>{
+    if(side===0){door(trim,ink);win(1,2,3,6,ink);win(11,2,3,6,ink);lamp(4,5);}
+    else{
+     win(2,3,5,6,trim);win(w-7,3,5,6,trim);
+     if(side===2)rect(7,0,1,11,wood);
+    }
+    for(const u of [0,w-1])rect(u,0,1,11,'#754331');
+   });
+   gable(1.75,2,9.25,11.5,13,14,roof,pine);
+   // Flashing against the far side of the ridge.
+   chimney(6.5,4.25,21);
+  });
+  queue(9.25,3.5,13.9,10,()=>{
+   room(9.25,3.5,0,13.9,10,10,wall,({side,rect,w,win})=>{
+    if(side===0){
+     rect(1,0,w-2,8,ink);
+     for(let v=0;v<7;v++)rect(2,v,w-4,1,tone(trim,v%2?.84:1));
+     rect(3,3,w-6,1,ink);
+    }else win(2,3,w-4,5,ink);
+   });
+   block(9.25,3.15,10,14.25,10.5,11,roof);
+   for(let j=0;j<4;j++)block(9.45,3.6+j*1.7,11,14,4+j*1.7,12,tone(roof,1.18));
+  });
+  queue(2,11.5,9,13,()=>{
+   block(1.75,11.5,0,9.25,13.25,2,wood);
+   block(4,13.25,0,7,14,1,'#CEA074');
+   // Store firewood on the covered porch, clear of both entrances.
+   for(let j=0;j<2;j++)for(let i=0;i<3-j;i++){
+    const u=2.5+i*.5+j*.25;
+    const log=block(u,11.75,2+j,u+.5,12.75,3+j,'#754431');
+    if(visible(0))(turn===0?k.L:k.Rf)(log,0,0,'#EDB878');
+   }
+   for(const x of [2,8.5])block(x,12.5,2,x+.5,13,11,'#744331');
+   block(1.6,11.5,11,9.4,13.2,12,trim);
+   for(let i=2;i<9.4;i+=1.25)edge([i,11.5,12],[i,13.2,12],tone(trim,.65));
+  });
+  k.tree(...point(13.3,2.3),1,0,'gum');
+  k.bush(...point(1.75,13.7),1.65,'pilly');
+  k.planter(...bounds(7.5,13.4,9.7,14.2),'banksia');
+ }
+ const models=[wattle,palm,reef,ironbark];
+ models[style]();
+ k.flush();
+ // k.door only records visible ground-floor doors. Retain this same entrance
+ // when the porch is raised or the front of the house faces away.
+ k.entrances=[entrance];
+}
+for(let turn=0;turn<4;turn++)Q['player-home-'+turn]={fx:1,fy:1,H:54,name:'My home',d:k=>playerHomeView(k,turn)};
 
 M.nuclear={fx:7,fy:5,H:138,name:'Nuclear Power Plant',d(k){
  const concrete={top:'#C3CCC9',L:'#A9B6B5',R:'#809295'};
@@ -9060,9 +9430,21 @@ function copyUsernameSlot(fromName,toName){
 // An email link is already an explicit request to open the account form.
 const playerLink=namedPlay?window.BBPlayerAccount.takeLink():null;
 if(playerLink){
- launchCity.disabled=menuAccount.disabled=menuSettings.disabled=true;
+ launchCity.disabled=menuAccount.disabled=menuSettings.disabled=menuPortrait.disabled=true;
  menuStatus.textContent=playerLink.action==='verify'?'Opening email verification…':'Opening password reset…';
-}else if(namedPlay)await beginCity;
+}else if(namedPlay){
+ // Before Play, only preview the locally remembered account. Editing still
+ // waits for the verified city, which can differ after a cloud sync.
+ if(hasMayor){
+   const slot=localSlot(rememberedMayor);
+   if(menuStored(slot+':login-name')===rememberedMayor&&menuStored(slot+':cloud-key')&&Number(menuStored(slot+':email-session'))>Date.now()){
+     let local;
+     try{local=JSON.parse(menuStored(slot));}catch{}
+     showMenuPortrait(local?.resident);
+   }
+ }
+ await beginCity;
+}
 else cityMenu.hidden=true;
 const localGuestFlag='bit-burbs:local-play';
 let emailAccountsAvailable=false,verificationCodesAvailable=false,passwordCodesAvailable=false;
@@ -10952,7 +11334,7 @@ function resize() {
 }
 function queueViewportResize(){
   if(viewportResizeFrame)return;
-  viewportResizeFrame=requestAnimationFrame(()=>{viewportResizeFrame=0;resize();clampCam();});
+  viewportResizeFrame=requestAnimationFrame(()=>{viewportResizeFrame=0;resize();clampCam();framePaint();});
 }
 function canvasPoint(e){
   return {x:(e.clientX-canvasBounds.left)*W/canvasBounds.width,
@@ -11484,6 +11866,7 @@ function spriteImg(sp,mir){
   sp[key]={stage,lightsOn,img:c};return c;
 }
 function spriteBox(i, j, id, turned=tileAt(i,j)?.turned, stop=tileAt(i,j)) {
+  if(livePaint&&stop===livePaint.tile)stop=livePaint.visual;
   const compact=id==='hall'&&stop?.compactHall;
   const transport=isStop(id);
   const orientation=transport?(stopKerb(i,j,stop?.stopDir)?.dir??stop?.stopDir??1):0;
@@ -11500,7 +11883,7 @@ function spriteBox(i, j, id, turned=tileAt(i,j)?.turned, stop=tileAt(i,j)) {
    if(!SPR.has(variant))SPR.set(variant,SPRK.render(key,false,open));
    facilitySprite=SPR.get(variant);
   }
-  const sp=id==='warehouse'?parcelSprite((ROT+Number(turned||0))%4):(facility||parkSizes[id])?facilitySprite:transport?stopSprite(id,(orientation+ROT)%4):spriteOf(id,(ROT+(Number(turned)||0))%4,stop?.id==='wtower'?(stop.towerPaint??Math.abs(i+2*j)%3):5);
+  const sp=id==='house'&&stop?.playerHome?playerHouseSprite((ROT+Number(turned||0))%4,stop.playerHome):id==='warehouse'?parcelSprite((ROT+Number(turned||0))%4):(facility||parkSizes[id])?facilitySprite:transport?stopSprite(id,(orientation+ROT)%4):spriteOf(id,(ROT+(Number(turned)||0))%4,stop?.id==='wtower'?(stop.towerPaint??Math.abs(i+2*j)%3):5);
   if(!sp)return null;
   const [fx,fy]=fpOf(id,turned,compact),center=P(i+fx/2,j+fy/2);
   // The footprint has the same projected half-extents in all four rotations.
@@ -11512,35 +11895,135 @@ function spriteBox(i, j, id, turned=tileAt(i,j)?.turned, stop=tileAt(i,j)) {
 }
 // Frames are rendered from the approved models at the same metres-per-tile scale.
 const streetArt = new Image();
+streetArt.addEventListener('load',()=>BBIncidentArt.useStreetAtlas(streetArt));
 const stopSprites = new Map();
-// These palette entries belong to the lamp lenses and passenger windows in the street atlas.
-const vehicleLights=new Map([
-  [0xfaeabe,0xffe0a3],[0xf4e1af,0xffe0a3],[0xfff4ca,0xffe6b5],
-  [0xbe554a,0xd96655],[0xc95848,0xcf6453],
-  [0x507883,0x839a98],[0x668b91,0xabad97],[0x60898d,0x849d98]
-]);
 const stopLights=new Map([
   [0xf4edd7,0xe7d9af],[0xffd05b,0xdfc78f],[0xdce4d7,0xced3b6],
   [0xf6c852,0xebcf95],[0xf2c45a,0xe3c38d],[0xd2a340,0xcba978],
   [0xebedde,0xe4dbbd],[0xffc747,0xe2bd7c],[0xffdc79,0xf2d5a0],[0xe2ab41,0xc5a879]
 ]);
+// Keep each street model's atlas index, paint, wheelbase and turning angles.
+// At native zoom, one pixel along either kerb projects to one across and half
+// down. Shared faces use the same pixel centres, including mid-turn frames.
 const shadedVehicles=new Map();
 let vehicleStage=-1;
-function vehicleFrame(frame,stage){
+// Roof, sunlit panel, shadow panel and sill. Names are shared by the
+// review sheet and the actual traffic colours. Body order follows the atlas.
+const carFinishes=[
+  [['Redline','#F56666','#CC343F','#982539','#571E30'],
+   ['Phantom','#586171','#353E4E','#262D3E','#191D2A'],
+   ['Nickel','#E4EAEC','#B9C5CE','#8895A5','#576473'],
+   ['Mulberry','#A373A1','#764976','#522E58','#35253E']],
+  [['Eucalypt','#81B7A6','#499682','#2B685F','#20444A'],
+   ['Porcelain','#FFFEF6','#F0F0E8','#C1C9CB','#717E88'],
+   ['Raspberry','#F28AA3','#D94C75','#A02A54','#672541'],
+   ['Champagne','#FFEDBE','#DFBF87','#AD885C','#705446']],
+  [['Glacier','#F3FAFF','#D7E8F2','#A0B6C6','#677D90'],
+   ['Garnet','#C65362','#992640','#6C1C35','#431A2C'],
+   ['Graphite','#9EA6AE','#707B88','#475668','#303848'],
+   ['Sandstone','#F4DCB1','#C4A67D','#937453','#624C3D']],
+  [['Alpine','#5E9C79','#307956','#1F5341','#193936'],
+   ['Titanium','#C9CCCD','#A29FA5','#777783','#484653'],
+   ['Shiraz','#AF5677','#842E56','#591C3E','#3D1C32'],
+   ['Olive','#ADBA81','#87945F','#63704A','#384533']]
+];
+// The indexed ramps are the actual body panels in binlink-streets.png,
+// from roof glint to sill. Glass, tyres, chrome, tray and rack stay intact.
+const bodyRamps=[
+ [0xcc6c54,0xba624c,0xa85945,0x9b5240,0x8b4939,0x894838,0x794032,0x723c2f,0x5d3126],
+ [0x4f94aa,0x48879b,0x417a8c,0x3c7081,0x366474,0x356372,0x2f5765,0x2c535f,0x24434e],
+ [0xfffee0,0xefe7cc,0xd8d1b8,0xc8c1aa,0xb2ad98,0xb0ab96,0x9b9684,0x938e7d,0x787466],
+ [0x87a078,0x7b926d,0x6f8463,0x677a5b,0x5c6d52,0x5b6c51,0x505f47,0x4c5a43,0x3e4937]
+];
+const bodyPalettes=carFinishes.map((finishes,m)=>finishes.map(finish=>{
+  const [roof,paint,side,sill]=finish.slice(1).map(v=>parseInt(v.slice(1),16));
+  const mix=(a,b,t)=>[16,8,0].reduce((n,s)=>n|(Math.round(((a>>s)&255)*(1-t)+((b>>s)&255)*t)<<s),0);
+  const ramp=[mix(roof,0xffffff,.23),roof,paint,mix(paint,side,.3),mix(paint,side,.57),
+    mix(paint,side,.73),side,mix(side,sill,.42),sill];
+  return new Map(bodyRamps[m].map((rgb,i)=>[rgb,ramp[i]]));
+}));
+// Read each original cell only once, even when lighting or paint changes.
+// Small vehicles only need the central rectangle of the padded atlas cell.
+const streetCells=new Map();
+function streetCell(frame){
+  if(streetCells.has(frame))return streetCells.get(frame);
+  const bus=frame>=64&&frame<72;
+  const x=bus?0:64,y=bus?0:40,w=224-2*x,h=bus?144:80;
+  const source=document.createElement('canvas');
+  source.width=w;source.height=h;
+  const ctx=source.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(streetArt,(frame%8)*224+x,Math.floor(frame/8)*144+y,w,h,0,0,w,h);
+  const cell={x,y,w,h,data:ctx.getImageData(0,0,w,h).data};
+  streetCells.set(frame,cell);
+  return cell;
+}
+function vehicleFrame(frame,stage,braking=false,finish=0,motion=null){
   const lightingStage=stage*2+Number(lightsOn);
   if(lightingStage!==vehicleStage){vehicleStage=lightingStage;shadedVehicles.clear();}
-  if(shadedVehicles.has(frame))return shadedVehicles.get(frame);
-  const c=document.createElement('canvas');c.width=224;c.height=144;
-  const ctx=c.getContext('2d');ctx.drawImage(streetArt,(frame%8)*224,Math.floor(frame/8)*144,224,144,0,0,224,144);
-  const im=ctx.getImageData(0,0,224,144),d=im.data,f=stage/20*.62,light=Number(lightsOn);
+  const damage=motion?.damage||0,steer=motion?.steer||0,signal=motion?.signal||0;
+  const key=frame+128*(Number(braking)+2*((finish&3)+4*(signal+4*(damage+3*(steer+1)))));
+  if(shadedVehicles.has(key))return shadedVehicles.get(key);
+  const c=document.createElement('canvas');
+  c.width=224;c.height=144;
+  if(!streetArt.naturalWidth)return c;
+  const g=c.getContext('2d'),cell=streetCell(frame),im=g.createImageData(cell.w,cell.h),d=im.data;
+  d.set(cell.data);
+  const bus=frame>=64&&frame<72,car=frame<64,model=frame>>4;
+  const ramp=car&&bodyPalettes[model][finish&3],f=stage*.031;
+  // Atlas coordinates use two pixels per world pixel. At cardinal headings
+  // the projected bumper centres therefore sit one body length from x=112.
+  const dir=bus?frame%4:(frame%16)/4,front=dir<2,sign=dir%2===0?1:-1;
+  const len=car?BBIncidents.carLengths[model]:25;
   for(let i=0;i<d.length;i+=4){
     if(!d[i+3])continue;
     const rgb=(d[i]<<16)|(d[i+1]<<8)|d[i+2];
-    d[i]=d[i]*(1-f)+22*f;d[i+1]=d[i+1]*(1-f)+32*f;d[i+2]=d[i+2]*(1-f)+74*f;
-    const target=vehicleLights.get(rgb);
-    if(target&&light)applyEmission(d,i,target,light);
+    const body=ramp&&ramp.get(rgb);
+    let ink=body||rgb,lit=0;
+    if(lightsOn){
+      if(rgb===0xfaeabe||rgb===0xfff4ca)lit=0xffffde;
+      if(rgb===0x507883)lit=0x839a98;
+      if(rgb===0x668b91)lit=0xabad97;
+      if(rgb===0x60898d)lit=0x849d98;
+    }
+    if(rgb===0xbe554a||rgb===0xc95848)lit=braking?0xff6243:lightsOn?0xf55041:0;
+    if(!bus&&Number.isInteger(dir)&&d[i+3]===255&&(signal||steer||damage||braking||lightsOn)){
+      const x=((i/4)%cell.w+cell.x-112+.5)*sign,y=Math.floor(i/(4*cell.w))+cell.y-88+.5;
+      const offset=x-len,side=offset*(front?1:-1)*sign>0?1:2;
+      // The two lamps occupy the outer corners of the visible end face.
+      // Some original lens pixels are only one dot wide at this angle.
+      const lens=Math.abs(Math.abs(offset)-5.5)<=2&&Math.abs(y+x/2-len+(car?6:8))<=1.35;
+      if(lens){
+        if(signal&side)lit=0xffbb2c;
+        else if(front&&lightsOn)lit=0xffffde;
+        else if(!front&&(braking||lightsOn))lit=braking?0xff6243:0xf55041;
+      }
+      // The atlas has 22.5° turns. During the smaller kerb adjustment only
+      // turn the front tyre, avoiding a sudden sideways jump of the body.
+      if(steer&&rgb===0xa2a5a1&&x*(front?1:-1)>-7&&((x+y*2)*steer*sign)%4<1)ink=0x526067;
+      if(damage){
+        const hitEnd=(damage===1)===front,edge=hitEnd?x:-x;
+        // Creases and a broken lens stay on the struck end of the same car.
+        if(hitEnd&&side===1&&(lens||rgb===0xfaeabe||rgb===0xbe554a)){
+          ink=0x4a4644;lit=0;
+        }else if(body&&edge>len-8){
+          // Fold the bonnet along an uneven ridge traced across the panel.
+          const inset=len-edge/2-(hitEnd?y+9:-y-9),v=Math.round(edge+inset-len);
+          const fold=v<-5?1:v<-2?2:v<0?4:v<2?3:v<5?6:v<7?4:2;
+          if(Math.abs(inset-fold)<.85)ink=0x3d4350;
+          else if(inset>fold&&inset<fold+1.7)ink=0xb6bdc0;
+          else if(edge>len+3&&(!hitEnd||v>4))ink=0x636677;
+        }
+      }
+    }
+    d[i]=lit?lit>>16:(ink>>16)*(1-f)+22*f;
+    d[i+1]=lit?(lit>>8)&255:((ink>>8)&255)*(1-f)+32*f;
+    d[i+2]=lit?lit&255:(ink&255)*(1-f)+74*f;
   }
-  ctx.putImageData(im,0,0);shadedVehicles.set(frame,c);return c;
+  g.putImageData(im,cell.x,cell.y);
+  // Bound the number of full-size canvases retained on mobile.
+  if(shadedVehicles.size>=96)shadedVehicles.delete(shadedVehicles.keys().next().value);
+  shadedVehicles.set(key,c);
+  return c;
 }
 const directions = [[1,0],[0,1],[-1,0],[0,-1]];
 const stopInterval = 600;
@@ -11921,6 +12404,15 @@ function cityFrontages(buildings,stops){
  for(const {i,j,t} of buildings){
   if(!roadRequired(t.id)||isStop(t.id)||isDriveShop(t.id)||parkSpec(t.id))continue;
   const [w,h]=fpOf(t.id,t.turned),turn=Number(t.turned||0)%4;
+  if(t.id==='house'&&t.playerHome){
+   const gate=playerHouseSprite(turn,t.playerHome).entrances[0].gate;
+   const [dx,dy]=directions[(1+turn)%4],u=gate/16;
+   const [x,y]=[[u,1],[0,u],[1-u,0],[1,1-u]][turn];
+   const rx=i+Math.floor(x+dx*.01),ry=j+Math.floor(y+dy*.01);
+   if(isRoad(rx,ry)&&tileAt(rx,ry).roadStyle!=='roundabout')
+    frontages.push({x:i+x,y:j+y,dx,dy,kind:'path',halfWidth:1.25/16,roadStyle:tileAt(rx,ry).roadStyle});
+   continue;
+  }
   if(ports[t.id]){
    const [width,depth]=fpOf(t.id,0);
    for(const port of ports[t.id]){
@@ -12395,24 +12887,25 @@ function approachPermitted(map,next,car,dir,seconds){
  }
  return true;
 }
-function updateCars(dt,seconds){
+function updateCars(dt,seconds,blocks=[],patrol){
   const map=streetMap(),target=Math.min(12,Math.max(map.parkingDemo?3:0,Math.ceil(S.pop/5)));
   nextCar-=dt;
   if(!map.parkingDemo && traffic.length<target && nextCar<=0 && map.starts.length){
     nextCar=2+Math.random()*3;
-    const r=map.starts[Math.floor(Math.random()*map.starts.length)];
+    const trip=patrol?.trip();
+    const r=trip?.road||map.starts[Math.floor(Math.random()*map.starts.length)];
     const end=r.arms.length===1;
-    const direction=r.arms[Math.floor(Math.random()*r.arms.length)];
+    const direction=trip?.dir??r.arms[Math.floor(Math.random()*r.arms.length)];
     // Terminal streets can start a trip, even on a small four-spoke intersection.
-    const seg=end?carSegment(r,direction,direction):nextSegment(r,(direction+2)%4);
+    const seg=end||trip?carSegment(r,direction,direction):nextSegment(r,(direction+2)%4);
     if(seg){
       const fraction=end ? .5 : 0,p=seg.point(fraction);
-      if(!traffic.concat(buses).some(v=>Math.hypot(p.x-v.x,p.y-v.y)<(v.half||.32)+.55))
+      if((!patrol||patrol.canStart(p))&&!traffic.concat(buses,blocks).some(v=>Math.hypot(p.x-v.x,p.y-v.y)<(v.half||.32)+.55))
         traffic.push({...p,seg,travel:seg.length*fraction,speed:0,cruise:.63+Math.random()*.13,half:.36,
-          frames:16,base:16*Math.floor(Math.random()*4),alpha:end?0:1});
+          frames:16,base:16*Math.floor(Math.random()*4),finish:Math.floor(Math.random()*4),alpha:end?0:1});
     }
   }
-  const vehicles=traffic.concat(buses);
+  const vehicles=traffic.concat(buses,blocks);
   for(let n=traffic.length-1;n>=0;n--){
     const car=traffic[n];
     if(car.gateTail&&Math.hypot(car.x-car.gateTail.x,car.y-car.gateTail.y)>.45){car.gateTail.open=Math.max(0,car.gateTail.open-dt*1.5);if(!car.gateTail.open)delete car.gateTail;}
@@ -12475,6 +12968,7 @@ function updateCars(dt,seconds){
       if(ahead>0 && Math.abs(x*fy-y*fx)<.25 && Math.cos(other.angle-car.angle)>.45)
         room=Math.min(room,Math.max(0,ahead-car.half-other.half-.07));
     }
+    if(patrol)room=Math.min(room,patrol.room(car));
     const desired=Math.min(car.cruise,Math.sqrt(2*1.5*room));
     car.speed+=Math.max(-1.5*dt,Math.min(.9*dt,desired-car.speed));
     const advance=Math.min(room,Math.max(0,car.speed)*dt);
@@ -12500,6 +12994,7 @@ function updateCars(dt,seconds){
       car.travel-=s.length;car.seg=seg;car.committed=null;
     }
     Object.assign(car,carPosition(car));
+    patrol?.position(car);
   }
 }
 function drawParkedApproach(v){
@@ -12518,20 +13013,59 @@ function drawParkedApproach(v){
  }
  c.setTransform(original);drawVehicle(v);c.restore();
 }
+function drawCarImpact(c,v,pose){
+  const age=pose.age,z=V.z;
+  const hood=pose.nose/32;
+  const at=P(v.x+hood*Math.cos(v.angle),v.y+hood*Math.sin(v.angle));
+  const px=(x,y,w,h,colour)=>{
+    c.fillStyle=colour;
+    c.fillRect(Math.round(at.x+x*z),Math.round(at.y+y*z),Math.max(1,Math.round(w*z)),Math.max(1,Math.round(h*z)));
+  };
+  if(!reducedMotion.matches&&age<.37){
+    const t=age/.37;
+    for(const d of [-1,1])for(let i=0;i<3;i++){
+      const x=d*(1+Math.round(t*(4+i*3))),y=-5-Math.round((10+i*4)*t-11*t*t);
+      px(x,y,2,1,i===1?'#FFF7CF':'#F2C566');
+    }
+  }
+  if(age<.25)return;
+  const base=c.globalAlpha;
+  for(let i=0;i<4;i++){
+    const t=((reducedMotion.matches?.19:age*.58)+i*.25)%1;
+    const r=1+Math.floor(3*t),x=Math.round(Math.sin(t*7)*2+4*t),y=-7-Math.round(t*16);
+    c.globalAlpha=base*(1-t)*.83;
+    px(x-r,y-r+1,2*r+1,2*r-1,'#B1BBC2');
+    px(x-r+1,y-r,2*r-1,r+1,'#EFF1EB');
+  }
+  c.globalAlpha=base;
+}
 function drawVehicle(v){
+  if(!streetArt.naturalWidth)return;
   const c=V.ctx,p=P(v.x,v.y),frames=v.frames;
   const padX=56*V.z+4,padY=44*V.z+4;
   if(p.x < -padX||p.x>W+padX||p.y < -padY||p.y>H+padY)return;
   const index=(Math.round((v.angle+ROT*Math.PI/2)*frames/(2*Math.PI))%frames+frames)%frames;
-  c.save();c.globalAlpha*=v.alpha;
-  if(v.frames===16){
-    c.fillStyle='rgba(26,33,37,.15)';c.beginPath();
-    c.ellipse(p.x+V.z,p.y+.6*V.z,7.8*V.z,3.3*V.z,0,0,2*Math.PI);c.fill();
+  c.save();c.globalAlpha*=v.alpha;c.imageSmoothingEnabled=false;
+  const patrol=incidentDirector.patrol();
+  const motion=v.motion||(patrol?.driver===v?patrol.driverMotion():null);
+  const pose=motion&&reducedMotion.matches?{...motion,signal:motion.lamps,steer:0}:motion;
+  const brake=pose?.braking??(v.speed<.12&&!v.parking);
+  const frame=v.base+index,body=vehicleFrame(frame,Math.round(DARK*20),brake,v.finish,pose);
+  const {x,y,w,h}=streetCell(frame),scale=V.z/2;
+  if(lightsOn&&!pose?.damage){
+    // Pixel-stepped spill behind the sprite, leaving the atlas itself intact.
+    const angle=index*2*Math.PI/frames,dx=Math.cos(angle)-Math.sin(angle),dy=Math.cos(angle)+Math.sin(angle);
+    const len=frame<64?BBIncidents.carLengths[v.base/16]:frame>=80?25:frame<68?46:93;
+    const z=V.z,size=Math.ceil(3*z);
+    for(const side of [-3,3])for(let i=0;i<5;i++){
+      const u=i===0?-len/2-1:len/2+2*i-1;
+      if(i===0&&!brake)continue;
+      c.fillStyle=i===0?'rgba(255,57,34,.16)':'rgba(255,222,159,'+(.25-.05*i)+')';
+      c.fillRect(Math.round(p.x+(u*dx+side*dy)*z-size/2),Math.round(p.y+(u*dy-side*dx)*z/2-z),size,Math.ceil(2*z));
+    }
   }
-  const frame=v.base+index,stage=Math.round(DARK*20),scale=V.z/2;
-  if((stage||lightsOn)&&streetArt.naturalWidth){
-    blitWorld(c,vehicleFrame(frame,stage),0,0,224,144,p.x-112*scale,p.y-88*scale,224*scale,144*scale);
-  }else stampStreetFrame(c,frame,p.x,p.y,scale);
+  blitWorld(c,body,x,y,w,h,p.x+(x-112)*scale,p.y+(y-88)*scale,w*scale,h*scale);
+  if(pose?.damage===1)drawCarImpact(c,v,pose);
   c.restore();
 }
 document.addEventListener('visibilitychange',()=>{serviceClock=null;});
@@ -12577,7 +13111,7 @@ const scaledArt=new WeakMap();
 // The pre-scaled copy of an art cell, or null where it is drawn directly.
 function scaledWorldArt(c,src,sx,sy,sw,sh,dw,dh){
   const k=worldScale;
-  if(c!==lowCtx||!k||zoomAnim||pinchC||(src instanceof HTMLImageElement&&!src.complete))return null;
+  if(c!==lowCtx||!k||zoomAnim||pinchC||patrolView?.moving||(src instanceof HTMLImageElement&&!src.complete))return null;
   const w=Math.round(dw*k),h=Math.round(dh*k);
   // Close zooms make big models; drawing those directly saves the memory.
   if(w<1||h<1||w*h>480000)return null;
@@ -12879,7 +13413,7 @@ function drawGroundLayer(network,lw,lh,replace=false){
   let scale=c?V.z/c.zoom:1;
   let x=c?V.cx-(c.x+margin)*scale:0,y=c?V.cy-(c.y+margin)*scale:0;
   // Scale around the map origin. Repaint at rest and when road detail changes.
-  const reuseZoom=scale===1||((pinchC||zoomAnim)&&scale>=.85&&scale<=1.2&&(c.zoom>1)===(V.z>1));
+  const reuseZoom=scale===1||((pinchC||zoomAnim||patrolView?.moving)&&scale>=.85&&scale<=1.2&&(c.zoom>1)===(V.z>1));
   const stale=!c||c.network!==network||c.island!==ISL||!reuseZoom||c.rotation!==ROT||
      c.shade!==shade||c.nightShallows!==(DARK>.5)||c.grid!==grid||c.pixel!==PX||
      groundCanvas.width!==width||groundCanvas.height!==height;
@@ -13025,7 +13559,7 @@ function render() {
   if (remodelDemo && DEFS.gym.fx === 2) {
     poly([P(25,24),P(26,24),P(26,25),P(25,25)],'rgba(255,206,68,.36)','#ffdb59',2);
   }
-  if (sel) poly(diamond(sel.i, sel.j), 'rgba(255,255,255,.25)', '#FFFFFF', 3);
+  if (sel&&!livePaint) poly(diamond(sel.i, sel.j), 'rgba(255,255,255,.25)', '#FFFFFF', 3);
   if(placing?.action==='choose'){
     const {i,j}=placing.source,[w,h]=fpOf(placing.id,placing.turned,placing.object?.compactHall);
     poly([P(i,j),P(i+w,j),P(i+w,j+h),P(i,j+h)],'rgba(255,215,105,.24)','#FFD23F',2);
@@ -13074,11 +13608,17 @@ function render() {
       depth=vdepth(r.i+w/2,r.j+h/2)+(w+h-2)*.5+(visible?.06:-.06);}
     objs.push({vehicle,d:depth});
   }
+  incidentObjects(objs);
+  const self=visitor.actor();
+  if(self&&!livePaint&&V.z>=.52&&self.x>=left-1&&self.x<=right+1&&self.y>=top-1&&self.y<=bottom+1){
+    const at=self.depthAt||self;objs.push({walker:self,d:vdepth(at.x,at.y)+.018});
+  }
   if(walkersReadable())for(const walker of walkers)if(walker.x>=left-1&&walker.x<=right+1&&walker.y>=top-1&&walker.y<=bottom+1){const at=walker.depthAt||walker;objs.push({walker,d:vdepth(at.x,at.y)+.015});}
   if (placing && placing.ghost && placing.id !== 'road') {
     const { i, j } = placing.ghost, [fx, fy] = fpOf(placing.id,placing.turned);
     objs.push({ d: vdepth(i + fx / 2, j + fy / 2) + (fx + fy - 2) * .5, i, j, ghost: placing.id, valid: ghostFits });
   }
+  if(livePaint?.temporary)objs.push(...buildingSlices(livePaint.i,livePaint.j,livePaint.tile));
   const scenery=staticScenery(network,left,right,top,bottom);
   for(const a of wildlife)if(a.x>=left&&a.x<=right+1&&a.y>=top&&a.y<=bottom+1&&nativeWalkable(Math.floor(a.x),Math.floor(a.y)))objs.push({animal:a,d:vdepth(a.x,a.y)+.01});
   objs.sort((a, b) => a.d - b.d);
@@ -13086,7 +13626,8 @@ function render() {
   while(staticIndex<scenery.length||dynamicIndex<objs.length){
     const fixed=scenery[staticIndex],moving=objs[dynamicIndex];
     // At equal depth, props precede traffic, then plants, then wildlife.
-    if(!moving||(fixed&&(fixed.d<moving.d||(fixed.d===moving.d&&(!fixed.native||moving.animal))))){
+    const depth=moving?.lotDepth??moving?.d;
+    if(!moving||(fixed&&(fixed.d<depth||(fixed.d===depth&&(!fixed.native||moving.animal))))){
       // Strips of one building with nothing drawn between them share a draw.
       // A strip can also join an earlier draw of its building when nothing
       // drawn since then reaches its screen columns, so a car or person
@@ -13108,18 +13649,45 @@ function render() {
   hulls = [];
   // X-ray: buildings drawn in front of the selected one turn see-through
   // where they overlap it, so a water tower behind a power plant shows.
-  const selTile=sel&&!placing&&!pickingMove?tileAt(sel.i,sel.j):null;
+  const selTile=livePaint?.tile||(sel&&!placing&&!pickingMove?tileAt(sel.i,sel.j):null);
   let selBox=null;
+  // Follow the officer and the driver even on opposite sides of a tower.
+  // Project each subject separately so the rest of the block stays opaque.
+  const watched=patrolCam&&!sel&&!placing&&!livePaint&&incidentDirector.patrol();
+  const watchPoints=watched?[...watched.actors,watched.driver]
+    .filter(v=>v&&v.kind!=='shrub'&&v.alpha>.01)
+    .map(v=>({...P(v.x,v.y),d:Math.max(vdepth(v.x,v.y),v.roadAt?vdepth(v.roadAt.x,v.roadAt.y):-Infinity),radius:v.kind==='person'?5:13})):null;
+  // A faded foreground facade must never tint the marked car, hands or
+  // screen. Composite the followed street group once, preserving the sort
+  // order of passing vehicles and people within the group.
+  const foreground=watched?[]:null;
+  const tracking=self&&visitor.following()&&!sel&&!livePaint&&!placing&&self.alpha>.01;
   const drawnBuildings=new Set();
   const visibleCats=[];
   const signalSeconds=performance.now()/1000;
   ordered.forEach(o => {
+    if(foreground){
+      const v=o.vehicle;
+      if(o.incident||(v&&!v.parking&&!v.visit&&!v.gateTail&&
+        (v===watched.driver||watched.actors.some(a=>a.kind==='police'&&Math.abs(a.x-v.x)+Math.abs(a.y-v.y)<1.65)))){
+        foreground.push(o);
+        return;
+      }
+    }
     if(o.native){drawNativePlot(o.native);return;}
     if(o.animal){drawNativeAnimal(o.animal);return;}
     if(o.lamp){drawStreetLamp(o.lamp,false,strength);return;}
     if(o.vehicle){if(o.vehicle.parking?.p||o.vehicle.gateTail?.p)drawParkedApproach(o.vehicle);else drawVehicle(o.vehicle);
       const p=o.vehicle.parking?.p||o.vehicle.gateTail?.p;if(p)drawParkingGate(p.i,p.j,p.t,o.vehicle);return;}
-    if(o.walker){drawWalker(o.walker);return;}
+    if(o.walker){
+      drawWalker(o.walker);
+      if(tracking&&o.walker===self){
+        const pos=P(self.x,self.y),z=V.z;
+        selBox={x:pos.x-4*z,y:pos.y-18*z,w:8*z,h:18*z};
+      }
+      return;
+    }
+    if(o.incident){drawIncident(o.incident);return;}
     if(o.signal){drawJunctionSignal(o,signalSeconds);return;}
     if (o.ghost) { V.ctx.save(); V.ctx.globalAlpha = o.valid ? .72 : .36; drawBuilding(o.i, o.j, o.ghost,placing.turned,null); V.ctx.restore(); return; }
     if(placing?.object===o.t && ghostFits)return;
@@ -13136,8 +13704,15 @@ function render() {
       if(x+r < -4||x-r>W+4||y+r < -4||y-r>H+4)return;
     }
     const clipped=o.slices&&o.slices.length<o.slices[0].n;
-    const xray=!!(selBox&&sb&&o.t!==selTile&&sb.x<selBox.x+selBox.w&&sb.x+sb.w>selBox.x&&sb.y<selBox.y+selBox.h&&sb.y+sb.h>selBox.y);
-    const alpha=fadedBuildings()?.22:xray?.3:1;
+    // Sprite canvases include empty padding. Check the projected lot width
+    // before fading a building in front of the person we are following.
+    const covers=!tracking||!selBox||Math.abs(centre.x-selBox.x-selBox.w/2)<(16*(bw+bh)+1)*V.z;
+    const xray=!!(covers&&selBox&&sb&&o.t!==selTile&&sb.x<selBox.x+selBox.w&&sb.x+sb.w>selBox.x&&sb.y<selBox.y+selBox.h&&sb.y+sb.h>selBox.y);
+    const overPatrol=watchPoints&&sb&&watchPoints.some(p=>
+      Math.abs(centre.x-p.x)<(16*(bw+bh)+p.radius)*V.z&&
+      centre.y+8*(bw+bh)*V.z>p.y&&sb.y<p.y+3*V.z&&sb.y+sb.h>p.y-17*V.z&&
+      buildingTopDepth(o.t.id,o.i,o.j,bw,bh)>p.d);
+    const alpha=overPatrol?.13:fadedBuildings()?.22:xray?.3:1;
     if(clipped&&alpha===1&&blitBuildingColumns(o,sb)){}
     else{
     if(clipped)clipBuildingSlices(V.ctx,o.slices);
@@ -13162,6 +13737,16 @@ function render() {
     if (sb) hulls.push({ i: o.i, j: o.j, x0: sb.x, x1: sb.x + sb.w, y0: sb.y, y1: sb.groundY, box:sb, multi: true });
     else { const hgt = (d.h || 16) * hFac(o.t) * V.z; const dm = diamond(o.i, o.j); const xs = dm.map(q => q.x), ys = dm.map(q => q.y); hulls.push({ i: o.i, j: o.j, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys) - hgt, y1: Math.max(...ys) }); }
   });
+  if(foreground)for(const o of foreground){
+    if(o.incident)drawIncident(o.incident);
+    else drawVehicle(o.vehicle);
+  }
+  if(incidentDirector.current()?.kind==='fire')drawHose();
+  // Keep foreground X-ray silhouettes from tinting the selected paint.
+  if(livePaint&&selBox){
+    const {i,j,tile}=livePaint;
+    drawBuilding(i,j,tile.id,tile.turned,tile,selBox);
+  }
   visibleCats.sort((a,b)=>a.foot-b.foot);
   for(const cat of visibleCats){
     ResidentialCats.draw(V.ctx,cat.box,cat.pose,lightsOn,V.z,(c,x,y,w,h)=>{
@@ -13176,12 +13761,12 @@ function render() {
   if(placing?.ghost){
     const {id,turned,ghost:{i,j}}=placing;
     drawRoadAccessGuide(i,j,id,turned);
-  }else if(!placing&&sel){
+  }else if(!placing&&sel&&!livePaint){
     const t=tileAt(sel.i,sel.j);
     if(t&&DEFS[t.id]&&t.id!=='road'&&roadRequired(t.id))drawRoadAccessGuide(sel.i,sel.j,t.id,t.turned);
   }
   drawTutArrow();
-  badgeHits = []; const tnow = now(); const hideBadges = !!placing||pickingMove||fadedBuildings();
+  badgeHits = []; const tnow = now(); const hideBadges = !!livePaint||!!placing||pickingMove||fadedBuildings();
   // Skip buildings far off screen before any projection work: a massive city
   // has thousands. The margin covers the tallest tower's badge.
   const badgeLeft=left-8,badgeRight=right+8,badgeTop=top-8,badgeBottom=bottom+8;
@@ -13968,18 +14553,111 @@ function refreshPanelMarkup(panel, html) {
 const card = $('#card');
 let cardKey = '', demoArm = false;
 const towerMurals=['Outback roo','Coastal dolphin','Bush wombat','Blue mountains','Ocean swell','Plain grey'];
+const homeSprites=new Map();
+function playerHouseSprite(turn,value){
+ const paint=BBPlace.materials(value);
+ const key=[turn,paint.style,paint.wall,paint.roof,paint.trim].join('/');
+ if(!homeSprites.has(key)){
+  if(homeSprites.size>=20)homeSprites.delete(homeSprites.keys().next().value);
+  homeSprites.set(key,SPRK.render('player-home-'+turn,false,false,k=>{k.playerPaint=paint;}));
+ }
+ return homeSprites.get(key);
+}
+function paintButton(title,label){
+ return '<button class="mp-entry pixel-btn pb" data-paint><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h16v8H2zm17 3h3v9h-9v6H9v-9h10z"/></svg><span>'+title+'</span>'+label+' <strong>›</strong></button>';
+}
 function towerPaintMenu(t,i,j){
  const current=t.towerPaint??Math.abs(i+2*j)%3;
- return '<label class="row">Paint <select class="pixel-btn pb sm" data-tower-paint aria-label="Water tower mural">'+[5,0,1,2,3,4].map(n=>'<option value="'+n+'"'+(n===current?' selected':'')+'>'+towerMurals[n]+'</option>').join('')+'</select></label>';
+ return paintButton('Paint',towerMurals[current]||towerMurals[5]);
 }
-card.addEventListener('change',event=>{
- const picker=event.target;
- if(!picker.matches('[data-tower-paint]')||!sel)return;
- const tile=tileAt(sel.i,sel.j),paint=Number(picker.value);
- if(tile?.id!=='wtower'||!Number.isInteger(paint)||!towerMurals[paint])return;
- tile.towerPaint=paint;changed();save();renderCard(true);
+function myHome(){
+ return S.tiles.find(t=>t?.id==='house'&&t.playerHome)||
+  S.storedBuildings?.find(e=>e.building?.id==='house'&&e.building.playerHome)?.building;
+}
+// Preview only in the renderer. Autosaves always read the original tiles.
+let livePaint=null;
+function framePaint(){
+ if(!livePaint)return;
+ const {i,j,tile,panel}=livePaint;
+ const box=panel.getBoundingClientRect();
+ const side=matchMedia('(max-height:520px) and (orientation:landscape)').matches;
+ const right=side?box.left:W, bottom=side?H:box.top;
+ const sb=spriteBox(i,j,tile.id,tile.turned,tile);
+ V.z=Math.min(maxZoom,right*.76*V.z/sb.w,bottom*.75*V.z/sb.h);
+ centerOn(i+.5,j+.5);
+ const placed=spriteBox(i,j,tile.id,tile.turned,tile);
+ V.cx+=right/2-placed.x-placed.w/2;
+ V.cy+=bottom/2-placed.y-placed.h/2;
+ queueCityFrame();
+}
+function cityPaint(target,at,editor){
+ const location=at>=0?{i:at%N,j:Math.floor(at/N)}:suggestTile('house');
+ if(!location){toast('Choose a Modern House or leave a free plot beside a road.');return;}
+ const settings=sheet==='settings',trigger=menuSheetTrigger;
+ if(settings){menuSheetTrigger=null;closeSheet();}
+ const old={focus:screenToWorld(W/2,mapCenterY),z:V.z,turn:ROT,transparency};
+ clearTimeout(wheelSnapT);zoomAnim=camAnim=null;transparency=false;
+ document.body.classList.add('painting-city');
+ const tile=target||{id:'house'};
+ // Start on the front facade, then let the player turn the whole map.
+ if(tile.id==='house')ROT=(4-Number(tile.turned||0))%4;
+ livePaint={...location,tile,temporary:at<0};
+ BBPlace.paint({...editor,
+  preview(panel,draft){
+   livePaint.panel=panel;
+   livePaint.visual=tile.id==='house'?{id:'house',playerHome:draft}:{id:'wtower',towerPaint:draft.paint};
+   framePaint();
+  },
+  rotate(){ROT=(ROT+1)%4;framePaint();},
+  finish(){
+   livePaint=null;document.body.classList.remove('painting-city');
+   ROT=old.turn;V.z=old.z;transparency=old.transparency;centerOn(old.focus.x,old.focus.y);
+   hulls=[];badgeHits=[];queueCityFrame();
+   if(settings){menuSheetTrigger=trigger;openSheet('settings');sheetBody.querySelector('[data-my-home]')?.focus();}
+   else renderCard(true);
+  }
+ });
+}
+function editPlace(tile=null){
+ if(livePaint)return;
+ const city=S,previous=myHome(),tower=tile?.id==='wtower';
+ const target=tile||previous||S.tiles.find(t=>t?.id==='house'),at=target?S.tiles.indexOf(target):-1;
+ const current=()=>S===city&&(at<0?myHome()===previous:S.tiles[at]===target);
+ function refresh(){
+  if(!tower){
+   walkingGraph=null;streetNetwork=null;
+   for(const w of walkers)if(w.path.some(p=>p.door&&[target,previous].includes(tileAt(Math.floor(p.x),Math.floor(p.y)))))w.retire=true;
+  }
+  changed();save();renderCard(true);
+  if(sheet==='settings')renderSheet(true);
+ }
+ if(tower){
+  cityPaint(target,at,{kind:'tower',murals:towerMurals,value:{paint:target.towerPaint??Math.abs(at%N+2*Math.floor(at/N))%3},
+   commit:v=>{if(current()){target.towerPaint=v.paint;refresh();}}});
+  return;
+ }
+ const transfer=previous&&previous!==target;
+ cityPaint(target,at,{kind:'home',value:previous?.playerHome||S.homeDesign,
+  action:!target?'Save design':transfer?'Move home here':previous?'Save':'Make my home',
+  note:!target?'Preview only · Tap a Modern House to use this design.':
+   transfer?'Your previous home will return to its Modern House design.':
+   at<0?'This home is in storage. Place it from your bag.':'',
+  remove:previous&&previous===target?()=>{if(current()){delete target.playerHome;refresh();}}:null,
+  commit:v=>{
+   if(!current())return;
+   S.homeDesign=v;
+   if(transfer)delete previous.playerHome;
+   if(target)target.playerHome=v;
+   refresh();
+  }});
+}
+card.addEventListener('click',event=>{
+ if(!sel||!event.target.closest('[data-paint]'))return;
+ const tile=tileAt(sel.i,sel.j);
+ if(tile?.id==='house'||tile?.id==='wtower')editPlace(tile);
 });
-function select(i, j) { cityNeedsOpen=false;managingProperty=false; if (i === null || i === undefined) { sel = null; demoArm = false; renderCard(true); return; } { const a = anchorOf(i, j); i = a.i; j = a.j; } { } sel = { i, j }; demoArm = false; renderCard(true); }
+let walkStartPrompt=null;
+function select(i, j) { walkStartPrompt=null;cityNeedsOpen=false;managingProperty=false; if (i === null || i === undefined) { sel = null; demoArm = false; renderCard(true); return; } { const a = anchorOf(i, j); i = a.i; j = a.j; } { } sel = { i, j }; demoArm = false; renderCard(true); }
 function cardState() {
   if(pickingMove)return 'pickMove';
   if (placing) return 'place|' + (placing.run?.planned.size??'')+'|'+!!placing.run?.blocked+'|'+(placing.end?.direction??'')+'|'+(placing.action||'build') + '|' + !!placing.source + '|' + (Number(placing.turned)||0) + '|' + placing.id + '|' + (placing.ghost ? placing.ghost.i + ',' + placing.ghost.j : '') + '|' + (S.cash >= (placing.fromItem ? 0 : costOf(placing.id))) + '|' + (placing.fromItem ? S.items[placing.id] : '');
@@ -14059,6 +14737,7 @@ function renderCard(force) {
         html=businessPanel(b);
       } else if (d.type === 'home') {
         html=homePanel(b);
+        if(!managingProperty&&t.id==='house')html+=paintButton(t.playerHome?'Paint & design':'Make my home',t.playerHome?'My home':'');
       } else if (d.type === 'ind') {
         html = head(d.name, `Level ${lvlOf(t)} · pays ${fmt(d.rate * upMul(t) * 60)} in rates a minute while staffed`) + statusTags(b) + `<p class="note" id="liveStock"></p><div class="row"><button class="pixel-btn pb" data-act="ind">Collect</button></div>` + upRow(t, d) + `<div class="row">${demoBtn()}</div>`;
       } else if (d.type === 'util') {
@@ -14086,6 +14765,19 @@ function renderCard(force) {
         '<div class="row"><button class="pixel-btn pb sm" data-act="buildRoundaboutHere">Build 3×3 roundabout</button></div>'+
         `<div class="row"><button class="pixel-btn pb red" data-act="demolish">${demoArm?'Confirm removal':'Remove '+(mini?'roundabout':'road')}</button></div>`;
     }
+  }
+  if(sel&&!cityNeedsOpen&&!placing&&!pickingMove&&!managingProperty){
+    const t=tileAt(sel.i,sel.j),road=t?.id==='road'&&t.roadStyle!=='roundabout';
+    if(road||BBPeople.visitable(DEFS[t?.id])){
+      const label=road?'Walk here':t.playerHome?'Go home':'Visit';
+      const button='<button class="pixel-btn pb sm" data-act="visitPlace">'+label+'</button>';
+      html=html.replace('<button class="pixel-btn pb red sq x pixel-close"',button+'<button class="pixel-btn pb red sq x pixel-close"');
+    }
+  }
+  if(walkStartPrompt&&sel&&tileAt(sel.i,sel.j)===walkStartPrompt&&!placing&&!cityNeedsOpen&&!pickingMove){
+    const label=walkStartPrompt.id==='road'?'Walk here':placeName(walkStartPrompt);
+    html=head(label,'This block is on a separate footpath. Start a new walk nearby?')+
+      '<div class="row"><button class="pixel-btn pb secondary" data-act="cancelWalk">Cancel</button><button class="pixel-btn pb green" data-act="startNearby">Start nearby</button></div>';
   }
   if (force && !placing) card.innerHTML = html;
   else refreshPanelMarkup(card, html);
@@ -14175,6 +14867,8 @@ function liveCard() {
 }
 card.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act;
+  if(a==='cancelWalk'){walkStartPrompt=null;renderCard(true);return;}
+  if(a==='visitPlace'||a==='startNearby'){visitPlace(a==='startNearby');return;}
   if(a==='buildUtilities'){
     buildTab='util';buildTarget=null;openSheet('build');return;
   }
@@ -14264,11 +14958,17 @@ function openSheet(name) { if(starterLocked()&&name!=='settings'){starterGate();
 let menuSheetTrigger=null;
 function openMenuSettings(section,trigger){
   menuSheetTrigger=trigger;cityMenu.hidden=true;openSheet('settings');
+  if(section==='character'){
+    sheetBody.scrollTop=0;
+    sheetBody.querySelector('[data-profile-portrait]').focus({preventScroll:true});
+    editResident();
+    return;
+  }
   const control=section==='account'?sheetBody.querySelector('[data-act="saveCityNow"]'):sheetBody.querySelector('[data-act="sound"]');
   control?.focus({preventScroll:true});control?.closest('.sect')?.scrollIntoView({block:'start'});
 }
 function closeSheet() { const wasSettings=sheet==='settings'; pinkArm=false; snd('close'); document.body.classList.remove('sheet-open'); sheet = null; buildTarget = null; sheetEl.classList.remove('open'); scrim.classList.remove('open'); syncPageChrome(null); renderCard(true); queueCityFrame();
- if(menuSheetTrigger){cityMenu.hidden=false;menuSheetTrigger.focus();menuSheetTrigger=null;}
+ if(menuSheetTrigger){showMenuPortrait(S.resident);cityMenu.hidden=false;menuSheetTrigger.focus();menuSheetTrigger=null;}
  else if(wasSettings){$('#settingsBtn').focus({preventScroll:true});}
 }
 scrim.addEventListener('click', closeSheet);
@@ -14344,6 +15044,8 @@ function renderSheet(force) {
   const html = sheet === 'depot' ? k : sheet === 'bag' ? itemBagHTML() : sheet === 'build' ? buildHTML(owned) : sheet === 'settings' ? settingsHTML() : tasksHTML();
   if (!force && (sheet==='tasks' || sheet==='depot')) refreshPanelMarkup(sheetBody,html);
   else sheetBody.innerHTML = html;
+  const portrait=sheetBody.querySelector('[data-profile-portrait] canvas');
+  if(portrait)BBPlace.portrait(portrait,S.resident);
   const schedule=sheetBody.querySelector('[data-login-schedule]');
   if(showLoginSchedule&&schedule)schedule.open=true;
   if (sheet === 'build' || sheet === 'bag') drawPreviews();
@@ -14780,13 +15482,32 @@ function updateSettingsProfile(){
   const clock=sheetBody.querySelector('[data-profile-clock]');
   if(clock)setText(clock,cityClockFormat.format(Date.now()));
 }
+sheetBody.addEventListener('click',event=>{
+ if(event.target.closest('[data-my-home]'))editPlace();
+ if(event.target.closest('[data-find-me]')){findResident();return;}
+ if(event.target.closest('[data-resident],[data-profile-portrait]'))editResident();
+});
+function editResident(){
+ const city=S;
+ BBPlace.open({kind:'character',value:S.resident,commit:v=>{
+  if(S!==city)return;
+  S.resident=v;
+  showMenuPortrait(v);
+  save();if(sheet==='settings')renderSheet(true);
+ }});
+}
 function settingsHTML() {
   const login=namedPlay?localStorage.getItem(SAVE_KEY+':login-name'):null;
   const display=validName(login)?login:'Guest';
   let h=`<div class="sect settings-profile"><div class="settings-profile-header">
-    <div class="lvl" aria-label="City level"><span data-profile-level>${S.level}</span></div>
-    <h3>${display}</h3></div>
-    <dl>${profileBalances.map(([key,label])=>`<div><dt>${label}</dt><dd data-profile-balance="${key}">${fmt(S[key]||0)}</dd></div>`).join('')}</dl></div>`;
+    <button class="mp-portrait" type="button" aria-label="Customise your character" aria-haspopup="dialog" data-profile-portrait><canvas width="16" height="24" aria-hidden="true"></canvas></button>
+    <h3>${display}</h3>
+    <div class="lvl" aria-label="City level"><span data-profile-level>${S.level}</span></div></div>
+    <dl>${profileBalances.map(([key,label])=>`<div><dt>${label}</dt><dd data-profile-balance="${key}">${fmt(S[key]||0)}</dd></div>`).join('')}</dl></div>
+    <div class="sect"><h3>My Place</h3>
+    <button class="mp-entry" data-resident aria-haspopup="dialog"><span>${S.resident?'Edit character':'Create character'}</span><strong>›</strong></button>
+    <button class="mp-entry" data-find-me><span>Find me</span>On the map <strong>›</strong></button>
+    <button class="mp-entry" data-my-home><span>My home</span>Design &amp; paint <strong>›</strong></button></div>`;
   if(namedPlay){
     h+='<div class="sect"><h3>Save &amp; account</h3><p class="note">Autosaves online. All beta progress resets at launch.</p><p class="note">While you play, the beta admin can view your city and its activity to investigate bugs.</p><p class="note" id="cityLastSync">'+lastSyncLabel(SAVE_KEY)+'</p><button class="pixel-btn pb" data-act="mainMenu">Main menu</button> <button class="pixel-btn pb" data-act="saveCityNow">Save now</button> '+(emailAccountsAvailable?'<button class="pixel-btn pb sm" data-act="emailReset">Reset password</button>':'<p class="note">Password reset email is currently unavailable.</p>')+' <button class="pixel-btn pb sm" data-act="switchUsername">Switch account</button> <button class="pixel-btn pb sm" data-act="cityLogout">Log out</button></div>';
   }
@@ -14796,6 +15517,7 @@ function settingsHTML() {
   h+='<div class="sect"><h3>Game settings</h3>'+
     toggle('sound','Game sounds',S.sound!==false)+
     toggle('rewardSound','Reward sound effects',rewardSoundEnabled())+
+    toggle('streetEvents','City events',S.streetEvents!==false)+
     toggle('fps','FPS counter',showFPS)+
     (window.BBDiagnostics ? toggle('diagnostics','Share diagnostics',window.BBDiagnostics.enabled)+
       '<p class="note">Share error locations, FPS, load time and device type with Bit-Burbs Studio. Reports exclude account details and city data.</p>' : '')+
@@ -14822,7 +15544,7 @@ sheetEl.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act;
   if(a==='playerFeedback'){showFeedback();return;}
   if(a==='starterQuickGuide'){starterDialog('a quick rundown','<p>Build homes for workers, connect roads, and supply power and water. Use Restock to order stock with Council Funds or vouchers. Use Rush to finish deliveries early with Dosh.</p><p>Daily tasks, crates and the Lucky Wheel offer extra rewards. Need help? Open Settings → Feedback.</p>','close',async d=>{d.close();d.remove();});return;}
-  if(a==='mainMenu'){closeSheet();cityMenu.hidden=false;menuStatus.textContent='';launchCity.focus();return;}
+  if(a==='mainMenu'){closeSheet();showMenuPortrait(S.resident);cityMenu.hidden=false;menuStatus.textContent='';launchCity.focus();return;}
   if(a==='saveCityNow'&&namedPlay){void manualCitySave(toast);return;}
   if(a==='emailReset'&&namedPlay&&emailAccountsAvailable){
     void window.BBPlayerAccount.dialog({mode:'forgot',cityName:username,settings:true,passwordCodes:passwordCodesAvailable,open:openPlayerCity});return;
@@ -14865,6 +15587,11 @@ sheetEl.addEventListener('click', e => {
   }
   if (a === 'loc') { updateSky(true); askLocation(true); sheetKeyVal=''; renderSheet(true); return; }
   if (a === 'loginclaim') { const d=dayNum(); if (S.loginClaimDay!==d) { const day=Math.max(1,Math.min(7,((S.streak||1)-1)%7+1)); const label=grant(STREAK_REW[day-1]); S.loginClaimDay=d; snd('rare'); toast('Day '+day+' reward: '+label); changed(); renderSheet(true); } return; }
+  if(a==='streetEvents'){
+    S.streetEvents=S.streetEvents===false;
+    if(!S.streetEvents){stopPatrolCam();incidentDirector.reset();eventChip.hidden=true;announcedScene=null;}
+    changed();save();renderSheet(true);return;
+  }
   if(a==='sound'||a==='rewardSound'){
     if(a==='sound'){
       S.rewardSound=rewardSoundEnabled();
@@ -15250,7 +15977,111 @@ function sNoise(dur, o) {
 }
 const sBell = (f, at, v) => { sTone(f, .6, { vol: v || .08, at }); sTone(f * 2, .25, { vol: (v || .08) * .25, at }); };
 const sPad = (notes, dur, o) => { o = o || {}; notes.forEach(f => { sTone(f, dur, { vol: o.vol || .042, at: o.at || 0, att: o.att || .3, vib: 1.2 }); sTone(f * 1.004, dur, { vol: (o.vol || .042) * .6, at: o.at || 0, att: o.att || .3 }); }); };
+// Keep the siren phase continuous through each pitch change. Each point is
+// [time in seconds, frequency in Hz, gain] relative to the start of the cue.
+function streetSound(type){
+  // An ambient scene must never queue sounds for a later user gesture.
+  if(actx.state==='suspended'||actx.state==='interrupted')return;
+  const start=actx.currentTime+.005;
+  const speaker=[1,.3,.21,.085,.05];
+  function voice(points,partials=speaker,delay=0){
+    const at=start+delay, gain=actx.createGain();
+    let src,pitch;
+    if(partials){
+      src=actx.createOscillator();
+      src.setPeriodicWave(actx.createPeriodicWave(new Float32Array(partials.length+1),new Float32Array([0,...partials])));
+      pitch=src.frequency;
+      src.connect(gain);
+    }else{
+      src=actx.createBufferSource();src.buffer=ANB;src.loop=true;
+      const filter=actx.createBiquadFilter();filter.type='bandpass';filter.Q.value=.8;
+      pitch=filter.frequency;
+      src.connect(filter);filter.connect(gain);
+    }
+    pitch.setValueAtTime(points[0][1],at);
+    gain.gain.setValueAtTime(0,at);
+    for(let n=1;n<points.length;n++){
+      const [t,hz,v]=points[n];
+      pitch.linearRampToValueAtTime(hz,at+t);
+      gain.gain.linearRampToValueAtTime(v,at+t);
+    }
+    gain.connect(AM);
+    src.start(at);src.stop(at+points.at(-1)[0]+.005);
+  }
+  function siren(points){
+    voice(points);
+    // A single, softer reflection off the shops across the road.
+    voice(points.map(([t,hz,v])=>[t,hz,v*.15]),[1,.16],.072);
+  }
+  switch(type){
+    case 'police':
+      // Three quick yelps, the last one sweeping down as the car passes.
+      siren([[0,552,0],[.09,786,.023],[.20,1170,.029],[.24,1200,.026],
+        [.39,696,.032],[.45,582,.032],[.64,1220,.030],[.69,1240,.025],
+        [.87,630,.033],[.92,575,.031],[1.15,1160,.024],[1.2,1190,.021],
+        [1.47,702,.013],[1.7,521,0]]);
+      break;
+    case 'ambulance':
+      // Alternating high and low notes with a soft bend at each change.
+      siren([[0,738,0],[.09,805,.025],[.38,801,.027],[.405,597,.032],
+        [.81,595,.036],[.835,798,.03],[1.2,790,.025],[1.225,588,.032],
+        [1.54,578,.022],[1.8,565,0]]);
+      break;
+    case 'firetruck':
+      siren([[0,428,0],[.26,580,.023],[.85,984,.031],[1.13,1042,.025],
+        [1.46,934,.028],[1.94,604,.021],[2.3,425,0]]);
+      // Two short air horn blasts, each with a slightly staggered pair of reeds.
+      for(const delay of [.14,.46])for(const hz of [205,262])
+        voice([[0,hz*.9,0],[.027,hz,.022],[.115,hz,.018],[.207,hz*.96,0]],
+          [.65,1,.82,.32,.2,.16],delay+(hz===205?0:.016));
+      break;
+    case 'chirp':
+      voice([[0,452,0],[.042,703,.036],[.115,1222,.027],[.174,804,.032],[.27,487,0]]);
+      voice([[0,800,0],[.005,1450,.046],[.075,1000,0]],null,.246);
+      break;
+    case 'pullaway':
+      // Low engine note with upper harmonics for phone speakers. A brief
+      // dip before the second rise suggests a gear change.
+      voice([[0,68,0],[.15,82,.035],[.65,146,.052],[.77,114,.027],
+        [.96,129,.036],[1.25,155,.019],[1.53,149,0]],[1,.87,.65,.3,.23,.08,.09]);
+      voice([[0,218,0],[.18,335,.064],[.55,805,.058],[1.1,632,.04],[1.5,440,0]],null);
+      break;
+    case 'bump':
+      voice([[0,171,0],[.01,127,.063],[.12,75,.022],[.32,56,0]],[1,.72,.57,.22]);
+      voice([[0,1480,0],[.008,1010,.15],[.083,560,.06],[.27,308,0]],null);
+      voice([[0,1860,0],[.01,2020,.056],[.15,1350,0]],null,.095);
+      break;
+    case 'coast':
+      // Soft tyre noise and a decelerating motor as the patrol pulls in.
+      voice([[0,148,0],[.33,138,.017],[1.38,76,.027],[1.97,70,0]],[.8,.82,.46,.22]);
+      voice([[0,860,0],[.29,744,.037],[1.1,418,.05],[1.61,342,0]],null);
+      break;
+    case 'passby':
+      voice([[0,132,0],[.3,142,.018],[.55,124,.019],[1.11,111,0]],[.52,.9,.38,.24]);
+      voice([[0,545,0],[.36,850,.048],[.62,628,.029],[1.08,440,0]],null);
+      break;
+    case 'radar':
+      for(const delay of [0,.115])
+        voice([[0,1410,0],[.007,1410,.024],[.045,1410,.019],[.085,1396,0]],[1,.12],delay);
+      break;
+    case 'stow':
+      voice([[0,1450,0],[.052,915,.055],[.126,750,0]],null);
+      voice([[0,440,0],[.008,361,.043],[.044,153,.03],[.18,103,0]],[1,.49,.25],.092);
+      voice([[0,2300,0],[.004,1920,.075],[.064,1320,0]],null,.164);
+      break;
+  }
+}
 const SFX = {
+  police:()=>streetSound('police'),
+  ambulance:()=>streetSound('ambulance'),
+  firetruck:()=>streetSound('firetruck'),
+  chirp:()=>streetSound('chirp'),
+  pullaway:()=>streetSound('pullaway'),
+  bump:()=>streetSound('bump'),
+  coast:()=>streetSound('coast'),
+  passby:()=>streetSound('passby'),
+  radar:()=>streetSound('radar'),
+  stow:()=>streetSound('stow'),
   open: () => { sTone(659, .14, { vol: .035 }); sTone(988, .18, { vol: .025, at: .045 }); },
   close: () => { sTone(784, .12, { vol: .025, to: 587 }); },
   tap: () => { sTone(740, .055, { vol: .025, type: 'sine', to: 880 }); },
@@ -15283,6 +16114,7 @@ const SFX = {
   rare: () => { sPad([262, 330, 392, 494], 1.6); [784, 988, 1175, 988, 1319].forEach((f, k) => sBell(f, .2 + k * .12, .035)); },
   diamond: () => { sPad([233, 294, 349, 440], 2); [932, 1175, 1397, 1175, 1568, 1865].forEach((f, k) => sBell(f, .2 + k * .1, .028)); }
 };
+SFX.response = SFX.police;
 SFX.pop = SFX.tap;
 const rewardSounds=new Set(['coins','levelup','rare','win','big']);
 function rewardSoundEnabled(){return S.rewardSound??(S.sound!==false);}
@@ -16187,8 +17019,8 @@ $('#turnView').addEventListener('click',()=>{
 $('#eyeTool').addEventListener('click',()=>{
   transparency=!fadedBuildings();syncMapTools();
 });
-$('#zin').addEventListener('click', () => snapZoom(W / 2, mapCenterY, 1));
-$('#zout').addEventListener('click', () => snapZoom(W / 2, mapCenterY, -1));
+$('#zin').addEventListener('click', () => {stopPatrolCam();snapZoom(W / 2, mapCenterY, 1);});
+$('#zout').addEventListener('click', () => {stopPatrolCam();snapZoom(W / 2, mapCenterY, -1);});
 
 /* ================= loop ================= */
 let dirty = false, hudDirty = false;
@@ -16196,7 +17028,8 @@ function changed() { dirty = true; hudDirty=true; simulationDirty=true; }
 let last = performance.now(), uiAcc = 0, saveAcc = 0, skyAcc = 99;
 // Follow continuous footpaths from one doorway to another.
 let walkingGraph = null, walkingKerbs=null, nextWalkerIn = .3;
-let walkingDestinations=[];
+let walkingDestinations=[],walkingCity=null,walkingPlaces,walkingRoads;
+const incidentDirector=BBIncidents.create();
 // Live pedestrians use pavement routing and model/vehicle clearance checks.
 const WALKING_NPCS_ENABLED = true;
 const walkers = [];
@@ -16282,10 +17115,11 @@ function makeWalkingGraph() {
     return [-1,1].map(side=>node(i+.5+.44*(dx+side*dy),j+.5+.44*(dy-side*dx)));
   }
   for(let j=0;j<N;j++) for(let i=0;i<N;i++) {
-    if(!isRoad(i,j)) continue;
+    if(!isRoad(i,j)||tileAt(i,j)?.roadStyle==='roundabout') continue;
     for(const [dx,dy] of sides) {
       const [a,b]=corners(i,j,dx,dy);
       if(isRoad(i+dx,j+dy)) {
+        if(tileAt(i+dx,j+dy)?.roadStyle==='roundabout')continue;
         const [e,f]=corners(i+dx,j+dy,-dx,-dy);
         // A corner surrounded by four road tiles contains asphalt instead of kerb.
         if(!isRoad(i-dy,j+dx) || !isRoad(i+dx-dy,j+dy+dx)) link(a,f);
@@ -16296,52 +17130,27 @@ function makeWalkingGraph() {
       }
     }
   }
-  for(let j=0;j<N;j++) for(let i=0;i<N;i++) {
-    const tile=tileAt(i,j), d=tile && DEFS[tile.id];
-    if(!d || !['home','shop','svc','hall'].includes(d.type))continue;
-    const hallRotation=tile.id==='hall'?(Number(tile.turned)||0)%4:0;
-    const entrances=spriteOf(tile.id,hallRotation)?.entrances;
-    if(!entrances?.length)continue;
-    const [w,h]=fpOf(tile.id,tile.turned,tile.compactHall), L=i+.035,R=i+w-.035,T=j+.035,B=j+h-.035;
-    // Clockwise distance around this lot. Follow its boundary even if the road
-    // runs along the rear of the building.
-    const width=R-L,height=B-T,perimeter=2*(width+height);
-    const rim=[{x:L,y:T,s:0},{x:R,y:T,s:width},{x:R,y:B,s:width+height},{x:L,y:B,s:2*width+height}];
-    const access=[];
-    function add(x,y,s,rx,ry,sideX,sideY){
-      if(!isRoad(rx,ry))return;
-      const kerb=node(rx+.5+.44*sideX,ry+.5+.44*sideY);
-      access.push({x,y,s,kerb});
-    }
-    for(let u=0;u<w;u++){
-      const x=i+u+.5;
-      add(x,T,x-L,i+u,j-1,0,1);
-      add(x,B,width+height+R-x,i+u,j+h,0,-1);
-    }
-    for(let v=0;v<h;v++){
-      const y=j+v+.5;
-      add(R,y,width+y-T,i+w,j+v,-1,0);
-      add(L,y,2*width+height+B-y,i-1,j+v,1,0);
-    }
-    let best=null;
-    for(const door of entrances) {
-      const odd=tile.id!=='hall'&&Boolean(tile.turned%2);
-      const scale=tile.compactHall?1/DEFS.hall.fx:1;
-      const x=i+(odd?door.y:door.x)*scale,y=j+(odd?door.x:door.y)*scale;
-      const front=(door.side==='front')!==odd;
-      const gate=front?{x,y:B,s:width+height+R-x}:{x:R,y,s:width+y-T};
-      for(const a of access){
-        const cw=(a.s-gate.s+perimeter)%perimeter,forward=cw<=perimeter/2;
-        const span=Math.min(cw,perimeter-cw), distance=Math.hypot(x-gate.x,y-gate.y)+span;
-        if(best && distance>=best.distance)continue;
-        const along=s=>((forward?s-gate.s:gate.s-s)+perimeter)%perimeter;
-        const corners=rim.filter(c=>along(c.s)>.001 && along(c.s)<span-.001).sort((p,q)=>along(p.s)-along(q.s));
-        best={distance,kerb:a.kerb,door:true,path:[{x,y},gate,...corners,a,a.kerb]};
-      }
-    }
-    // People only use a door with footpath straight out front of it, so
-    // nobody cuts across a lot or round the side of a building.
-    if(best&&best.path.length===4&&Math.hypot(best.path[2].x-best.path[1].x,best.path[2].y-best.path[1].y)<.6)stops.push(best);
+  walkingPlaces=new Map();walkingRoads=new Map();
+  for(const kerb of nodes.values()){
+    if(!kerb.links.length)continue;
+    const road=tileAt(Math.floor(kerb.x),Math.floor(kerb.y));
+    if(!walkingRoads.has(road))walkingRoads.set(road,[]);
+    walkingRoads.get(road).push({kerb,tile:road,door:false});
+  }
+  for(const {i,j,t} of streetMap().buildings){
+    const d=DEFS[t.id];
+    if(!BBPeople.visitable(d))continue;
+    const turn=Number(t.turned||0)%4;
+    const [w,h]=fpOf(t.id,turn,t.compactHall);
+    const [width,depth]=fpOf(t.id,0);
+    const base=t.playerHome?playerHouseSprite(turn,t.playerHome):
+      ['util','transport'].includes(d.type)?null:spriteOf(t.id);
+    let entries=BBPeople.doors(t,base?.entrances||[],width,depth,fourSidedModels.has(t.id));
+    if(t.compactHall)entries=entries.map(e=>({...e,x:e.x/width,y:e.y/depth}));
+    const options=BBPeople.approaches(i,j,w,h,t,entries,nodes);
+    walkingPlaces.set(t,options);
+    const best=options.find(s=>s.door);
+    if(best&&['home','shop','svc','hall','school','ind'].includes(d.type))stops.push(best);
   }
   // Cache connected components, so a disconnected town never spawns a
   // pedestrian with an unreachable destination.
@@ -16352,9 +17161,7 @@ function makeWalkingGraph() {
     for(let k=0;k<queue.length;k++)for(const to of queue[k].links)
       if(!to.component){to.component=component;queue.push(to);}
   }
-  // Every footpath network with at least one front door gets people. They
-  // start anywhere along its kerbs, or step out of a door, and always finish
-  // by walking in through a front door.
+  // Prefer front doors when a footpath has a direct approach to a building.
   const groups=new Map();
   for(const n of nodes.values())if(n.links.length){
     if(!groups.has(n.component))groups.set(n.component,{nodes:[],stops:[]});
@@ -16368,7 +17175,8 @@ function makeWalkingGraph() {
   }
   walkingKerbs=nodes;
   walkingDestinations=stops;
-  return [...groups.values()].filter(g=>g.stops.length&&g.nodes.length>1);
+  // Homes without a modelled door still have neighbours taking a stroll.
+  return [...groups.values()].filter(g=>g.nodes.length>1&&(g.stops.length||g.nodes.length>=6));
 }
 // Kerb-to-kerb along the footpath only: no link in the network crosses a road.
 // Links were checked when the network was built, so routes need no rechecks.
@@ -16422,6 +17230,11 @@ function spawnWalker() {
   const fromStop=Math.random()<.25?group.stops[Math.floor(Math.random()*group.stops.length)]:null;
   const start=fromStop?fromStop.kerb:group.nodes[Math.floor(Math.random()*group.nodes.length)];
   if(walkers.some(w=>Math.abs(w.x-start.x)<.7&&Math.abs(w.y-start.y)<.7))return;
+  if(!group.stops.length){
+    const end=group.nodes[Math.floor(Math.random()*group.nodes.length)];
+    if(Math.hypot(end.x-start.x,end.y-start.y)>.65)startWalker(kerbRoute(start,end));
+    return;
+  }
   // Head for one of the nearer front doors: search outwards along the
   // footpath and stop early, so a massive city costs no more than a small one.
   const queue=[start],parent=new Map([[start,null]]),found=[];
@@ -16453,7 +17266,7 @@ function startWalker(path){
     }
   }
   walkers.push({path,routeTiles,x:p.x,y:p.y,index:1,progress:0,travel:0,phase:0,
-    pace:.21+Math.random()*.065,skin:Math.floor(Math.random()*walkerColours.length),facing:1,alpha:0,
+    pace:.21+Math.random()*.065,skin:Math.floor(Math.random()*8),dir:0,alpha:0,
     fromDoor:Boolean(p.door),depthAt:null});
 }
 function updateWalkers(dt){
@@ -16462,7 +17275,8 @@ function updateWalkers(dt){
     return;
   }
   if(document.hidden || dt<=0)return;
-  if(!walkingGraph)walkingGraph=makeWalkingGraph();
+  rebuildFootpaths();
+  if(!livePaint)updateIncidents(dt);
   // One person out per four residents, so a massive city has busy streets.
   // Off-screen walkers are not drawn, so the cap only bounds the simulation.
   const target=Math.min(WALKER_CAP,Math.ceil(S.pop/4));
@@ -16474,6 +17288,11 @@ function updateWalkers(dt){
     nextWalkerIn=walkers.length>before?Math.max(.15,24/target)*(.6+Math.random()*.8):.1;
   }
   bucketWalkerTraffic();
+  if(!livePaint){
+    visitor.tick(dt);
+    const self=visitor.actor();
+    if(self&&visitor.following()&&!placing&&!pickingMove&&!sel)centerOn(self.x,self.y);
+  }
   for(let k=walkers.length-1;k>=0;k--){
     const w=walkers[k];
     // A road or building edit on someone's route retires them in setTile;
@@ -16486,6 +17305,7 @@ function updateWalkers(dt){
     while(remaining>0 && w.index<w.path.length){
       const a=w.path[w.index-1],b=w.path[w.index],onLot=lotSegment(a,b);
       const length=Math.hypot(b.x-a.x,b.y-a.y);
+      if(length<.00001){w.index++;w.progress=0;continue;}
       const step=Math.min(remaining,length-w.progress);
       const nextProgress=w.progress+step,nextTravel=w.travel+step,future=nextProgress/length;
       const candidate={x:a.x+(b.x-a.x)*future,y:a.y+(b.y-a.y)*future};
@@ -16508,12 +17328,7 @@ function updateWalkers(dt){
       // Between the gate and the door, draw at the gate so the wall the door
       // is in never covers them before they reach it.
       w.depthAt=a.door?b:b.door?a:null;
-      if(w.facedIndex!==w.index){
-        w.facedIndex=w.index;
-        const s=P(a.x,a.y),e=P(b.x,b.y);
-        if(Math.abs(e.x-s.x)>.001)w.facing=Math.sign(e.x-s.x);
-      }
-      w.phase=Math.sin(w.travel*42);
+      w.dir=Math.abs(b.x-a.x)>Math.abs(b.y-a.y)?(b.x>a.x?0:2):(b.y>a.y?1:3);
       const end=w.path.at(-1);
       const exit=w.index>=w.path.length-2?Math.hypot(end.x-w.x,end.y-w.y):1;
       // Fade in stepping out of a door or starting a walk; fade out only in a doorway.
@@ -16523,58 +17338,234 @@ function updateWalkers(dt){
     }
     if(w.index>=w.path.length)walkers.splice(k,1);
   }
+  return incidentDirector.blockers();
 }
-const walkerColours=[
-  ['#514643','#bf926e','#d99577','#b57765','#58616a'],
-  ['#806c56','#d0a481','#8caca1','#698f87','#505e63'],
-  ['#413d39','#916d56','#d7b372','#b49968','#535c68'],
-  ['#6b6060','#d5b59c','#91a7b8','#788b9e','#655d64'],
-  ['#2f2a28','#8a5c43','#e0b04f','#b98b3a','#3f4a5c'],
-  ['#c9a35e','#e3bfa0','#d06a5a','#a8524a','#4b5a4f'],
-  ['#3a3230','#6e4a37','#6f9fd0','#5680ad','#5b5550'],
-  ['#5c4632','#c99a78','#f2efe6','#c9c5ba','#3d4a63']
-];
-// Walkers are tiny pixel sprites on a whole-pixel grid: crisp at every zoom,
-// shaded for night, cached per outfit, stride, facing and light level.
-const WALKER_BODY=['..HHH..','..HSS..','..SSS..','...S...','..CCC..','.DCCCC.','.DCCCC.','.SCCCS.','..CCC..'];
-const WALKER_LEGS={
-  0:['..TTT..','..TT...','..TT...','..TT...','..BBB..'],
-  1:['..TTT..','..U.T..','.U...T.','.U...T.','BB...BB'],
-  [-1]:['..TTT..','..T.U..','.T...U.','.T...U.','BB...BB']
+const eventChip=$('#cityEvent');
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let announcedScene=null,patrolCam=false,patrolView=null;
+function stopPatrolCam(){
+ if(!patrolCam)return;
+ patrolCam=false;
+ // Finish the temporary close-up before the next map gesture.
+ if(V.z>maxZoom){
+   const focus=screenToWorld(W/2,mapCenterY);
+   V.z=maxZoom;centerOn(focus.x,focus.y);
+ }
+ patrolView=null;
+}
+function followPatrol(scene,dt){
+ const officer=incidentDirector.objects().find(o=>o.role==='officer'&&(o.radar||o.tablet));
+ const close=officer&&!officer.walking&&officer.radar!=='carry'&&officer.radar!=='lower';
+ const tablet=close&&scene.phase==='talk';
+ const view=patrolView;
+ const wide=Math.min(5,Math.max(3.2,W/123));
+ // Hold the driver and officer together at the window. At the speed check
+ // leave room on the approach side for the next car and the speed display.
+ const target=close?Math.min(tablet?13:10,Math.max(5,Math.min(W/(tablet?32:46),(2*(mapCenterY-hudBottom))/25))):wide;
+ const k=dt&&!reducedMotion.matches?1-Math.exp(-dt*5):1;
+ const mix=(a,b)=>Math.abs(b-a)<.004?b:a+(b-a)*k;
+ const weight=close ? (tablet ? (W<520 ? .92 : .85) : .68) : 0;
+ view.x=mix(view.x,scene.x+(close?(officer.x-scene.x)*weight:0));
+ view.y=mix(view.y,scene.y+(close?(officer.y-scene.y)*weight:0));
+ view.lift=mix(view.lift,close?6:3);
+ V.z=mix(V.z,target);view.moving=V.z!==target;
+ centerOn(view.x,view.y);
+ V.cy+=view.lift*V.z;
+}
+for(const gesture of ['pointerdown','wheel'])cv.addEventListener(gesture,stopPatrolCam,{passive:true});
+function incidentOptions(){
+ return {
+   enabled:S.streetEvents!==false&&!starterLocked()&&!S.tut,
+   visible(x,y){const p=P(x,y);return p.x>35&&p.x<W-35&&p.y>hudBottom+32&&p.y<H-90;},
+   buildings:DEFS,footprint:t=>fpOf(t.id,t.turned,t.compactHall),traffic,buses
+ };
+}
+function updateIncidents(dt){
+ const options=incidentOptions();
+ incidentDirector.update(dt,streetMap(),options);
+ const scene=incidentDirector.current();
+ if(!scene){if(!eventChip.hidden)eventChip.hidden=true;announcedScene=null;stopPatrolCam();return;}
+ const hidden=!!(sel||placing||pickingMove||mg||livePaint||cityNeedsOpen);
+ if(hidden||visitor.following())stopPatrolCam();
+ if(patrolCam&&scene.kind==='speed')followPatrol(scene,dt);
+ const label=eventChip.querySelector('span');
+ if(label.textContent!==scene.label)label.textContent=scene.label;
+ const entered=announcedScene!==scene.kind;
+ if(entered){
+   announcedScene=scene.kind;
+   eventChip.dataset.kind=scene.kind;
+ }
+ if(!hidden&&!reducedMotion.matches&&V.z>=.65&&options.visible(scene.x,scene.y)){
+   if(scene.sounds){for(const cue of scene.sounds)snd(cue);}
+   else if(entered&&scene.kind==='arrest')snd('police');
+   else if(scene.kind!=='arrest'){
+     if(scene.kind==='crash'&&scene.time>=2.65&&scene.time-dt<2.65)snd('bump');
+     const start=scene.kind==='breath'?3.1:scene.kind==='crash'?4.25:2;
+     if(scene.time>=start&&scene.time-dt<start)snd(scene.kind==='crash'?'ambulance':scene.kind==='fire'?'firetruck':'police');
+   }
+ }
+ if(hidden!==eventChip.hidden)eventChip.hidden=hidden;
+}
+eventChip.onclick=()=>{
+ const scene=incidentDirector.current();
+ if(!scene||placing||livePaint)return;
+ stopPatrolCam();
+ patrolCam=scene.kind==='speed';
+ visitor.follow(false);clearTimeout(wheelSnapT);zoomAnim=camAnim=null;
+ V.z=Math.max(V.z,2.8);
+ const burning=incidentDirector.objects().find(o=>o.building);
+ if(patrolCam){
+   patrolView={x:scene.x,y:scene.y,lift:3,moving:false};
+   followPatrol(scene,0);
+ }else centerOn(scene.x,scene.y);
+ if(burning){
+   const roof=roofPoint(burning.building);
+   const shift=Math.min(.5,(W*.36)/Math.max(1,Math.abs(roof.x-W/2)));
+   V.cx-=(roof.x-W/2)*shift;V.cy-=(roof.y-mapCenterY)*.5;
+ }
 };
-const walkerSprites=new Map();
-function walkerSprite(skin,stride,facing){
-  const q=Math.round(DARK*20),key=skin+'|'+stride+'|'+facing+'|'+q;
-  let sprite=walkerSprites.get(key);
-  if(sprite)return sprite;
-  const [hair,face,shirt,shade,trousers]=walkerColours[skin];
-  const rows=[...WALKER_BODY,...WALKER_LEGS[stride]];
-  if(skin===1||skin===5){rows[2]='..HSS..';rows[3]='..HS...';}
-  if(skin===2)rows[0]='..AAAA.';
-  if(skin===6)rows[0]='..AAA..';
-  const colour={H:hair,S:face,C:shirt,D:shade,T:trousers,U:mix(trousers,'#000000',.28),B:'#3f4748',
-    A:skin===2?'#6a765d':'#c7473f'};
-  const canvas=document.createElement('canvas');canvas.width=7;canvas.height=15;
-  const g=canvas.getContext('2d');
-  g.fillStyle='rgba(32,40,42,.22)';g.fillRect(1,14,5,1);
-  rows.forEach((row,y)=>{for(let x=0;x<7;x++){
-    const ch=row[facing<0?6-x:x];
-    if(ch!=='.'){g.fillStyle=T(colour[ch]);g.fillRect(x,y,1,1);}
-  }});
-  if(walkerSprites.size>400)walkerSprites.clear();
-  walkerSprites.set(key,canvas);
-  return canvas;
+function roofPoint(building){
+ const {i,j,t}=building,b=spriteBox(i,j,t.id,t.turned,t);
+ return b?{x:b.x+b.w/2,y:b.y+(b.groundY-b.y)*.27}:P(i+.5,j+.5);
 }
+function incidentObjects(list){
+ if(livePaint||!incidentDirector.current())return;
+ for(const item of incidentDirector.objects()){
+   const b=item.building;
+   let d=vdepth(item.x,item.y)+.04;
+   if(b){
+     const [w,h]=fpOf(b.t.id,b.t.turned);
+     d=vdepth(b.i+w/2,b.j+h/2)+(w+h)*.5+.001;
+   }
+   if(item.kind==='breath')d+=.4;
+   // The lawn is baked into adjacent lots. Compare the road-side anchor
+   // with those lots, while sorting moving sprites by their actual feet.
+   const anchor=item.roadAt;
+   list.push({incident:item,d,lotDepth:anchor?Math.max(d,vdepth(anchor.x,anchor.y)+.04):d});
+ }
+}
+function drawIncident(item){
+ if(item.kind==='person'){drawWalker(item);return;}
+ if(item.kind==='motorist'){drawVehicle(item);return;}
+ const {kind,dir,time,alpha,building}=item;
+ const vehicle=['police','ambulance','firetruck'].includes(kind);
+ const p=building?roofPoint(building):P(item.x,item.y);
+ const zoom=V.z,scale=zoom*(item.scale??1);
+ const img=BBIncidentArt.sprite(kind,(dir+ROT)%4,time,lightsOn,!reducedMotion.matches,item);
+ if(!img)return;
+ const pitch=kind==='police'?scale/2:scale;
+ const h=img.height*pitch,w=img.width*pitch,c=V.ctx;
+ const lift=kind==='breath'?4:kind==='smoke'?6:0;
+ if(p.x+w<0||p.x-w>W||p.y+h<0||p.y-h>H)return;
+ c.save();c.globalAlpha*=alpha;c.imageSmoothingEnabled=false;
+ c.drawImage(img,Math.round(p.x-w/2),Math.round(p.y-h*(vehicle?.5:1)-lift*zoom),Math.round(w),Math.round(h));
+ c.restore();
+}
+function drawHose(){
+ if(livePaint)return;
+ const crew=incidentDirector.objects().find(o=>o.spray);
+ if(!crew)return;
+ const b=roofPoint(crew.spray.building),a=P(crew.x,crew.y);
+ const side=b.x>=a.x?1:-1;
+ a.x+=side*3.5*V.z;
+ const k=Math.max(1,Math.round(V.z)),steps=Math.max(10,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/k*2));
+ const c=V.ctx;
+ c.save();c.globalAlpha=crew.alpha*.88;
+ for(let i=0;i<=steps;i++){
+   const t=i/steps,x=a.x+(b.x-a.x)*t+side*26*V.z*t*(1-t),y=a.y+(b.y-a.y)*t-(5+40*t*(1-t))*V.z;
+   c.fillStyle=(i-Math.floor(crew.time*18))%5?'#89dfff':'#eafcff';
+   c.fillRect(Math.round(x/k)*k,Math.round(y/k)*k,k,k);
+ }
+ c.restore();
+}
+
+// The painted house and the original modern house have different front gates.
+function rebuildFootpaths(){
+ if(walkingGraph&&walkingCity===S)return;
+ if(walkingCity!==S){
+   walkers.length=0;visitor.reset();incidentDirector.reset();walkingCity=S;
+   streetNetwork=null;nextWalkerIn=.3;
+ }
+ walkingGraph=makeWalkingGraph();
+ visitor.bind(walkingKerbs,walkingPlaces,walkingRoads);
+}
+const visitor=BBPeople.createVisitor({
+ clear:pedestrianVehicleClear,
+ arrived(stop){
+   visitor.follow(false);
+   toast(stop.tile.id==='road'?'You’re here':(stop.door?'Visiting ':'Outside ')+placeName(stop.tile));
+ },
+ interrupted(){toast('Walk stopped. Choose a new destination.');}
+});
+function placeName(t){
+ return t.playerHome?'home':DEFS[t.id].name;
+}
+function trackResident(){
+ clearTimeout(wheelSnapT);camAnim=zoomAnim=null;
+ visitor.follow(true);
+ V.z=Math.max(2.8,V.z);
+ const w=visitor.actor();centerOn(w.x,w.y);
+}
+function findResident(){
+ if(starterGate())return;
+ rebuildFootpaths();
+ if(!visitor.actor()){toast('Build a road with a footpath first.');return;}
+ menuSheetTrigger=null;closeSheet();select(null);
+ trackResident();
+ const place=visitor.goal();
+ if(place?.manual)toast(place.tile.id==='road'?'Walking to the footpath':'Walking to '+placeName(place.tile));
+ else if(place?.door&&!visitor.actor().walking)toast('Visiting '+placeName(place.tile));
+ else toast('Tap a road to walk, or a building to visit.');
+}
+function visitPlace(nearby=false){
+ if(!sel||placing||starterGate())return;
+ rebuildFootpaths();
+ const tile=tileAt(sel.i,sel.j);
+ if(!tile)return;
+ const error=visitor.visit(tile,nearby);
+ if(error==='separate'){walkStartPrompt=tile;renderCard(true);return;}
+ if(error){toast(error);return;}
+ select(null);trackResident();
+ toast(tile.id==='road'?'Walking there…':'Walking to '+placeName(tile));
+}
+for(const action of ['pointerdown','wheel'])cv.addEventListener(action,()=>visitor.follow(false),{passive:true});
 function drawWalker(w){
-  if(!WALKING_NPCS_ENABLED)return;
-  const c=V.ctx,p=P(w.x,w.y),m=c.getTransform();
-  // Device pixels per sprite pixel, a whole number so every pixel stays square.
-  const px=Math.max(1,Math.round(.62*V.z*m.a));
-  const sprite=walkerSprite(w.skin,Math.max(-1,Math.min(1,Math.round(w.phase*1.4))),w.facing<0?-1:1);
-  const x=Math.round(p.x*m.a+m.e-3.5*px),y=Math.round(p.y*m.d+m.f-14*px);
-  c.save();c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnabled=false;c.globalAlpha*=w.alpha;
-  c.drawImage(sprite,x,y,7*px,15*px);
-  c.restore();
+ if(!WALKING_NPCS_ENABLED)return;
+ const dir=(w.dir+ROT)%4;
+ const pose=w.walking===false&&!w.role?'idle':
+   w.role||dir<2?(['right','left','left','right'][dir]):'up';
+ const costume=w.player?(S.resident||null):w.skin??w.role;
+ // Shorter sprites take slightly more steps over the same distance.
+ const phase=w.walking===false?3:Math.floor(w.travel*(w.player?36:50))%12;
+ const sprite=BBPlace.streetFrame(costume,pose,phase,lightsOn,w.tablet||w.radar,w.reading);
+ const c=V.ctx,p=P(w.x,w.y),m=c.getTransform();
+ // Lock the heels to the same ground pixel as cars and buildings.
+ const height=Math.max(10,Math.round((w.player||w.role==='officer'?13:11)*V.z*m.a));
+ const width=Math.round(height*sprite.width/sprite.height);
+ const x=Math.round(p.x*m.a+m.e-width/2),y=Math.round(p.y*m.d+m.f-height*23/24);
+ c.save();c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnabled=false;c.globalAlpha*=w.alpha;
+ c.drawImage(sprite,x,y,width,height);
+ if(w.reading&&V.z>=1.4){
+   const px=Math.max(1,Math.round(m.a*V.z*.5)),mid=Math.round(x+width/2);
+   const {speed,over}=w.reading,top=y-12*px;
+   c.fillStyle='#14283e';c.fillRect(mid-7*px,top,14*px,9*px);
+   c.fillRect(mid-2*px,top+9*px,4*px,px);c.fillRect(mid-px,top+10*px,2*px,px);
+   c.fillStyle=over?'#ffb168':'#8affcf';
+   const lcd=[0x7b6f,0x2492,0x73e7,0x73cf,0x5bc9,0x79cf,0x79ef,0x7249,0x7bef,0x7bcf];
+   for(const [col,digit] of [...String(speed)].entries()){
+     const bits=lcd[Number(digit)];
+     for(let n=0;n<15;n++)if(bits&(1<<(14-n)))c.fillRect(mid+(col*5-4+n%3)*px,top+(2+Math.floor(n/3))*px,px,px);
+   }
+ }
+ if(w.player&&V.z>=.9){
+   const px=Math.max(1,Math.round(m.a*V.z*.56)),mid=Math.round(x+width/2);
+   for(let row=0;row<5;row++){
+     const span=4-row,top=y-(7-row)*px;
+     c.fillStyle='#15233c';c.fillRect(mid-span*px,top,(2*span+1)*px,px);
+     if(row&&span){c.fillStyle='#ffdc5b';c.fillRect(mid-(span-1)*px,top,(2*span-1)*px,px);}
+   }
+ }
+ c.restore();
 }
 
 // Rendering or night-shading a model reads its pixels back, which stalls the
@@ -16587,8 +17578,8 @@ function warmCityArt(){
   const key=[ROT,stage,lightsOn,streetArt.naturalWidth>0].join();
   if(network!==artWarmNetwork||key!==artWarmKey){
     artWarmNetwork=network;artWarmKey=key;artWarmQueue=[];
-    // Car bodies are frames 0-63 and buses 64-67 of the street sheet.
-    if((stage||lightsOn)&&streetArt.naturalWidth)for(let frame=0;frame<68;frame++)artWarmQueue.push(()=>vehicleFrame(frame,stage));
+    // Car bodies are frames 0-63 and buses 64-67.
+    for(let frame=0;frame<68;frame++)artWarmQueue.push(()=>vehicleFrame(frame,stage));
     for(const {i,j,t} of network.buildings)artWarmQueue.push(()=>{
       const box=spriteBox(i,j,t.id,t.turned||0,t);
       if(box)parkSpec(t.id)?facilityGrassImage(box):spriteImg(box.sp,box.mir);
@@ -16676,9 +17667,9 @@ function runFrame(t) {
   pumpRewardPopup();
   // Both overlays cover the entire city, including the space beside them on wide screens.
   if (cityMenu.hidden && !sheet && mg !== 'wheel' && !cityRoom) {
-    updateWalkers(dt);
+    const blocks=updateWalkers(dt);
     updateWildlife(dt);
-    updateCars(dt,t/1000);
+    updateCars(dt,t/1000,blocks,blocks&&incidentDirector.patrol());
     render();
     warmCityArt();
   }
@@ -17126,8 +18117,12 @@ if (!testCity && !micksDriveDemo && !facilityRoadDemo && (S.upgraded || S.firstR
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { resize(); paintStaticIcons(); lastClockKind = ''; lastFace = -1; });
 cityMenu.hidden=true;
 launchCity.disabled=false;launchCity.textContent='Play';launchCity.onclick=()=>{cityMenu.hidden=true;cv.focus();};
-menuAccount.disabled=menuSettings.disabled=false;
-if(namedPlay)setMenuMayor(username);
+menuAccount.disabled=menuSettings.disabled=menuPortrait.disabled=false;
+menuStatus.textContent='';
+setMenuMayor(username);
+showMenuPortrait(S.resident);
+menuPortrait.onclick=()=>openMenuSettings('character',menuPortrait);
+menuCharacter.onclick=()=>{menuPrefs.close();openMenuSettings('character',menuSettings);};
 if(namedPlay&&pendingMenuSound&&(!soundTarget||soundTarget===username)){
  S.rewardSound=rewardSoundEnabled();S.sound=pendingMenuSound==='on';save();
  try{localStorage.removeItem(soundChoiceKey);}catch{}
@@ -17152,6 +18147,7 @@ for(const surface of [cv,overlay,groundCanvas,groundSpare])surface.addEventListe
 });
 document.body.classList.add('city-ready');
 if(namedPlay&&menuIntent==='account')openMenuSettings('account',menuAccount);
+if(namedPlay&&menuIntent==='character'&&username===rememberedMayor)openMenuSettings('character',menuPortrait);
 queueCityFrame();
 if(cityPresence){
   const actorIds=new WeakMap();
